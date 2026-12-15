@@ -1,0 +1,111 @@
+<header class="reading-title">
+<p class="kick">Book pages 173–204 · Chapter 6 of 11</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 6</span>Designing lock-based concurrent data structures</h1>
+<p class="lead">A thread-safe data structure must never show a broken invariant, must offer whole operations rather than steps, must survive exceptions and must not deadlock. A truly <i>concurrent</i> one also lets threads work at the same time. Every mutex serialises the threads that use it, so the design goal is to shrink what each lock protects. Williams walks from a single-mutex stack and queue to a queue with separate head and tail locks, a hash table with a lock per bucket, and a linked list with a lock per node.</p>
+<p class="meta">About 17 minutes to read · 4 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-hero" role="img" aria-label="A queue as a singly linked list with a dummy node at the tail. try_pop locks only head_mutex and works at the front; push locks only tail_mutex and works at the dummy node at the back." viewBox="0 0 760 270"></svg></div>
+<figcaption><b>Figure 1.</b> The chapter's central trick. A queue built as a linked list with an empty <b>dummy node</b> at the tail lets <code>push()</code> and <code>try_pop()</code> work on different nodes, each under its own mutex. One thread can add while another removes; the only shared moment is a brief read of <code>tail</code>.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c6-design">Designing for concurrency</a>
+<a href="#c6-stack">Stack and queue, one lock</a>
+<a href="#c6-queue">Fine-grained queue</a>
+<a href="#c6-table">Lookup table</a>
+<a href="#c6-list">Linked list</a>
+</nav>
+
+<h2 id="c6-design">Thread-safe is the minimum; concurrent means threads can actually work together</h2>
+<p class="sub">Every mutex serialises; the smaller the protected region, the more concurrency.</p>
+<p>A data structure is <b>thread-safe</b> if several threads can use it at once and each sees a consistent view: no lost or corrupted data, invariants upheld, no problematic races. Often that holds only for certain combinations: maybe many threads can read at once but a writer needs exclusive access, or different operations can overlap but two of the same kind can't.</p>
+<p>Designing <i>for concurrency</i> asks more: giving threads the chance to proceed together. A mutex does the opposite by design: threads take turns, which is called <b>serialization</b>. So the guiding idea of the chapter: the smaller the region a lock protects, the fewer operations are serialised.</p>
+<div class="trio">
+<div><b>Safety checklist</b>No thread may see invariants broken by another. Avoid interface races by offering complete operations, not steps. Keep invariants intact if an exception is thrown. Minimise deadlock risk: restrict lock scope, avoid nested locks.</div>
+<div><b>Decide the rules for users</b>Which functions may run concurrently with which? Constructors and destructors need exclusive access (users must not touch a half-built or half-destroyed object). Decide whether assignment, <code>swap()</code> and copying may run alongside other calls.</div>
+<div><b>Concurrency questions</b>Can part of an operation run outside the lock? Can different parts of the structure have different mutexes? Do all operations need the same protection (readers vs writers)? Could a small change to the structure open up concurrency without changing what it does?</div>
+</div>
+
+<h2 id="c6-stack">The single-mutex stack and queue are safe, but only one thread works at a time</h2>
+<p class="sub">A careful review against the checklist, then the limitation.</p>
+<p>Williams re-examines Chapter 3's <code>threadsafe_stack</code> line by line:</p>
+<ul>
+<li><b>Invariants:</b> every member function locks the one mutex, so no thread sees another's half-done change.</li>
+<li><b>Interface races:</b> the race between <code>empty()</code> and <code>pop()</code> is harmless because <code>pop()</code> re-checks under the lock (and throws <code>empty_stack</code>); combining top and pop removes the other race.</li>
+<li><b>Exceptions:</b> locking can throw, but rarely and before anything changes; unlocking can't fail. <code>push()</code> relies on <code>std::stack</code>'s own guarantee. In <code>pop()</code>, allocating the returned <code>shared_ptr</code> or copying/moving the value may throw, but only <i>before</i> the stack is modified; the final <code>data.pop()</code> can't throw. So every function is exception-safe.</li>
+<li><b>Deadlock:</b> the stack calls user code (the element's copy/move operations, perhaps a custom <code>operator new</code>) while holding its lock. If that code touched the same stack or took other locks, deadlock is possible, but it's reasonable to make that the user's responsibility: you can't store items without copying them.</li>
+</ul>
+<p>It's correct, but only one thread ever does work inside it, and it has no way to <i>wait</i> for an item: a consumer must poll <code>empty()</code> or catch exceptions. Chapter 4's queue fixes the waiting with a condition variable inside the structure (<code>wait_and_pop()</code>).</p>
+<h3>An exception-safety twist in the waiting queue</h3>
+<p>If several threads are waiting and one item is pushed, <code>notify_one()</code> wakes one waiter. If that thread then throws while building its <code>std::shared_ptr</code> result, nobody else is woken, and the item sits there. Three fixes: use <code>notify_all()</code> (most waiters then go back to sleep); have <code>wait_and_pop()</code> call <code>notify_one()</code> again if it throws; or, the book's choice, store <code>std::shared_ptr&lt;T&gt;</code> in the queue, allocated in <code>push()</code>. Copying a <code>shared_ptr</code> out can't throw, and as a bonus the expensive allocation now happens <i>before</i> taking the lock, shortening the time the mutex is held. Still, wrapping <code>std::queue</code> means one protected blob and one mutex. More concurrency needs control of the internals.</p>
+
+<h2 id="c6-queue">A dummy node lets push and pop use separate locks</h2>
+<p class="sub">The fine-grained queue that Chapter 7 will make lock-free.</p>
+<p>The simplest queue is a singly linked list with a <code>head</code> pointer (pop from here) and a <code>tail</code> pointer (push here). Nodes are owned through <code>std::unique_ptr</code> chained from <code>head</code>; <code>tail</code> is a raw pointer to the last node. Two pointers suggest two mutexes, but two problems appear: <code>push()</code> may modify both <code>head</code> (when the queue was empty) and <code>tail</code>; worse, with exactly one item, <code>head</code> and <code>tail</code> point at the same node, so <code>push()</code> writing <code>tail-&gt;next</code> and <code>pop()</code> reading <code>head-&gt;next</code> touch the same object. You can't know whether they're the same without reading both pointers, so you're back to one lock.</p>
+<p>The fix is to <b>separate the data</b>: always keep one empty <b>dummy node</b> at the tail. An empty queue has <code>head</code> and <code>tail</code> both pointing at the dummy (never null), and <code>try_pop()</code> sees <code>head == tail</code> and doesn't touch <code>next</code>. Once there's a real item, head and tail are different nodes. <code>push()</code> now touches only <code>tail</code>: it puts the new data into the current dummy, links a fresh empty node after it, and makes that the new dummy. The cost is one more indirection: nodes hold their data through a <code>shared_ptr</code>.</p>
+<figure class="panel" id="c6-qsim">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Queue design"><button class="btn" data-qm="dummy" aria-pressed="true">With dummy node</button><button class="btn" data-qm="plain" aria-pressed="false">Without dummy node</button></span></div>
+<div class="ctl"><button class="btn go" id="c6-push">push()</button><button class="btn" id="c6-pop">try_pop()</button><button class="btn" id="c6-qreset">Empty the queue</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-q" role="img" aria-label="The queue's nodes with head and tail pointers" viewBox="0 0 760 250"></svg></div>
+<p class="log" id="c6-qlog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Push and pop a few items in each design. Without a dummy node, the one-item queue has <code>head</code> and <code>tail</code> on the same node, so push and pop collide on it (red) and need a common lock. With a dummy node they are always on different nodes; the only shared step is <code>try_pop()</code> briefly reading <code>tail</code>.</figcaption>
+</figure>
+<h3>Where the locks go</h3>
+<p>Hold each lock as briefly as possible. <code>push()</code> allocates the data and the new node with no lock, then locks <code>tail_mutex</code> for the few pointer assignments. <code>try_pop()</code> locks <code>head_mutex</code> (which decides who gets to pop), reads <code>tail</code> through a tiny <code>get_tail()</code> helper that locks <code>tail_mutex</code> just for that read, compares, unlinks the old head, then releases <code>head_mutex</code>. Extracting the data and deleting the old node happen outside any lock.</p>
+<p>The invariants are spelled out: <code>tail-&gt;next</code> and <code>tail-&gt;data</code> are null; <code>head == tail</code> means empty; a one-item list has <code>head-&gt;next == tail</code>; every non-tail node has data and a next pointer; following <code>next</code> from <code>head</code> reaches <code>tail</code>. Two subtleties:</p>
+<ul>
+<li><b>The tail lock does more than protect <code>tail</code>.</b> Every item came from a <code>push()</code>, which wrote it under <code>tail_mutex</code>. Because <code>get_tail()</code> locks the same mutex, there's a defined order between that push and this pop, so reading the data isn't a data race. Without it, two threads holding <i>different</i> mutexes could touch the same data unordered.</li>
+<li><b><code>get_tail()</code> must be called while holding <code>head_mutex</code>.</b> Read <code>tail</code> first and then wait for the head lock, and other poppers may advance <code>head</code> past your stale tail. Your comparison then fails even when the queue is empty, and you move <code>head</code> off the end of the list, wrecking it. Inside the lock, <code>head</code> can't move, and <code>tail</code> only ever moves away.</li>
+</ul>
+<p>Exceptions: <code>try_pop()</code> can only throw while locking, before changing anything; <code>push()</code>'s allocations are held by smart pointers and happen before the lock; nothing after the lock can throw. Deadlock: only <code>pop_head()</code> takes two locks, always head then tail. Concurrency: many threads can allocate for <code>push()</code> at once; a <code>try_pop()</code> overlaps a <code>push()</code> almost entirely; only the unlinking is serialised among poppers, and the expensive delete is outside the lock.</p>
+<h3>Adding <code>wait_and_pop()</code></h3>
+<p><code>push()</code> gains a <code>notify_one()</code>, placed <i>after</i> unlocking so a woken thread doesn't immediately block on the mutex. The waiting side uses <code>head_mutex</code> with the predicate <code>head != get_tail()</code>; a helper <code>wait_for_data()</code> waits and then <i>returns the lock</i> (a <code>unique_lock</code> is movable) so the caller modifies the list under the same lock. For the overload that assigns into a caller's variable, the assignment might throw after the node is unlinked, losing the item. So the value is moved out <i>before</i> unlinking, inside the lock, via an extra <code>pop_head</code> variant. This unbounded queue is the basis for Chapter 7's lock-free version; a <b>bounded</b> queue (fixed capacity, push blocks or fails when full) is a small extension (wait on a condition variable in <code>push()</code>) and helps keep producers from running far ahead of consumers.</p>
+
+<h2 id="c6-table">A hash table can lock each bucket separately</h2>
+<p class="sub">A lookup table without iterators, a <code>shared_mutex</code> per bucket.</p>
+<p>A lookup table (dictionary) maps keys to values, and unlike a stack or queue it's often read far more than modified. The standard associative containers have interfaces built around iterators, which are hard to make safe when another thread may delete the element an iterator refers to, so Williams designs a new interface with no iterators:</p>
+<ul>
+<li><code>value_for(key, default)</code>: return the value, or the default if absent. (Alternatives: return a <code>std::pair</code> of value and bool, or a smart pointer that's null when absent.)</li>
+<li><code>add_or_update_mapping(key, value)</code>: combining add and change avoids the race where two threads both try to add the same key.</li>
+<li><code>remove_mapping(key)</code>.</li>
+</ul>
+<p>A single mutex (or a single <code>shared_mutex</code>) around everything would be correct but allows at most one writer. Which internal structure allows finer locks? A balanced <b>binary tree</b> forces every operation through the root, so the root's lock is nearly a global lock. A <b>sorted array</b> is worse: you can't know in advance where an item lives. A <b>hash table</b> with a fixed number of buckets is ideal: which bucket a key belongs to depends only on the key and the hash function, so each bucket can have its own lock. With a <code>shared_mutex</code> per bucket, concurrency rises roughly N-fold for N buckets. You need a good hash function; <code>std::hash&lt;&gt;</code> covers built-in and common library types, and the table takes the hasher as a template parameter like the standard unordered containers.</p>
+<figure class="panel" id="c6-hsim">
+<div class="ctl"><span>Buckets</span><span class="grp-b" role="group" aria-label="Number of buckets"><button class="btn" data-hb="1" aria-pressed="false">1</button><button class="btn" data-hb="4" aria-pressed="false">4</button><button class="btn" data-hb="19" aria-pressed="true">19 (book's default)</button></span></div>
+<div class="ctl"><span>Lock per bucket</span><span class="grp-b" role="group" aria-label="Lock type"><button class="btn" data-hl="shared" aria-pressed="true">std::shared_mutex</button><button class="btn" data-hl="plain" aria-pressed="false">std::mutex</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-hash" role="img" aria-label="Eight simultaneous lookups and updates assigned to buckets, showing which can run together and which must wait"></svg></div>
+<div class="stats" id="c6-hstats"></div>
+<figcaption><b>Figure 3.</b> Eight threads hit the table at once: reads (R) and writes (W) on different domain names. Each key's bucket comes from its hash. Operations in different buckets never wait for each other; within a bucket, a <code>shared_mutex</code> lets readers share but makes writers exclusive. With one bucket the table behaves like a single lock. (The hash here is a simple stand-in for <code>std::hash</code>.)</figcaption>
+</figure>
+<p>In the book's code each bucket is a <code>std::list</code> of key/value pairs plus a <code>mutable std::shared_mutex</code>. The buckets live in a <code>std::vector&lt;std::unique_ptr&lt;bucket_type&gt;&gt;</code>, 19 by default (an arbitrary prime; hash tables work best with a prime number of buckets). Because the bucket count never changes, finding the bucket needs no lock at all; then reads take a <code>shared_lock</code> and modifications a <code>unique_lock</code> on just that bucket. Exception safety: reading changes nothing; <code>erase</code> can't throw; <code>push_back</code> leaves the list unchanged if it throws; only the assignment that replaces an existing value depends on the user's type, which is fair to leave to the user.</p>
+<p>A whole-table snapshot (say, into a <code>std::map</code>) needs every bucket locked at once for a consistent copy. Since ordinary operations lock only one bucket, locking all of them in a fixed order (increasing index) can't deadlock.</p>
+
+<h2 id="c6-list">A linked list can lock each node and use hand-over-hand traversal</h2>
+<p class="sub">Iteration functions instead of iterators; threads can't overtake each other.</p>
+<p>Could each bucket be finer-grained still? Williams builds a thread-safe singly linked list. STL-style iterators would have to hold locks into the structure for a lifetime the container can't control, a bad idea. Instead the list offers operations that iterate internally: <code>push_front</code>, <code>for_each(f)</code>, <code>find_first_if(pred)</code> and <code>remove_if(pred)</code>, which cover everything the lookup table needs (add, remove, find, update, copy out). The catch is that these call user code with a lock held and pass references to the data, against Chapter 3's guidelines; the user must promise not to take locks or keep references in those callbacks, which is fine for the lookup table.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-hoh" role="img" aria-label="Hand-over-hand locking: at each step the traversing thread holds the lock on the current node and the next node, then releases the earlier one" viewBox="0 0 760 310"></svg></div>
+<figcaption><b>Figure 4.</b> Hand-over-hand locking in <code>for_each</code>. The thread always locks the next node before releasing the current one, so the link it's following can't change underneath it. Every operation walks the same direction from the head, so lock order is always consistent and deadlock is impossible.</figcaption>
+</figure>
+<p>Each node has its own mutex, the data in a <code>shared_ptr</code>, and a <code>unique_ptr</code> to the next node; a default-constructed <code>head</code> node starts the list. <code>push_front</code> allocates the new node outside any lock, then locks only the head node to splice it in, so it can't deadlock. <code>for_each</code> and <code>find_first_if</code> do the hand-over-hand walk, calling the function or predicate while holding that node's lock (so updating items is safe if the callback behaves). <code>remove_if</code> keeps the lock on the previous node while it unlinks a matching node, unlocks the removed node's mutex, and lets the <code>unique_ptr</code> delete it; deleting a locked mutex would be undefined, and it's safe to delete after unlocking because nobody can reach that node without first locking the previous one, which this thread still holds. After a removal it doesn't advance, since it must check the new next node.</p>
+<p>The payoff: different threads can process, search or remove in different parts of the list at the same time. The limit: they can't pass each other, so a thread that lingers on one node holds up every thread behind it.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Thread-safe means consistent views and no races; concurrent means threads can genuinely work at once. Every mutex serialises.</li>
+<li>Review a design against invariants, interface races, exceptions and deadlock, and decide which calls may overlap.</li>
+<li>Shrink lock scope: allocate and process outside locks; store <code>shared_ptr</code>s so pop can't throw.</li>
+<li>A dummy node keeps head and tail on different nodes, so push and pop can use separate mutexes (and <code>get_tail()</code> must be read under the head lock).</li>
+<li>Hash tables allow a lock per bucket (with <code>shared_mutex</code> for readers); trees and sorted arrays don't.</li>
+<li>A per-node-locked list with hand-over-hand traversal in one direction allows concurrency without deadlock, but threads queue behind slow ones.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../lock-free-concurrent-data-structures/">Chapter 7: Designing lock-free concurrent data structures</a>, removes the mutexes altogether and builds a stack and queue from atomic operations.</p>
+<footer class="chapter-source">A standalone summary of Chapter 6 of <i>C++ Concurrency in Action</i> by Anthony Williams (Manning, 2nd edition, 2019), written in new words with redrawn diagrams. Figures 2 and 3 are simulations; Figure 3 uses a simple stand-in hash function, so bucket numbers are illustrative.</footer>

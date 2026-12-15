@@ -1,0 +1,139 @@
+<header class="reading-title">
+<p class="kick">Book pages 1–15 · Chapter 1 of 11</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 1</span>Hello, world of concurrency in C++!</h1>
+<p class="lead">Concurrency means a program doing several independent things at once, either for real on several cores or as a fast-switching illusion on one. Since C++11 the language itself understands threads, so you can write portable multithreaded code. Williams's message is that starting a thread is easy; the hard part, and the subject of the rest of the book, is making threads cooperate correctly and only using them when they pay their way.</p>
+<p class="meta">About 11 minutes to read · 5 figures</p>
+</header>
+
+<figure class="plate" id="c1-sim">
+<div class="ctl">
+  <span>Tasks</span><span class="grp-b" role="group" aria-label="Number of tasks"><button class="btn" data-t="2" aria-pressed="true">2</button><button class="btn" data-t="4" aria-pressed="false">4</button></span>
+  <span>Cores</span><span class="grp-b" role="group" aria-label="Number of cores"><button class="btn" data-c="1" aria-pressed="true">1</button><button class="btn" data-c="2" aria-pressed="false">2</button><button class="btn" data-c="4" aria-pressed="false">4</button></span>
+</div>
+<div class="ctl"><label for="c1-cost">Cost of one context switch <input type="range" id="c1-cost" min="0" max="60" step="5" value="30"><output id="c1-costv">30%</output> of a chunk</label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-gantt" role="img" aria-label="Timeline of task chunks running on each core, with context switches shown as gaps"></svg></div>
+<div class="stats" id="c1-stats"></div>
+<p class="log" id="c1-log" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> Each task is ten equal chunks of work. With one core, the chunks interleave and every switch between tasks costs time (the orange gaps), so you get the <i>illusion</i> of concurrency and finish later than the work alone requires. Give each task its own core and the gaps vanish: that is hardware concurrency. Try 4 tasks on 2 cores to see both at once.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c1-what">What concurrency is</a>
+<a href="#c1-approaches">Processes vs threads</a>
+<a href="#c1-par">Concurrency vs parallelism</a>
+<a href="#c1-why">Why bother</a>
+<a href="#c1-not">When not to</a>
+<a href="#c1-history">C++ and threads</a>
+<a href="#c1-hello">Hello, concurrent world</a>
+</nav>
+
+<h2 id="c1-what">Concurrency is several activities overlapping in time</h2>
+<p class="sub">Whether they really run together or only appear to depends on the hardware.</p>
+<p>People are concurrent all the time: you can walk and talk, or watch a match while a friend goes swimming. For a computer, concurrency means one system carrying out several independent activities during the same period instead of strictly one after another.</p>
+<p>For most of computing history a desktop machine had a single processor with a single <b>core</b> (the unit that actually executes instructions). It could only do one thing at any instant, yet it ran your editor, mail client and music player "at once" by <b>task switching</b>: run a slice of one task, then a slice of another, many times a second. The switches are so quick that neither you nor the programs can tell where one task was paused. That is still called concurrency, but it is an illusion of it.</p>
+<p>The illusion is not free. Each switch is a <b>context switch</b>: the operating system saves the current task's CPU registers and instruction pointer, chooses the next task, and loads its saved state. The new task's code and data may not be in the CPU cache yet, so the processor can stall while memory is fetched. Figure 1 shows this as the gaps between chunks on a single core.</p>
+<p>Machines with several processors, or several cores on one chip (<b>multicore</b>), can genuinely run several tasks at the same moment. Williams calls this <b>hardware concurrency</b>. The number that matters is the count of <b>hardware threads</b>: how many independent instruction streams the hardware can truly execute simultaneously. Some cores can run two hardware threads each, so this can exceed the core count.</p>
+<p>Even a machine with real parallelism usually has more tasks than hardware threads (an idle desktop has hundreds of background tasks), so task switching never goes away; it just happens on each core. Set Figure 1 to four tasks on two cores to see the mix the book draws in its Figure 1.2: two tasks share each core.</p>
+<div class="note"><b>Why the difference matters later.</b> Code can behave subtly differently on a single task-switching core than on true multicore hardware. In particular, wrong assumptions about the memory model (Chapter 5) may stay hidden on one core and surface only on several. The techniques in the book work in both settings; how much concurrency you <i>use</i> should depend on how much the hardware offers.</div>
+
+<h2 id="c1-approaches">Two ways to organise the work: separate offices or one shared office</h2>
+<p class="sub">A process is an office; a thread is a developer working in it.</p>
+<p>Williams's analogy: picture two programmers on one project. Put them in separate offices and they can work undisturbed, each with their own copy of the manuals, but every conversation means a phone call or a walk down the corridor, and you are paying for two offices. Put them in one office and they can sketch on the same whiteboard and share one set of manuals, but they distract each other and argue over who has the book.</p>
+
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-procthr" role="img" aria-label="Left: two single-threaded processes communicating through the operating system. Right: one process containing two threads that communicate through shared memory." viewBox="0 0 720 262"></svg></div>
+<figcaption><b>Figure 2.</b> Left: two single-threaded processes must talk through the operating system (pipes, sockets, files, signals), which protects each from the other. Right: two threads in one process simply read and write the same memory. Cheaper and faster, but nothing stops them corrupting each other's view of the data.</figcaption>
+</figure>
+
+<div class="trio">
+<div><b>Multiple processes</b>Each process has its own memory and usually one thread. They communicate by <b>interprocess communication</b> (IPC): signals, sockets, files, pipes. The OS walls them off from each other, which makes it easier to write safe code (Erlang builds everything this way) and lets processes run on different machines. The costs: IPC is often fiddly or slow, and starting and managing a process takes OS time and resources.</div>
+<div><b>Multiple threads</b>Threads are like lightweight processes: each runs its own sequence of instructions, but all share one <b>address space</b>, so globals stay global and pointers can be passed between threads. Far less OS bookkeeping. The price is responsibility: when several threads touch the same data, you must make sure each sees a consistent view.</div>
+</div>
+<p>Because threads are cheaper to start and to communicate between, and because standard C++ offers nothing for talking between processes (you would need platform APIs), the book is entirely about multithreading. From here on, "concurrency" means multiple threads in one process.</p>
+
+<h2 id="c1-par">Concurrency and parallelism are mostly the same thing, said with different intent</h2>
+<p class="sub">Both run tasks simultaneously; the word signals what you care about.</p>
+<p>The two words overlap heavily and many people treat them as synonyms. The useful nuance: people say <b>parallelism</b> when the goal is speed, using the hardware to chew through bulk data faster. They say <b>concurrency</b> when the goal is structure or responsiveness, such as keeping a user interface alive while work happens elsewhere. The line is blurry and the book has examples of both.</p>
+
+<h2 id="c1-why">There are only two good reasons to use concurrency</h2>
+<p class="sub">Separation of concerns and performance; anything else reduces to one of them.</p>
+<p>Williams goes as far as saying these are almost the only reasons, unless you count "because I want to".</p>
+<h3>1. Separation of concerns</h3>
+<p>Keeping related code together and unrelated code apart makes programs easier to understand and test. Concurrency lets you separate activities that must happen <i>at the same time</i>. His example is a desktop DVD player. It has two jobs: read the disc, decode picture and sound and deliver them on time so playback never stutters; and respond to the user pressing Pause, Menu or Quit. In one thread, the playback loop has to keep breaking off to poll for button presses, tangling two unrelated pieces of logic. With two threads, each does one job, and they interact only at clear points, such as "user pressed Pause".</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-dvd" role="img" aria-label="DVD player split into a user-interface thread and a playback thread that interact only through a small set of commands" viewBox="0 0 760 290"></svg></div>
+<figcaption><b>Figure 3.</b> Splitting a media player by responsibility. The interface thread answers clicks immediately (even if only with a busy cursor); the playback thread keeps feeding the hardware. They meet at one narrow point: commands such as pause. The number of threads here comes from the design, not from the number of cores.</figcaption>
+</figure>
+<p>This makes an application <i>feel</i> responsive, because the interface thread can react at once even when the real work is passed on to another thread. The same pattern suits background jobs that never stop, such as watching the filesystem for a desktop search tool.</p>
+<h3>2. Performance</h3>
+<p>For decades, programs got faster each hardware generation with no effort from programmers. Chip makers then switched from making one core faster to adding more cores, so extra speed now comes from doing several things at once. Herb Sutter summed it up in 2005: "The free lunch is over." Software must be written to run tasks concurrently to benefit. There are two ways:</p>
+<ul>
+<li><b>Cut one job into parts to finish it sooner.</b> If the parts are different stages of the algorithm, that is <b>task parallelism</b>. If each thread runs the same operation on a different slice of the data, that is <b>data parallelism</b>. Dependencies between parts make this harder than it sounds. Problems that split with almost no dependencies are called <b>embarrassingly parallel</b> (nothing to be embarrassed about: they scale beautifully as you add hardware threads). Parts that do not split freely can sometimes be divided into a fixed, non-scalable number of tasks.</li>
+<li><b>Use the parallelism to do more in the same time.</b> Instead of processing one file, process 2, 10 or 20 at once. Each one takes as long as before, but throughput rises, which can make new things feasible, such as higher-resolution video processing by handling regions of a frame in parallel.</li>
+</ul>
+
+<h2 id="c1-not">Don't use concurrency when the benefit isn't worth the cost</h2>
+<p class="sub">Threads cost brainpower, OS resources and switching time.</p>
+<p>Concurrent code is harder to read, write and maintain, and the extra complexity breeds bugs. Unless the speed-up is large or the separation of concerns is clear, Williams's advice is simply: don't. The other costs are concrete:</p>
+<ul>
+<li><b>Launching a thread has overhead.</b> The OS allocates kernel resources and a stack and adds the thread to its scheduler. If the task is tiny, that setup can outweigh the work, making the program slower than doing it directly.</li>
+<li><b>Threads are a limited resource.</b> Each needs its own stack. In a 32-bit process the whole address space is 4 GB; with a typical 1 MB stack per thread, 4 GB ÷ 1 MB = 4,096 threads would use it all, leaving nothing for code, static data or the heap. 64-bit systems lift that particular limit but resources are still finite. A server that starts one thread per connection works for a handful of clients and falls over under heavy load; a <b>thread pool</b> (a fixed set of reusable worker threads, Chapter 9) is the usual fix, though not a silver bullet.</li>
+<li><b>More threads mean more context switches.</b> Past a point, an extra thread reduces total performance (Figure 1 shows how the gaps add up). For best performance, match the number of threads to the available hardware concurrency.</li>
+</ul>
+<p>Treat concurrency for speed like any optimisation: apply it only where measurement says the gain is real. If the main payoff is clearer design, it can still be worth it.</p>
+
+<h2 id="c1-history">C++ went from ignoring threads to standardising them</h2>
+<p class="sub">C++11 added a memory model and a thread library; later standards built on it.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-hist" role="img" aria-label="Timeline: 1998 standard without threads; platform APIs and class libraries; C++11 thread library and memory model; C++14 shared timed mutex; C++17 parallel algorithms and shared mutex; Concurrency Technical Specification" viewBox="0 0 760 300"></svg></div>
+<figcaption><b>Figure 4.</b> How threading support arrived in C++. The 1998 standard described a purely sequential machine, so everyone relied on platform APIs and wrapper libraries. C++11 made threads part of the language, modelled closely on Boost.Thread.</figcaption>
+</figure>
+<p><b>Before 2011.</b> The 1998 standard described the language in terms of a sequential abstract machine and had no formal <b>memory model</b> (the rules for what one thread can see of another's writes). Multithreading needed compiler extensions. Vendors supported the C threading APIs of their platform (POSIX threads, the Windows API) and made their runtime libraries thread-safe. Class libraries such as MFC, Boost and ACE wrapped these APIs in C++ classes. A design idea they shared, and that survived into the standard, is <b>RAII</b> (Resource Acquisition Is Initialization) applied to locks: an object locks a mutex when constructed and unlocks it in its destructor, so the mutex is always released when the scope ends, even on an exception. Millions of lines of threaded C++ were written this way, but the missing memory model bit people chasing performance or writing cross-platform code.</p>
+<p><b>C++11</b> added a thread-aware memory model and library support for managing threads (Chapter 2), protecting shared data (Chapter 3), synchronising operations (Chapter 4) and low-level atomic operations (Chapter 5). The design followed Boost.Thread so closely that Boost users feel at home, and Boost has since moved towards the standard too. <b>C++14</b> added one new mutex type for shared data. <b>C++17</b> added a full suite of parallel algorithms (Chapter 10). A separate <b>Technical Specification</b> (a published proposal for future standard features) describes concurrency extensions, mostly for synchronisation (Chapter 4).</p>
+<h3>Does the convenience cost speed?</h3>
+<p>The extra cost of a high-level wrapper compared with calling the low-level facility directly is called the <b>abstraction penalty</b>. The committee aimed for little or no gain from bypassing the library where it offers the same facility, and for enough low-level tools (the atomics library) that people previously reaching for assembly language no longer need to. Higher-level facilities sometimes run extra code, but usually no more than you would write by hand, and the compiler can inline much of it. You don't pay for features you don't use, with rare exceptions.</p>
+<p>When profiling does blame the library, Williams suggests suspecting the design first: if many threads fight over one mutex, shaving nanoseconds off the mutex will help far less than restructuring to reduce that contention (Chapter 8). For the rare case where you truly need platform-specific features, many library types offer a <code>native_handle()</code> member that exposes the underlying OS object; anything you do with it is non-portable.</p>
+
+<h2 id="c1-hello">The first program: start a thread, then wait for it</h2>
+<p class="sub">Three differences from single-threaded Hello World.</p>
+<p>Here is an equivalent of the book's first example, written fresh:</p>
+<div class="pre"><pre tabindex="0"><code><span class="k">#include</span> &lt;iostream&gt;
+<span class="k">#include</span> &lt;thread&gt;          <span class="c">// 1. thread support lives in its own header</span>
+
+void greet() {               <span class="c">// 2. a new thread needs an initial function</span>
+    std::cout &lt;&lt; "Hello from a second thread\n";
+}
+
+int main() {
+    std::thread worker(greet);   <span class="c">// 3. launch: now two threads are running</span>
+    worker.join();               <span class="c">// wait for it before main() returns</span>
+}</code></pre></div>
+<ol>
+<li><b>A new header.</b> Thread management lives in <code>&lt;thread&gt;</code>; tools for protecting shared data are in other headers.</li>
+<li><b>An initial function.</b> Every thread starts somewhere. The program's first thread starts in <code>main()</code>; every other thread starts in the function handed to its <code>std::thread</code> object.</li>
+<li><b>Launch and wait.</b> Once the new thread starts, the original thread carries straight on. Without <code>join()</code> it could reach the end of <code>main()</code> and end the program before the new thread ever printed. <code>join()</code> makes the calling thread wait until the other one finishes.</li>
+</ol>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-seq" role="img" aria-label="Sequence diagram: main thread constructs std::thread, the new thread runs greet and prints, main waits in join until greet returns, then main returns" viewBox="0 0 640 310"></svg></div>
+<figcaption><b>Figure 5.</b> The life of the program above. After the launch, the two threads run independently; <code>join()</code> is the only point where they meet. Remove it and the red path becomes possible: <code>main()</code> returns while the second thread is still running.</figcaption>
+</figure>
+<p>As Williams admits, this is a lot of ceremony for one line of output, and by his own rule from earlier you would not use a thread for it, since the first thread has nothing else to do meanwhile. The point is the shape: real examples come later. Starting threads in C++ is not complicated; designing code so they behave as intended is.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Concurrency is independent activities overlapping in time: real on multiple hardware threads, simulated by task switching on one, and every switch costs time.</li>
+<li>Processes are isolated and talk through the OS; threads share one address space and talk through memory. C++ (and this book) focus on threads.</li>
+<li>Use concurrency for exactly two reasons: separating concerns or getting performance (task parallelism, data parallelism, or more throughput).</li>
+<li>Threads cost complexity, stack space and switching; a 32-bit process runs out of address space at about 4,096 threads with 1 MB stacks.</li>
+<li>C++11 brought a memory model and a standard thread library modelled on Boost; C++17 added parallel algorithms.</li>
+<li>Every <code>std::thread</code> runs an initial function; the launching thread must wait for it (<code>join()</code>) or the program may end first.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../managing-threads/">Chapter 2: Managing threads</a>, covers launching threads, waiting for them, passing them arguments and handing them between owners.</p>
+<footer class="chapter-source">A standalone summary of Chapter 1 of <i>C++ Concurrency in Action</i> by Anthony Williams (Manning, 2nd edition, 2019), written in new words with redrawn diagrams. Figure 1 is a simulation with idealised equal-sized chunks; the code example is new, not the book's listing.</footer>

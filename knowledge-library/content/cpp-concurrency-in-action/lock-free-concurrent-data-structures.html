@@ -1,0 +1,125 @@
+<header class="reading-title">
+<p class="kick">Book pages 205–250 · Chapter 7 of 11</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 7</span>Designing lock-free concurrent data structures</h1>
+<p class="lead">Without mutexes, threads coordinate through compare-exchange loops: read the current state, prepare a change, and commit it only if nobody else got there first. That removes deadlock and lets some thread always make progress, but the hard part turns out to be memory: you can't delete a node while another thread might still be reading it. Williams builds a lock-free stack and queue, then three ways to reclaim memory safely, and closes with four guidelines, including the ABA trap.</p>
+<p class="meta">About 21 minutes to read · 4 figures, 2 interactive</p>
+</header>
+
+<figure class="plate" id="c7-pushsim">
+<div class="ctl"><span class="grp-b" role="group" aria-label="How push updates head"><button class="btn" data-pm="cas" aria-pressed="true">compare_exchange_weak</button><button class="btn" data-pm="plain" aria-pressed="false">plain store</button></span></div>
+<div class="ctl"><button class="btn go" id="c7-pnext">Next step</button><button class="btn" id="c7-preset">Start over</button><span id="c7-pstep"></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-push" role="img" aria-label="Two threads pushing nodes A and B onto a lock-free stack whose head points at C"></svg></div>
+<p class="log" id="c7-plog" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> Two threads push onto a stack at the same moment. Both read the same head. With a plain store, the second write silently overwrites the first and node B is lost (red). With compare-exchange, the losing thread's commit fails, its <code>expected</code> value is refreshed to the new head, and it simply tries again. That retry loop is the heart of lock-free code.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c7-defs">What lock-free means</a>
+<a href="#c7-stack">A lock-free stack</a>
+<a href="#c7-reclaim">Reclaiming memory</a>
+<a href="#c7-order">Relaxing orderings</a>
+<a href="#c7-queue">A lock-free queue</a>
+<a href="#c7-guide">Guidelines and ABA</a>
+</nav>
+
+<h2 id="c7-defs">Non-blocking comes in grades; lock-free means someone always finishes</h2>
+<p class="sub">And it can still be slower than a lock.</p>
+<p>Code using mutexes, condition variables and futures is <b>blocking</b>: a thread calls a library function that suspends it until another thread acts. Code that never calls such functions is <b>non-blocking</b>, but that alone says little. Chapter 5's spinlock never blocks (it loops on <code>test_and_set()</code>), yet it's still a mutex: one stalled holder stops everyone. So Williams uses three sharper terms:</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-ladder" role="img" aria-label="Progress guarantees from weakest to strongest: blocking, obstruction-free, lock-free, wait-free" viewBox="0 0 780 190"></svg></div>
+<figcaption><b>Figure 2.</b> Progress guarantees, weakest to strongest. Obstruction-free mostly describes a lock-free attempt that failed. Most of the chapter's code is lock-free but not wait-free: its compare-exchange loops have no upper bound on retries.</figcaption>
+</figure>
+<ul>
+<li><b>Obstruction-free:</b> if every other thread is paused, any thread finishes in a bounded number of steps.</li>
+<li><b>Lock-free:</b> with several threads operating, after a bounded number of steps <i>one of them</i> finishes. More than one thread must be able to use the structure (not necessarily for the same operations: a queue might allow one pusher and one popper), and a thread suspended halfway must not stop others. Compare-exchange loops are fine as long as they'd succeed if the others paused. An individual thread can still <b>starve</b>, retrying forever because others keep winning.</li>
+<li><b>Wait-free:</b> <i>every</i> thread finishes in a bounded number of steps whatever the others do. Extremely hard: each operation must complete in one pass and never cause another thread's step to fail.</li>
+</ul>
+<div class="trio">
+<div><b>For</b>Maximum concurrency: some thread progresses at every step (every thread, if wait-free). Robustness: a thread that dies mid-operation loses only its own data; one that dies holding a lock breaks the structure for good. No locks means no deadlock.</div>
+<div><b>Against</b>Much harder to write: invariants can't be protected by excluding others, so you need invariants that survive concurrent changes, plus the right memory orderings. <b>Live lock</b> replaces deadlock: two people in a narrow doorway both back off and retry, again and again; usually brief, but it saps performance.</div>
+<div><b>Performance caveat</b>Atomic operations can be far slower than ordinary ones, lock-free code uses more of them, and threads hammering the same atomics cause cache ping-pong (Chapter 8). Lock-free can mean less waiting per thread and less total throughput. Also, only <code>atomic_flag</code> is guaranteed lock-free; check your platform. Measure both versions.</div>
+</div>
+
+<h2 id="c7-stack">A lock-free stack: compare-exchange makes push and pop safe</h2>
+<p class="sub">Prepare everything privately, then publish with one atomic step.</p>
+<p>A stack is a linked list with an atomic <code>head</code>. Push is: create a node, point its <code>next</code> at the current head, make head point at the node. With two pushers there's a race between reading head and setting it (Figure 1). The fix is to make the last step a compare-exchange: "set head to my node, but only if it still equals what I put in <code>next</code>". On failure, <code>compare_exchange_weak</code> loads the current head into <code>new_node-&gt;next</code> for you, so the loop is a one-liner, and because you loop anyway, the weak form is fine. One more rule: once head points at your node, other threads can read it, so the node must be fully built before publishing; constructing the data in the node's constructor guarantees that. Only <code>new</code> can throw, and it does so before anything is shared.</p>
+<p>Pop is: read head, read <code>head-&gt;next</code>, set head to next, return the data, delete the node. Two poppers could read the same head and both return the same node, so again the update is a compare-exchange loop. Three further problems:</p>
+<ul>
+<li><b>Empty stack:</b> check for a null head inside the loop before touching <code>next</code>.</li>
+<li><b>Exception safety:</b> Chapter 3's trick of copying into a caller's reference doesn't help, because by the time you know the node is yours it's already off the stack. So return a <code>std::shared_ptr&lt;T&gt;</code>, allocated in <code>push()</code> (which must allocate a node anyway), and pop can't throw.</li>
+<li><b>Deleting the node:</b> if one thread deletes it while another thread that read the same head is about to read its <code>next</code>, the second thread touches freed memory. The first version simply leaks nodes, which would be fine with a garbage collector, but C++ usually has none.</li>
+</ul>
+
+<h2 id="c7-reclaim">The real difficulty is knowing when a node can be deleted</h2>
+<p class="sub">Three approaches: count threads in pop, hazard pointers, reference counts.</p>
+<p>Only threads in <code>pop()</code> can be reading a node that's being removed (<code>push()</code> never touches existing nodes), so with a single popper there is no problem. With many, you need a small special-purpose garbage collector for nodes.</p>
+<h3>1. Delete when no thread is in pop()</h3>
+<p>Keep an atomic <code>threads_in_pop</code> counter: increment on entry; after removing a node, if you're the only thread in pop, it's safe to delete your node and the pending list; otherwise, add your node to an atomic <code>to_be_deleted</code> list (chained through the nodes' own <code>next</code> pointers, with a compare-exchange loop so nobody's additions are lost). The pending list must be <b>claimed</b> with an atomic <code>exchange(nullptr)</code> and the count checked <i>again</i>: between your first check and claiming the list, another thread may have entered pop and added a node that a third thread is still reading (the book traces three threads to show exactly this). Pop also swaps the data out of the node rather than copying the pointer, so the data isn't kept alive by a node awaiting deletion. This works under light load, but if pop is never quiet, the pending list grows without bound: a leak again.</p>
+<h3>2. Hazard pointers</h3>
+<p>Due to Maged Michael: before dereferencing a node that another thread might delete, a thread publishes its address in its own <b>hazard pointer</b>, a slot visible to all threads, saying "deleting this would be hazardous". Williams compares it to the Oxford–Cambridge boat race start: while either cox has a hand up, the umpire can't start the race. A thread that wants to delete a node first scans all hazard pointers; if none names the node, delete it, otherwise put it on a reclaim list for later.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-hp" role="img" aria-label="A table of hazard pointers, one per thread, naming nodes in use; the reclaiming thread keeps nodes that appear in the table and deletes the rest" viewBox="0 0 720 300"></svg></div>
+<figcaption><b>Figure 3.</b> Hazard pointers. Each thread owns one slot and writes the address of the node it's about to read. Before deleting, a thread checks every slot: X is still named, so it stays on the reclaim list; Z isn't, so it can go.</figcaption>
+</figure>
+<p>Details that matter: setting the hazard pointer needs a loop (read head, store it in the hazard pointer, re-read head, repeat until they match), because the node could be deleted between your read and your publication; if head hasn't changed, it hasn't been removed. Every reload of head must update the hazard pointer before dereferencing. This relies on being able to compare a pointer to a deleted object, technically undefined with the default allocator, so you need an implementation or custom allocator that permits it. The loop uses <code>compare_exchange_strong</code> because a spurious failure would needlessly redo the hazard-pointer dance.</p>
+<p>The simple implementation is a fixed array of 100 (thread id, pointer) pairs. Each thread claims a free entry on first use with a compare-exchange on the id, caching it in a <code>thread_local</code> owner object whose destructor frees it when the thread exits. Reclaiming uses a list of type-erased "delete later" records (a <code>void*</code> plus a deleter that knows the real type, so the utility isn't tied to stack nodes); a reclaimer claims the whole list with an <code>exchange</code>, deletes entries with no hazards and puts the rest back.</p>
+<p>It's correct but slow: atomic operations are often around 100 times slower than plain ones on desktop CPUs, and each pop scans all slots for its node <i>and</i> for every pending node. Better: only reclaim when the list holds 2 × <code>max_hazard_pointers</code> nodes. At most <code>max_hazard_pointers</code> can be in use, so each pass frees at least that many, averaging about two checks per pop with one node reclaimed. Better still, give each thread its own reclaim list, removing the atomic counting. Williams also notes IBM held a patent application on hazard pointers (he believes it has expired; check before relying on it), and that a proposal to add them to the standard exists, so knowing how they work is worthwhile.</p>
+<h3>3. Reference counting</h3>
+<p>Store how many threads are using each node. <code>std::shared_ptr</code> is reference-counted, and if <code>std::atomic_is_lock_free(&amp;some_shared_ptr)</code> is true on your platform, the problem disappears: build the stack from <code>shared_ptr</code> nodes with the atomic free functions (clearing a popped node's <code>next</code> to avoid a long chain of nested destructions). That's rare, and remembering to use the atomic functions everywhere is error-prone; the Concurrency TS's <code>atomic_shared_ptr</code> helps, if your library provides a lock-free one.</p>
+<p>Otherwise, use <b>split reference counts</b>: an <b>external count</b> stored alongside the pointer (in a small <code>counted_node_ptr</code> struct, made atomic as a whole) and an <b>internal count</b> inside the node. Reading the pointer bumps the external count first, with a compare-exchange on the whole struct, so the node can't vanish while you use it. A finished reader decrements the internal count. When a node leaves the shared structure, its external count minus 2 is added to the internal count (one for leaving the list, one for this thread being done); the node is deleted when the internal count reaches zero. The struct must fit a <b>double-word compare-and-swap</b> to be lock-free; if not, <code>std::atomic</code> quietly uses a lock, and you might as well use <code>shared_ptr</code> (or pack the count into spare pointer bits, a platform-specific trick).</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Event</th><th>External (with pointer)</th><th>Internal (in node)</th></tr></thead>
+<tbody>
+<tr><td>Node pushed</td><td>1 (head refers to it)</td><td>0</td></tr>
+<tr><td>Threads A and B each start pop and bump the count</td><td>3</td><td>0</td></tr>
+<tr><td>A's compare-exchange wins: node unlinked, A adds 3 − 2 = 1</td><td>discarded</td><td>1 (B still holds it)</td></tr>
+<tr><td>B's compare-exchange fails; B drops its reference (−1)</td><td></td><td>0, so B deletes the node</td></tr>
+</tbody></table></div>
+
+<h2 id="c7-order">Only once the logic works, relax the memory orderings</h2>
+<p class="sub">Find the happens-before relationships you need, then the weakest orderings that give them.</p>
+<p>All the code so far uses the default <code>seq_cst</code>. Williams then works out the minimum for the reference-counted stack, starting from the simplest scenario: one thread pushes, another later pops. The popper reads the node's <code>next</code>, a plain non-atomic field, so the push must happen before that read. That needs the push's compare-exchange to be a <b>release</b> (relaxed on failure, since nothing changed), and the popper's count-bumping compare-exchange to be an <b>acquire</b>. The initial load of head can be relaxed. The compare-exchange that unlinks the node can be relaxed too: the earlier acquire already ordered the data. Other threads are covered because every change to head is a read-modify-write, so they form a <b>release sequence</b> (Chapter 5) headed by the push. For the counts: the thread that deletes must see the winner's <code>swap()</code> of the data, so the winner's <code>fetch_add</code> is a release and the deleting thread, whichever it is, does an extra acquire load before <code>delete</code>, letting the other <code>fetch_add</code> stay relaxed. The result: pop grows from 8 lines in the lock-based stack to 37, and most of that complexity is memory management.</p>
+
+<h2 id="c7-queue">A lock-free queue needs a reference-counted tail, and threads that help each other</h2>
+<p class="sub">Push and pop work at different ends, so the synchronisation differs from the stack.</p>
+<p>Start from Chapter 6's fine-grained queue and make <code>head</code> and <code>tail</code> atomic. With one pusher and one popper this is already a correct <b>single-producer, single-consumer</b> (SPSC) queue: the store to <code>tail</code> synchronizes with the popper's load of it, so the data set before it is visible.</p>
+<p>With several pushers, both can read the same tail and both write the data and <code>next</code> of the same dummy node: a data race. With several poppers, you get the stack's problems (claiming nodes, reclaiming memory), already solved. For push, Williams considers an extra dummy between every pair of real nodes (only <code>next</code> then needs updating, at the cost of twice the allocations and pops removing two nodes), then chooses to make the node's <b>data pointer atomic</b> and claim the tail node by compare-exchanging it from null to your data. Since <code>shared_ptr</code> atomics are rarely lock-free, the data is stored as a plain <code>T*</code> in a <code>std::atomic&lt;T*&gt;</code> and <code>pop()</code> returns a <code>std::unique_ptr&lt;T&gt;</code>.</p>
+<p>A pusher also dereferences the tail it loaded, which a popper might free, so <code>tail</code> gets an external count too. But each node is now referenced by <i>two</i> external counters (the previous node's <code>next</code> and <code>tail</code>), so the node also tracks how many external counters still exist, in a 2-bit field next to a 30-bit internal count, keeping the whole count in one 32-bit word. A node starts with two external counters and is deleted only when the internal count and the number of counters are both zero, updated together in one compare-exchange so two threads can't both decide they're last (a technique Williams credits to Joe Seigh's Atomic Ptr Plus project).</p>
+<h3>From busy-waiting to helping</h3>
+<p>One problem remains: once a pusher has claimed the tail node's data pointer, every other pusher's compare-exchange fails until it finishes linking the new dummy and moving <code>tail</code>. They spin, which is effectively a lock (worse, the OS can't boost the stalled thread as it might for a mutex owner). The fix is to let waiting threads <b>help</b>: the remaining work is known (set the tail node's <code>next</code> to a new dummy, then advance <code>tail</code>), and dummy nodes are interchangeable. So <code>next</code> becomes atomic; a pusher that loses the data race tries to install <i>its</i> spare node as <code>next</code> and advance <code>tail</code>; the winner, if it finds <code>next</code> already set, deletes its spare and uses the helper's. A <code>set_new_tail</code> helper advances <code>tail</code> with a compare-exchange loop that stops if another thread already moved it, preventing loops in the list. The queue is lock-free again. All those <code>new</code>/<code>delete</code> calls make the allocator critical: per-thread allocators or free lists of recycled nodes help, but only measurement tells.</p>
+
+<h2 id="c7-guide">Four guidelines, and the ABA problem</h2>
+<p class="sub">Distilled from the examples.</p>
+<ol>
+<li><b>Prototype with <code>memory_order_seq_cst</code>.</b> Weaker orderings are an optimisation; only relax them once you can see all the code that touches the structure. Testing can't prove weak orderings correct unless you use a checker that explores every allowed visibility.</li>
+<li><b>Use a lock-free memory reclamation scheme:</b> wait for quiet periods, hazard pointers, or reference counts (or a garbage collector, or recycling nodes until the structure is destroyed, which invites the next problem).</li>
+<li><b>Watch out for the ABA problem.</b></li>
+<li><b>Identify busy-wait loops and help the other thread.</b> A loop that waits for another thread to finish is a disguised lock; make the waiting thread complete the unfinished steps instead.</li>
+</ol>
+<figure class="panel" id="c7-abasim">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Head representation"><button class="btn" data-am="plain" aria-pressed="true">Pointer only</button><button class="btn" data-am="count" aria-pressed="false">Pointer + ABA counter</button></span></div>
+<div class="ctl"><button class="btn go" id="c7-anext">Next step</button><button class="btn" id="c7-areset">Start over</button><span id="c7-astep"></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-aba" role="img" aria-label="A stack A, B, C popped by a stalled thread while another thread pops twice and pushes a recycled node at A's address"></svg></div>
+<p class="log" id="c7-alog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> The ABA problem. Thread 1 reads head = A and A's next = B, then stalls. Meanwhile head goes A → B → C and back to "A", a recycled node at the same address. Thread 1's compare-exchange compares only the pointer, succeeds, and installs B, which has been freed (red). Pairing the pointer with a counter that increments on every change makes the stale compare-exchange fail.</figcaption>
+</figure>
+<p>In general terms: thread 1 reads value A and does something based on it (dereferences it, looks something up), then stalls. Others change the variable to B, alter or free what A referred to, and change it back to A, perhaps a new object at the same address. Thread 1's compare-exchange sees A, succeeds, and acts on stale information. None of the chapter's algorithms suffer from it, but it's easy to write ones that do, especially with free lists that recycle nodes. The usual cure is an <b>ABA counter</b> stored with the value and compared as one unit, incremented on every replacement.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Lock-free means some thread always completes; wait-free means every thread does. A spinlock is non-blocking but not lock-free.</li>
+<li>The core pattern: build privately, then publish with a compare-exchange loop that retries with the refreshed value.</li>
+<li>Memory reclamation is the hard part: count threads in pop, use hazard pointers, or split reference counts.</li>
+<li>Get it right with <code>seq_cst</code> first, then relax orderings by reasoning about the exact happens-before relationships needed.</li>
+<li>Busy-waiting on another thread is a hidden lock: help it finish instead.</li>
+<li>Beware ABA when values (especially recycled pointers) can return to an old value; add a counter.</li>
+<li>Lock-free isn't automatically faster: atomics, cache contention and allocation costs can dominate. Measure.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../designing-concurrent-code/">Chapter 8: Designing concurrent code</a>, moves from data structures to whole algorithms: dividing work, avoiding contention and false sharing, Amdahl's law and exception safety.</p>
+<footer class="chapter-source">A standalone summary of Chapter 7 of <i>C++ Concurrency in Action</i> by Anthony Williams (Manning, 2nd edition, 2019), written in new words with redrawn diagrams. Figures 1 and 4 are step-through simulations; the reference-count table follows the logic of the book's split-count stack.</footer>

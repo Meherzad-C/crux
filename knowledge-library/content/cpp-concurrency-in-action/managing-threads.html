@@ -1,0 +1,154 @@
+<header class="reading-title">
+<p class="kick">Book pages 16–35 · Chapter 2 of 11</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 2</span>Managing threads</h1>
+<p class="lead">Almost everything about a thread is managed through its <code>std::thread</code> object. You start a thread by constructing one; before that object dies you must decide to wait for the thread (<code>join</code>) or let it go (<code>detach</code>), or the program is killed. Arguments are copied into the thread, ownership can be moved but never copied, and the hardware tells you roughly how many threads are worth running.</p>
+<p class="meta">About 13 minutes to read · 5 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-life" role="img" aria-label="State diagram of a std::thread object: empty, joinable, then back to empty after join or detach; destroying or assigning over a joinable object calls std::terminate" viewBox="0 0 720 300"></svg></div>
+<figcaption><b>Figure 1.</b> The one rule of <code>std::thread</code>: an object that still owns a running (or finished but un-joined) thread is <i>joinable</i>, and destroying it or assigning over it in that state calls <code>std::terminate()</code>. Every path out of "joinable" must go through <code>join()</code>, <code>detach()</code> or a move.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c2-launch">Launching</a>
+<a href="#c2-wait">Join or detach</a>
+<a href="#c2-raii">Exception safety</a>
+<a href="#c2-args">Passing arguments</a>
+<a href="#c2-own">Moving ownership</a>
+<a href="#c2-count">How many threads</a>
+<a href="#c2-id">Thread IDs</a>
+</nav>
+
+<h2 id="c2-launch">Starting a thread always means constructing a <code>std::thread</code></h2>
+<p class="sub">Any callable will do: a function, a function object, or a lambda.</p>
+<p>Every C++ program begins with one thread, created by the runtime, running <code>main()</code>. Each extra thread you launch has its own entry function and runs alongside the others; when that function returns, the thread ends, just as the program ends when <code>main()</code> returns. A thread can be as simple as a void function with no parameters or as elaborate as a long-lived object that takes commands through a message system until told to stop. Either way, starting it comes down to one thing: build a <code>std::thread</code> and hand it something callable.</p>
+<div class="pre"><pre tabindex="0"><code>void scan_inbox();
+std::thread a(scan_inbox);                 <span class="c">// plain function</span>
+
+struct Indexer { void operator()() const { /* ... */ } };
+Indexer job;
+std::thread b(job);                        <span class="c">// function object: copied into the thread</span>
+
+std::thread c([]{ rebuild_index(); });     <span class="c">// lambda</span></code></pre></div>
+<p>A function object is <b>copied</b> into storage owned by the new thread and invoked from there, so the copy must behave like the original.</p>
+<div class="note warn"><b>The "most vexing parse".</b> Write <code>std::thread t(Indexer());</code> with a temporary and the compiler reads it as the <i>declaration of a function</i> named <code>t</code> that returns a <code>std::thread</code>. No thread starts. Fix it by naming the object first, by adding a second pair of parentheses <code>std::thread t((Indexer()));</code>, or by using braces <code>std::thread t{Indexer()};</code>. Lambdas sidestep the problem entirely.</div>
+
+<h2 id="c2-wait">You must decide: wait for the thread, or let it go</h2>
+<p class="sub">Leave the decision unmade when the object is destroyed and the program terminates.</p>
+<p>Once a thread is started, you have to choose before the <code>std::thread</code> object is destroyed: <b>join</b> it (wait for it to finish) or <b>detach</b> it (let it run on its own). If you do neither, the destructor calls <code>std::terminate()</code> and your program ends. You only have to make the choice before destruction; the thread itself may have finished long before. And a detached thread can keep running long after its <code>std::thread</code> object is gone.</p>
+<h3>Joining</h3>
+<p><code>join()</code> blocks the calling thread until the other thread finishes, and then cleans up its storage. After that the object no longer refers to any thread, so <code>joinable()</code> returns false and you cannot join again. Williams calls <code>join()</code> brute force: you either wait or you don't. Checking whether a thread is done, or waiting with a time limit, needs the tools of Chapter 4 (condition variables and futures).</p>
+<h3>The dangling-reference trap</h3>
+<p>If you don't wait, it is your job to keep any data the thread uses alive until it is done with it. The classic mistake: a thread holds a reference to a local variable, and the function that owns the variable returns while the thread is still running.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-dangle" role="img" aria-label="Sequence: the main thread creates a local counter, starts a thread holding a reference to it, detaches, and returns, destroying the counter while the new thread is still using it" viewBox="0 0 680 320"></svg></div>
+<figcaption><b>Figure 2.</b> A detached thread outliving the data it points to. Once the launching function returns, its local variable is destroyed, and the thread's next use of the reference is <b>undefined behaviour</b>: the program may crash, corrupt memory, or seem fine until it doesn't.</figcaption>
+</figure>
+<p>This is the same sin as returning a pointer to a local in single-threaded code; threads just make it easier to commit without noticing. Two cures: make the thread self-contained by <b>copying</b> the data into it rather than sharing it (beware of copied objects that themselves hold pointers or references), or <b>join</b> before the function returns. Williams's rule of thumb: don't start a thread that can see a function's local variables unless the thread is guaranteed to finish before that function exits.</p>
+
+<h2 id="c2-raii">Make the join happen on every exit path, including exceptions</h2>
+<p class="sub">Use RAII: put the join in a destructor.</p>
+<p>Detaching is easy to get right: call <code>detach()</code> straight after starting the thread. Joining is harder, because an exception thrown between starting the thread and calling <code>join()</code> skips the join, the <code>std::thread</code> is destroyed while joinable, and the program terminates. You could wrap the work in <code>try</code>/<code>catch</code>, join in the handler and rethrow, but that is verbose and easy to scope wrongly.</p>
+<p>The better tool is <b>RAII</b>, introduced in Chapter 1: an object whose destructor does the clean-up, so it happens however the scope is left. The book's <code>thread_guard</code> holds a reference to a thread and joins it in its destructor if it is still joinable. Here is the idea in a version that owns the thread outright, like the book's later <code>scoped_thread</code>:</p>
+<div class="pre"><pre tabindex="0"><code>class JoinOnExit {
+    std::thread t;
+public:
+    explicit JoinOnExit(std::thread th) : t(std::move(th)) {
+        if (!t.joinable()) throw std::logic_error("nothing to join");
+    }
+    ~JoinOnExit() { t.join(); }                <span class="c">// runs on return AND on exception</span>
+    JoinOnExit(const JoinOnExit&) = delete;     <span class="c">// a copy could outlive the thread</span>
+    JoinOnExit&amp; operator=(const JoinOnExit&) = delete;
+};
+
+void render_frame() {
+    int tile_count = 0;
+    JoinOnExit helper{std::thread(count_tiles, std::ref(tile_count))};
+    draw_background();     <span class="c">// may throw; helper still joins first</span>
+}</code></pre></div>
+<p>Local objects are destroyed in reverse order of construction, so the guard is destroyed (and the thread joined) before the variables it refers to. Copying is deleted because a copy might outlive the scope it protects. The reference-holding <code>thread_guard</code> version must check <code>joinable()</code> in the destructor, since someone may already have joined; the owning version can check once, in the constructor, and throw if handed an empty thread.</p>
+<div class="note">A <code>joining_thread</code> class that joins automatically in its destructor was proposed for C++17 but did not get consensus. The book notes it was on track for C++20 as <code>std::jthread</code>, and it is easy to write yourself: a wrapper that forwards to <code>std::thread</code> and joins in the destructor and before being assigned over.</div>
+<h3>Detached threads run in the background</h3>
+<p>After <code>detach()</code>, the C++ runtime takes over the thread and reclaims its resources when it finishes. You can no longer join it, and no <code>std::thread</code> object refers to it. Detached threads are often called <b>daemon threads</b>, after Unix background processes. They suit long-running background work (watching the filesystem, pruning caches, tidying data structures) and fire-and-forget tasks. You can only detach (or join) an object that actually has a thread, i.e. when <code>joinable()</code> is true.</p>
+<p>Williams's example is a word processor with one top-level window per document, each run by its own thread executing the same function on different data. When the user opens a new document, the current thread starts another thread for it and detaches it immediately: it has no reason to wait for an unrelated document to be closed.</p>
+
+<h2 id="c2-args">Arguments are copied into the thread, then passed on as temporaries</h2>
+<p class="sub">Even when the function wants a reference.</p>
+<p>Extra arguments to the <code>std::thread</code> constructor are passed to the thread function. But they are first <b>copied into the new thread's internal storage</b> exactly as given, and then handed to the function as <b>rvalues</b> (as if they were temporaries). The constructor knows nothing about the function's parameter types. This causes three classic surprises:</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-argfig" role="img" aria-label="Arguments flow from the caller into the thread's own storage, then into the function. A char pointer to a local buffer is converted to a string too late; std::ref passes a real reference; std::move transfers a unique_ptr." viewBox="0 0 760 300"></svg></div>
+<figcaption><b>Figure 3.</b> What the <code>std::thread</code> constructor does with arguments: copy (or move) them as-is into the thread's storage, then call the function in the new thread. Any conversion, such as from <code>char*</code> to <code>std::string</code>, happens <i>in the new thread, later</i>, possibly after the original buffer is gone (red).</figcaption>
+</figure>
+<ol>
+<li><b>Conversions happen too late.</b> Pass a pointer to a local <code>char</code> buffer to a function taking <code>std::string const&amp;</code>, then detach: the pointer is copied, and the conversion to <code>std::string</code> happens on the new thread, perhaps after the launching function has returned and the buffer has vanished. Convert explicitly first: <code>std::thread t(f, 3, std::string(buffer));</code>.</li>
+<li><b>References silently become copies</b>, or rather fail to compile. If the function takes a non-const reference so it can update your data, the thread passes its internal copy as an rvalue, which cannot bind to a non-const reference. Wrap the argument in <code>std::ref(data)</code> to pass a genuine reference.</li>
+<li><b>Move-only types need <code>std::move</code>.</b> A <code>std::unique_ptr</code> (a pointer that solely owns its object and deletes it when destroyed) cannot be copied, only moved. Moving leaves the source empty. Temporaries are moved automatically; a named variable needs <code>std::move(p)</code>, which transfers ownership first into the thread's storage and then into the function.</li>
+</ol>
+<p>These rules are the same as <code>std::bind</code>'s, which is also why you can run a member function on a thread: pass the member-function pointer, then a pointer to the object, then any arguments: <code>std::thread t(&amp;Report::compile, &amp;report, year);</code>.</p>
+
+<h2 id="c2-own">Thread ownership can move between objects but never be copied</h2>
+<p class="sub">At any moment exactly one <code>std::thread</code> owns a given thread of execution.</p>
+<p>Like <code>std::unique_ptr</code> and <code>std::ifstream</code>, <code>std::thread</code> is <b>movable but not copyable</b>. It owns a resource (a thread of execution), and moving hands that responsibility to another object. That lets a function create a thread and return it to its caller, or accept a thread and take responsibility for joining it. Step through the book's own sequence of moves:</p>
+
+<figure class="panel" id="c2-movesim">
+<div class="ctl"><button class="btn go" id="c2-next">Next step</button><button class="btn" id="c2-reset">Start over</button><span id="c2-stepn"></span></div>
+<div class="pre"><pre tabindex="0" id="c2-code"></pre></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-ownfig" role="img" aria-label="Three std::thread objects t1, t2, t3 and which thread of execution each currently owns" viewBox="0 0 720 280"></svg></div>
+<p class="log" id="c2-log" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Ownership moves among three <code>std::thread</code> objects (the book's example). Moving from a named object needs <code>std::move</code>; moving from a temporary is automatic. The last line tries to move a thread into <code>t1</code> while <code>t1</code> still owns one, and the program terminates: you can't drop a thread by assigning over it.</figcaption>
+</figure>
+
+<p>Because the old thread would otherwise be silently abandoned, assigning into a joinable <code>std::thread</code> calls <code>std::terminate()</code>, consistent with the destructor rule. Move support also gives you:</p>
+<ul>
+<li><b>Returning threads from functions</b> (<code>return std::thread(work);</code>) and <b>passing them in</b> by value (<code>launch_and_watch(std::move(t));</code>).</li>
+<li><b>Owning guards</b>, like <code>JoinOnExit</code> above: once a thread is moved in, nobody else can join or detach it, and the guard can't outlive it.</li>
+<li><b>Containers of threads.</b> A <code>std::vector&lt;std::thread&gt;</code> lets you spawn a batch (<code>threads.emplace_back(work, i)</code>) and then join them all in a loop. That fits work whose only results are side effects on shared data; returning values is a Chapter 4 topic.</li>
+</ul>
+
+<h2 id="c2-count">Choose the number of threads from the hardware, and from the work</h2>
+<p class="sub"><code>std::thread::hardware_concurrency()</code> is a hint, not a promise.</p>
+<p><code>std::thread::hardware_concurrency()</code> returns how many threads can truly run at once, typically the number of cores (or hardware threads). It may return 0 if it can't tell. Running more threads than that is <b>oversubscription</b>: the extra context switches make things slower, not faster.</p>
+<p>The book's worked example is a naive parallel version of <code>std::accumulate</code> (sum a range). The logic, step by step:</p>
+<ol>
+<li>If the range is empty, return the initial value.</li>
+<li>Set a minimum chunk size (25 elements) so tiny jobs don't get a thread each. The <b>maximum useful threads</b> is the length divided by 25, rounded up. This avoids starting 32 threads on a 32-core machine to add up five numbers.</li>
+<li><b>Threads to run</b> = the smaller of that maximum and the hardware count (or 2 if the hardware count is 0: enough to use a second core without badly slowing a single-core machine).</li>
+<li><b>Block size</b> = length ÷ threads. Start one thread fewer than that number, because the current thread does the last block itself; the last block also absorbs any remainder.</li>
+<li>Each thread writes its subtotal into its own slot of a results vector (passed with <code>std::ref</code>, since a thread can't return a value directly). Join them all, then add up the subtotals.</li>
+</ol>
+<figure class="panel" id="c2-calc">
+<div class="ctl">
+<label for="c2-len">Elements <input type="number" id="c2-len" value="1000" min="0" max="100000000"></label>
+<label for="c2-hw">hardware_concurrency() <input type="range" id="c2-hw" min="0" max="32" value="8"><output id="c2-hwv">8</output></label>
+</div>
+<div class="ctl"><button class="btn" id="c2-book">Try the book's example (5 values, 32 cores)</button><button class="btn" id="c2-zero">Hardware count unknown (0)</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-blocks" role="img" aria-label="The input range split into blocks, one per thread, with the last block handled by the calling thread"></svg></div>
+<p class="log" id="c2-clog" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> How the naive parallel accumulate splits its input. Blue blocks go to new threads; the orange block is done by the calling thread and soaks up the remainder. Watch how a small input limits the thread count no matter how many cores you have.</figcaption>
+</figure>
+<p>Two caveats. First, splitting changes the order of additions, so for types where addition is not associative, such as <code>float</code> and <code>double</code>, the result can differ slightly from the sequential sum. Second, the parallel version demands more of its inputs: forward iterators rather than single-pass input iterators, and a default-constructible <code>T</code> for the results vector. Williams notes that changed requirements and results are normal for parallel algorithms. This version also ignores exceptions (the <code>std::thread</code> constructor itself can throw); Chapter 8 fixes that, and in real code you would use C++17's parallel <code>std::reduce</code> (Chapter 10).</p>
+
+<h2 id="c2-id">Every thread has a comparable, hashable ID</h2>
+<p class="sub">Useful for "am I the special thread?" checks and per-thread lookups.</p>
+<p>A thread's identifier has type <code>std::thread::id</code>. Get it from a <code>std::thread</code> object with <code>get_id()</code> (an empty object gives a default-constructed ID meaning "not any thread"), or for the current thread with <code>std::this_thread::get_id()</code>. IDs can be copied and compared: equal IDs mean the same thread (or both "not any thread"). They also have a full ordering and a <code>std::hash</code> specialisation, so they work as keys in <code>std::map</code> or <code>std::unordered_map</code>, and can be sorted.</p>
+<p>Typical uses: an algorithm where the launching thread must do something slightly different records its own ID before starting the workers, and the shared code compares <code>std::this_thread::get_id()</code> against it. A data structure can remember which thread performed an operation and check it later. A controller can keep per-thread information in a map keyed by ID. You can print an ID to a stream, but the text is implementation-defined (only guaranteed equal for equal IDs), so it's for logs and debugging only.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Construct a <code>std::thread</code> with any callable to start a thread; beware <code>std::thread t(Type());</code>, which declares a function.</li>
+<li>Before the object is destroyed or assigned over, call <code>join()</code> or <code>detach()</code>, or the program terminates.</li>
+<li>Use RAII so the join happens on exceptions too; never let a detached thread hold references to data that may die first.</li>
+<li>Arguments are copied as-is into the thread and passed as rvalues: convert early, use <code>std::ref</code> for references, <code>std::move</code> for move-only types.</li>
+<li><code>std::thread</code> is movable, not copyable: return it, pass it, store it in vectors.</li>
+<li>Pick thread counts from <code>hardware_concurrency()</code> and a minimum work size; avoid oversubscription.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../sharing-data-between-threads/">Chapter 3: Sharing data between threads</a>, shows what goes wrong when threads touch the same data and how mutexes fix it.</p>
+<footer class="chapter-source">A standalone summary of Chapter 2 of <i>C++ Concurrency in Action</i> by Anthony Williams (Manning, 2nd edition, 2019), written in new words with redrawn diagrams. Figure 4 is a stepper over the book's ownership example; Figure 5 is a live calculator implementing the book's thread-count rule. Code examples are new.</footer>

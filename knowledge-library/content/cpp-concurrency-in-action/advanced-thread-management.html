@@ -1,0 +1,89 @@
+<header class="reading-title">
+<p class="kick">Book pages 300–326 · Chapter 9 of 11</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 9</span>Advanced thread management</h1>
+<p class="lead">Creating a <code>std::thread</code> per task means managing every thread's lifetime and guessing the right count. A <b>thread pool</b> keeps a fixed set of workers that pull tasks from a queue. Williams grows a pool step by step: returning results through futures, letting tasks that wait on other tasks keep working, giving each thread its own queue to cut contention, and letting idle threads <b>steal</b> work. Then he builds what C++ lacks: a way to ask a thread to stop, politely, even while it's blocked.</p>
+<p class="meta">About 16 minutes to read · 4 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-hero" role="img" aria-label="A work-stealing thread pool: outside threads submit to a shared pool queue; each worker has its own deque, pops new work from its front, and idle workers steal old work from the back of other workers' deques" viewBox="0 0 760 330"></svg></div>
+<figcaption><b>Figure 1.</b> The finished pool. Work submitted from outside goes on the shared queue; work submitted by a pool thread goes on that thread's own deque. A worker takes its newest task first (front), then tries the shared queue, then steals the <i>oldest</i> task from the back of another worker's deque, keeping the owner and the thief at opposite ends.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c9-simple">The simplest pool</a>
+<a href="#c9-wait">Waiting for results</a>
+<a href="#c9-dep">Tasks that wait</a>
+<a href="#c9-steal">Local queues and stealing</a>
+<a href="#c9-int">Interrupting threads</a>
+</nav>
+
+<h2 id="c9-simple">A thread pool shares a few threads among many tasks</h2>
+<p class="sub">Like a company car pool.</p>
+<p>Williams's analogy: staff occasionally need a car to visit clients, but giving everyone a company car would be wasteful, so the firm keeps a pool and people book one when needed (and reschedule if none is free). A thread pool does the same with threads: tasks that could run concurrently are submitted to a queue, and a fixed set of <b>worker threads</b> each take a task, run it and come back for another. The design questions: how many threads, how to hand out tasks efficiently, and whether callers can wait for a task.</p>
+<p>The simplest pool has <code>hardware_concurrency()</code> workers and a thread-safe queue (from Chapter 6) of <code>std::function&lt;void()&gt;</code>. <code>submit(f)</code> wraps and pushes; each worker loops until a <code>done</code> flag is set, popping and running tasks and calling <code>std::this_thread::yield()</code> when the queue is empty. Starting a thread can throw, so the constructor catches, sets <code>done</code> and rethrows; a <code>join_threads</code> member (Chapter 8) joins the workers. The destructor sets <code>done</code>, and member <b>declaration order matters</b>: the flag and queue must be declared before the thread vector, and the vector before the joiner, so destruction runs joiner first and the queue isn't destroyed while threads still use it. Callers can't wait for tasks or get results, so this suits independent fire-and-forget work; often <code>std::async</code> is simpler still.</p>
+
+<h2 id="c9-wait">Return a future from submit() so callers can wait and get results</h2>
+<p class="sub">Which needs a move-only function wrapper.</p>
+<p>With a pool you wait for <i>tasks</i>, not threads. Have <code>submit()</code> wrap the callable in a <code>std::packaged_task&lt;R()&gt;</code> (with <code>R</code> found by <code>std::result_of</code>), keep its future, push the task and return the future. One snag: <code>std::function</code> requires copyable callables and <code>packaged_task</code> is move-only, so the queue holds a small hand-written <code>function_wrapper</code>: type erasure via a base class with a virtual <code>call()</code>, held in a <code>unique_ptr</code>, movable but not copyable.</p>
+<p>Parallel accumulate on this pool is simpler than Chapter 8's: no threads or joins to manage, just submit blocks and sum the futures. It now thinks in <b>blocks</b>, not threads: split into the smallest pieces worth running concurrently (25 elements here), so more cores automatically process more blocks at once. But not too small: each submission costs queueing, a future and a hand-off, and tiny tasks can make the pool slower than one thread. Exceptions travel through the futures, and if the function exits early, the pool's destructor abandons unstarted tasks and waits for its threads.</p>
+
+<h2 id="c9-dep">Tasks that wait for other tasks must keep running tasks while they wait</h2>
+<p class="sub">Otherwise a fixed set of workers can all end up waiting.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-dead" role="img" aria-label="Two pool workers each blocked waiting on the future of a task still sitting in the queue; with no free worker, nothing runs and the pool deadlocks" viewBox="0 0 760 290"></svg></div>
+<figcaption><b>Figure 2.</b> Pool starvation. Both workers are running Quicksort steps that submitted their lower half and are now blocked on its future, but those subtasks sit in the queue with no free worker to run them. With a limited number of threads, a plain blocking wait inside a task can deadlock the pool.</figcaption>
+</figure>
+<p>Quicksort on a pool (submit the lower half, sort the upper half directly, then wait) runs into exactly this. The fix mirrors Chapter 8's sorter: while waiting, run other pending tasks. The pool gains a public <code>run_pending_task()</code> (the body of the worker loop: pop and run one task, or yield), and the sort loops "while my future isn't ready, <code>pool.run_pending_task()</code>". The Quicksort shrinks to a few lines: all thread and chunk management now lives in the pool. (Smarter pools might build this into their wait functions, perhaps running the awaited task first.) The lower chunk is passed with <code>std::bind</code> and <code>std::move</code> so it's moved, not copied.</p>
+
+<h2 id="c9-steal">Per-thread queues cut contention; work stealing keeps everyone busy</h2>
+<p class="sub">One shared queue becomes a cache ping-pong hotspot.</p>
+<p>Every <code>submit()</code> and every pop touches the single shared queue, so contention grows with the number of cores; even a lock-free queue suffers cache ping-pong (Chapter 8). The next pool gives each worker a <code>thread_local</code> queue (a plain <code>std::queue</code>, since only its owner touches it, held in a <code>unique_ptr</code> so non-pool threads have none). <code>submit()</code> from a pool thread pushes locally; from outside, onto the pool queue. Workers check their own queue first, then the pool queue.</p>
+<p>That fixes contention but unbalances the load: in Quicksort only the top-level task ever reaches the shared queue, and every subtask lands on the queue of whichever worker took it, while the others idle. Hence <b>work stealing</b>: an idle worker with nothing in its own queue or the pool queue takes work from another worker's queue. Try the three designs:</p>
+<figure class="panel" id="c9-sim">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Pool design"><button class="btn" data-pm="shared" aria-pressed="false">One shared queue</button><button class="btn" data-pm="local" aria-pressed="false">Local queues only</button><button class="btn" data-pm="steal" aria-pressed="true">Local queues + stealing</button></span></div>
+<div class="ctl"><button class="btn go" id="c9-step">Step</button><button class="btn" id="c9-run">Run to the end</button><button class="btn" id="c9-reset">Start over</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-pool" role="img" aria-label="Four pool workers with their queues processing a tree of Quicksort-like tasks"></svg></div>
+<div class="stats" id="c9-stats"></div>
+<p class="log" id="c9-log" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> A divide-and-conquer job (one task that splits in half, recursively, into 63 tasks of one tick each) on four workers. A shared queue balances the load but every push and pop hits the same queue (red count). Local queues avoid that, but one worker ends up doing everything. Stealing gets the speed of the shared queue with only a handful of shared-queue operations. A simplified simulation, not a benchmark.</figcaption>
+</figure>
+<p>The stealing queue is a <code>std::deque</code> of <code>function_wrapper</code> guarded by a mutex (a lock-free version, owner at one end and thieves at the other, is possible but beyond the book; stealing should be rare, so the mutex is rarely contended). The owner pushes and pops at the <b>front</b>, making its queue last-in-first-out: the newest task's data is likeliest still in cache, and for Quicksort it finishes the chunk the current call is waiting for first, keeping the number of live tasks and stack use down. Thieves take from the <b>back</b>, the oldest (typically biggest) task, away from the owner's end.</p>
+<p>The pool now allocates one queue per worker and stores them in a vector so others can reach them; each worker learns its index and keeps <code>thread_local</code> pointers to its queue. <code>run_pending_task()</code> tries, in order, the local queue, the pool queue, then each other worker's queue, starting from the worker after itself so that idle threads don't all mob worker 0. Williams leaves further refinements as exercises, such as resizing the pool dynamically when threads block on I/O or mutexes.</p>
+
+<h2 id="c9-int">Interrupting a thread: a polite, cooperative "please stop"</h2>
+<p class="sub">Built from a thread-local flag, interruption points and interruptible waits.</p>
+<p>Threads often need to stop early: a pool shutting down, a user cancelling, an answer already found. Rather than invent a mechanism every time, build one reusable facility. C++11 has none (the book notes an active proposal, co-authored by Williams, for a cooperatively interruptible joining thread); it's not hard to build.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-seq" role="img" aria-label="Sequence: main thread calls interrupt, which sets the worker's flag and notifies its condition variable; the worker reaches an interruption point, throws thread_interrupted, the wrapper catches it, the thread ends, and main joins" viewBox="0 0 760 320"></svg></div>
+<figcaption><b>Figure 4.</b> How an interruption travels. <code>interrupt()</code> only sets a flag (and wakes the target if it's waiting). The target notices at its next interruption point or interruptible wait, throws <code>thread_interrupted</code>, unwinds like any exception, and the thread's wrapper catches it so the thread simply ends.</figcaption>
+</figure>
+<h3>The interface</h3>
+<p><code>interruptible_thread</code> looks like <code>std::thread</code> plus <code>interrupt()</code>. Inside the target thread you mark safe stopping places by calling <code>interruption_point()</code> with no arguments, so the flag must be reachable without passing it around: a <code>thread_local interrupt_flag</code>. The constructor wraps your function in a lambda that, on the new thread, publishes the address of that thread's flag through a <code>std::promise</code>, then runs your function; the constructor waits on the future, so the lambda's reference to the local promise never dangles. <code>interrupt()</code> sets the flag. (The outline omits clearing the pointer on join or detach, which a real version must do.)</p>
+<h3>Detecting interruption</h3>
+<p><code>interruption_point()</code> throws <code>thread_interrupted</code> if the flag is set, so a loop can call it each iteration. But the best moments to interrupt are often when a thread is <i>blocked</i>, and then it isn't running to check. So you need interruptible waits.</p>
+<h3>Interrupting a condition variable wait</h3>
+<p>Idea: the flag remembers which condition variable its thread is waiting on, and <code>set()</code> calls <code>notify_all()</code> on it (other waiters treat it as a spurious wake). The naive version has two bugs: <code>wait()</code> can throw and leave the association set (fix: an RAII guard that clears it); and a race, since an interrupt arriving after the last check but before the thread is actually waiting is missed. Closing that race with <code>std::condition_variable</code> would mean handing the user's mutex to the interrupting thread, risking deadlock or use after destruction. So Williams compromises: wait with <code>wait_for</code> and a 1 ms timeout, rechecking the flag each time round (hidden inside a predicate loop when there is one). The cost is extra wake-ups, and the delay is bounded by the timeout or the clock's tick.</p>
+<p><code>std::condition_variable_any</code> accepts any lockable type, which allows a clean solution: a custom lock that locks the flag's internal mutex together with the user's lock and registers the condition variable. When <code>wait()</code> calls its <code>unlock()</code>, both are released atomically with starting to wait, so an interrupter can only get in once the thread is truly waiting; <code>lock()</code> reacquires both with <code>std::lock</code>; the destructor unregisters. No race and no polling.</p>
+<h3>Other blocking calls and handling interruptions</h3>
+<p>For mutexes, futures and the rest you can't reach the internals, so loop with short timed waits: for a future, <code>wait_for(1ms)</code> until ready or interrupted. On average an interrupt is noticed in about 0.5 ms with a fine clock, but with a 15 ms tick it can take about 15 ms; shorter timeouts mean more wake-ups and switching.</p>
+<p>To the interrupted thread, an interruption is just an exception: catch it to abandon one task and move on to the next (a later <code>interrupt()</code> will strike again at the next interruption point), or let it unwind, with all the usual exception-safety care. Since an exception escaping a thread function would call <code>std::terminate()</code>, the <code>interruptible_thread</code> wrapper catches <code>thread_interrupted</code> itself, so letting it propagate just ends that thread.</p>
+<p>The book's example is a desktop search tool whose background threads, one per disk, loop forever: interruption point, check the disk for changes, update the index. At shutdown the main thread interrupts <b>all</b> of them first and only then joins each. Interrupting and joining one at a time would leave the main thread idle while it still had useful work (interrupting the others), and doing it all at once lets the threads wind down in parallel.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>A thread pool runs many small tasks on a fixed set of workers; declare its members so the queue outlives the threads.</li>
+<li>Return futures from <code>submit()</code> via <code>packaged_task</code> and a move-only function wrapper; split work into the smallest blocks worth the overhead.</li>
+<li>Tasks that wait for other tasks must run pending tasks while waiting, or a fixed pool can deadlock.</li>
+<li>Per-thread queues cut contention; work stealing (own end LIFO, thieves take the oldest from the other end) restores balance.</li>
+<li>Interruption is cooperative: a thread-local flag, interruption points, and interruptible waits that throw <code>thread_interrupted</code>.</li>
+<li>Condition-variable waits are interrupted by notify plus short timeouts, or cleanly with <code>condition_variable_any</code> and a custom lock; interrupt every thread before joining any.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../parallel-algorithms/">Chapter 10: Parallel algorithms</a>, shows how C++17 lets you parallelise standard algorithms just by passing an execution policy.</p>
+<footer class="chapter-source">A standalone summary of Chapter 9 of <i>C++ Concurrency in Action</i> by Anthony Williams (Manning, 2nd edition, 2019), written in new words with redrawn diagrams. Figure 3 is a simplified simulation of the book's three pool designs, not a measurement.</footer>

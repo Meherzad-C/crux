@@ -1,0 +1,162 @@
+<header class="reading-title">
+<p class="kick">Book pages 124–172 · Chapter 5 of 11</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 5</span>The C++ memory model and operations on atomic types</h1>
+<p class="lead">Underneath every mutex and future sits the memory model: the rules for when one thread is guaranteed to see another thread's writes. Atomic operations can't be seen half-done, and, depending on the <b>memory ordering</b> you ask for, they also create <b>happens-before</b> relationships that make ordinary data safe to share. Sequentially consistent ordering (the default) is easy to reason about; acquire–release and relaxed orderings can be cheaper but break the intuition that all threads see one shared order of events. Williams's advice: unless you are writing lock-free code, you rarely need these details.</p>
+<p class="meta">About 24 minutes to read · 5 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-hero" role="img" aria-label="A writer thread pushes data then sets an atomic flag; a reader spins on the flag, and once it reads true it can safely read the data, because the store synchronizes with the load" viewBox="0 0 720 300"></svg></div>
+<figcaption><b>Figure 1.</b> How an atomic flag makes ordinary data safe to share. Within each thread, earlier statements happen before later ones. When the reader's load sees the value the writer stored, the store <b>synchronizes with</b> that load (red), and because happens-before chains together, the write to <code>data</code> happens before the read of <code>data</code>. No data race, even though <code>data</code> itself isn't atomic.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c5-basics">Memory locations</a>
+<a href="#c5-atomic">Atomic types</a>
+<a href="#c5-ops">Operations</a>
+<a href="#c5-sync">Happens-before</a>
+<a href="#c5-orders">Memory orderings</a>
+<a href="#c5-release">Release sequences and fences</a>
+<a href="#c5-library">What the library guarantees</a>
+</nav>
+
+<h2 id="c5-basics">Everything hinges on memory locations</h2>
+<p class="sub">Two threads touching the same location, at least one writing, need an enforced order.</p>
+<p>C++ calls itself a systems language: the committee's goal is that nobody should need a lower-level language. Atomics provide low-level synchronisation that often compiles to one or two instructions. The memory model has two parts: structure (how data is laid out) and concurrency (how threads see each other's changes). The structural part comes first.</p>
+<p>All data in C++ is made of <b>objects</b>, which the standard defines simply as regions of storage with a type and a lifetime (not "objects" in the Smalltalk sense). Some have sub-objects, such as class members or array elements. Every object occupies one or more <b>memory locations</b>. A memory location is either one object of scalar type (an <code>int</code>, a pointer, a <code>double</code>) or a run of adjacent bit fields.</p>
+<div class="pre"><pre tabindex="0"><code>struct Sample {
+    int count;  double ratio;
+    unsigned flagA : 4;  unsigned flagB : 12;    <span class="c">// adjacent bit fields: ONE location</span>
+    unsigned : 0;                                <span class="c">// zero-width: starts a new location</span>
+    unsigned flagC : 7;
+    char c1, c2;                                 <span class="c">// separate locations, even though adjacent</span>
+    std::string name;                            <span class="c">// several locations inside</span>
+};</code></pre></div>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-loc" role="img" aria-label="The members of struct Sample with brackets marking which share a memory location: flagA and flagB share one; every other scalar member has its own; the string has several"></svg></div>
+<figcaption><b>Figure 2.</b> One object, many memory locations. Each scalar member gets its own location, however small; two adjacent bit fields share one; a zero-width bit field separates the next bit field into a new location but takes none itself.</figcaption>
+</figure>
+<p>This matters because <b>if two threads touch separate memory locations, nothing can go wrong</b>, and if they touch the same location and both only read, nothing can go wrong either. If at least one writes, the accesses need an <b>enforced ordering</b>: a mutex locked around both, or the synchronisation properties of atomic operations. If two accesses to one location from different threads have no enforced order, at least one isn't atomic, and at least one is a write, that is a <b>data race</b>, and the whole program has undefined behaviour. (Williams knows of a case where undefined behaviour set someone's monitor on fire.) Using atomic operations for the racing accesses doesn't stop the race itself, since which goes first is still unknown, but it brings the program back into defined behaviour.</p>
+<h3>Modification order</h3>
+<p>Every object has a <b>modification order</b>: the sequence of all writes to it, from every thread, starting with its initialisation. It can differ between runs, but within one run all threads must agree on it. For non-atomic objects, ensuring that agreement is your job (if threads see different sequences, that's a data race); for atomics, the compiler does it. Once a thread has seen a value, its later reads of that object return that value or a later one, never an earlier one. Crucially, threads <i>don't</i> have to agree on the relative order of writes to <i>different</i> objects.</p>
+
+<h2 id="c5-atomic">An atomic operation can't be seen half-done</h2>
+<p class="sub">The atomic types live in <code>&lt;atomic&gt;</code>; check whether they're lock-free.</p>
+<p>An <b>atomic operation</b> is indivisible: no thread can observe it half finished. If all writes to an object and a read of it are atomic, the read returns either the initial value or a value one of those writes stored. A non-atomic operation can be seen half-done; even assigning a struct whose members are atomic can be observed as a mixture of old and new members.</p>
+<p>In C++ you normally get atomic operations by using an atomic type: <code>std::atomic&lt;T&gt;</code> and friends. Only operations on these types are atomic in the language's sense. The library may implement some of them with a hidden internal lock; <code>is_lock_free()</code> tells you at run time whether a type uses real atomic instructions. This matters because the usual reason to use atomics is to avoid a mutex, and an atomic that secretly locks gains you nothing (Chapter 7). C++17 adds the compile-time constant <code>is_always_lock_free</code>, true only if the type is lock-free on every machine the compiled program could run on, and the macros <code>ATOMIC_INT_LOCK_FREE</code> and friends evaluate to 0 (never), 1 (decided at run time) or 2 (always).</p>
+<div class="trio">
+<div><b>std::atomic_flag</b>A bare Boolean, guaranteed lock-free. Must be initialised with <code>ATOMIC_FLAG_INIT</code> (clear). Only <code>test_and_set()</code> and <code>clear()</code>; not even a plain read. A building block, ideal for a <b>spinlock</b>: lock by looping on <code>test_and_set()</code> until it returns false, unlock with <code>clear()</code>.</div>
+<div><b>std::atomic&lt;bool&gt;, &lt;T*&gt;, &lt;integral&gt;</b>Full-featured, usually but not necessarily lock-free. Alternative names like <code>atomic_int</code> and <code>atomic_size_t</code> exist (mixing them with <code>std::atomic&lt;&gt;</code> can be non-portable on older compilers); just write <code>std::atomic&lt;T&gt;</code>.</div>
+<div><b>std::atomic&lt;UDT&gt;</b>Your own type, if it is <b>trivially copyable</b>: no virtual functions or virtual bases, compiler-generated copy assignment, recursively. Compare-exchange compares raw bytes, as <code>memcmp</code> would. Types up to the size of a pointer (sometimes twice that) are often lock-free.</div>
+</div>
+<p>Atomic types can't be copied or assigned from each other: that would involve reading one object and writing another, two operations that can't be one atomic step. They can be assigned from and converted to the plain type. Their assignment operators return the <i>value</i> stored, not a reference, because reading back through a reference would be a separate load that another thread could sneak in front of.</p>
+
+<h2 id="c5-ops">Load, store, exchange, and the cornerstone: compare-exchange</h2>
+<p class="sub">Each operation takes an optional memory ordering; the default is the strongest.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Operation</th><th>Meaning</th><th>Available on</th></tr></thead>
+<tbody>
+<tr><td><code>load()</code>, <code>store(v)</code></td><td>Read, write</td><td>all except <code>atomic_flag</code></td></tr>
+<tr><td><code>exchange(v)</code></td><td>Write <code>v</code>, return the previous value, atomically</td><td>all except <code>atomic_flag</code> (which has <code>test_and_set</code>)</td></tr>
+<tr><td><code>compare_exchange_weak/strong(expected, desired)</code></td><td>If the value equals <code>expected</code>, store <code>desired</code> and return true; otherwise copy the current value into <code>expected</code> and return false</td><td>all except <code>atomic_flag</code></td></tr>
+<tr><td><code>fetch_add</code>, <code>fetch_sub</code>, <code>+=</code>, <code>-=</code>, <code>++</code>, <code>--</code></td><td>Arithmetic; named forms return the old value, operators the new</td><td>pointers (in elements) and integers</td></tr>
+<tr><td><code>fetch_and</code>, <code>fetch_or</code>, <code>fetch_xor</code>, <code>&amp;=</code>, <code>|=</code>, <code>^=</code></td><td>Bitwise updates</td><td>integers only</td></tr>
+</tbody></table></div>
+<p><b>Compare-exchange</b> is the cornerstone of lock-free programming: "if it's still what I think it is, change it". The <b>weak</b> version may fail <b>spuriously</b>, returning false even though the value matched, on machines without a single compare-and-swap instruction (for example if the thread was switched out mid-sequence). So it's normally used in a loop. The <b>strong</b> version fails only if the value really differed. Because a failed call refreshes <code>expected</code>, a loop naturally retries with the latest value. Williams's rule of thumb: if computing the new value is cheap, use weak in a loop (strong would loop internally, giving a double loop); if it's expensive, use strong so you don't recompute needlessly. Missing operations such as atomic multiply can be built the same way.</p>
+<div class="pre"><pre tabindex="0"><code>std::atomic&lt;int&gt; high_score{0};
+void record(int score) {
+    int seen = high_score.load();
+    while (score &gt; seen &amp;&amp;
+           !high_score.compare_exchange_weak(seen, score)) {
+        <span class="c">// failed: 'seen' now holds the current value; loop re-tests</span>
+    }
+}</code></pre></div>
+<p>Compare-exchange can take two orderings, one for success and one for failure. A failure performs no store, so it can't have release semantics, and it can't be stricter than the success ordering. If you give only one, the failure ordering is the same minus any release part.</p>
+<p>The pointer specialisation does arithmetic in elements: if <code>p</code> points at the first of an array of <code>Foo</code>, <code>p.fetch_add(2)</code> moves it to the third and returns the first; <code>p -= 1</code> returns the new value. Integers add the bitwise operations but not multiply, divide or shift; atomics are mostly counters and bitmasks, so that's rarely missed. There are also C-compatible free functions (<code>std::atomic_load(&amp;a)</code>, <code>std::atomic_store_explicit(&amp;a, v, order)</code>) taking pointers, plus atomic free functions for <code>std::shared_ptr</code>, the one non-atomic type with such support. The Concurrency TS's <code>atomic_shared_ptr</code> is clearer and harder to misuse, since you can't forget to go through the atomic functions.</p>
+<p>Floating-point atomics exist (no arithmetic operations, though), but <code>compare_exchange_strong</code> can fail on values that compare equal if their bit patterns differ, and the same applies to a user type whose <code>==</code> disagrees with a byte comparison.</p>
+
+<h2 id="c5-sync">Synchronizes-with plus sequenced-before gives happens-before</h2>
+<p class="sub">The relations that make Figure 1 work.</p>
+<p>The flag example (Figure 1) works because of two relations:</p>
+<ul>
+<li><b>Synchronizes-with</b> exists only between operations on atomic types (mutexes and other library tools get it from atomics inside them). In its basic form: a suitably tagged atomic store to <code>x</code> synchronizes with a suitably tagged atomic load of <code>x</code> that reads the value stored (or a value written later by certain chains of operations; see release sequences). With the default ordering, every operation is "suitably tagged".</li>
+<li><b>Happens-before</b> says which operations see the effects of which. Within one thread, a statement that comes before another (is <b>sequenced before</b> it) happens before it. Operations inside a single statement are generally unordered: in <code>f(next(), next())</code> the two calls may run in either order. Across threads, if A synchronizes with B, A <b>inter-thread happens before</b> B. The relation is transitive and chains through sequenced-before, so a whole batch of writes in one thread becomes visible to another thread via a single synchronizes-with link.</li>
+</ul>
+<p>The standard also has <b>strongly-happens-before</b>, which differs only for operations using <code>memory_order_consume</code>; since you shouldn't use consume, you can treat the two as the same.</p>
+
+<h2 id="c5-orders">Three memory-ordering models, six tags</h2>
+<p class="sub">Sequentially consistent, acquire–release, relaxed.</p>
+<p>Each atomic operation can take a <code>std::memory_order</code>: <code>relaxed</code>, <code>consume</code>, <code>acquire</code>, <code>release</code>, <code>acq_rel</code> or <code>seq_cst</code> (the default and strongest). Stores may be relaxed, release or seq_cst; loads relaxed, consume, acquire or seq_cst; read-modify-write operations any of them. The six tags form three models. Their costs depend on the CPU: on weakly ordered machines with many processors, stronger orderings need extra synchronisation instructions; on x86 and x86-64, acquire–release costs nothing beyond atomicity, and sequential consistency adds only a small cost on stores.</p>
+<h3>Sequentially consistent: one order that everyone agrees on</h3>
+<p>If every atomic operation is <code>seq_cst</code>, the program behaves as if all of them happened in some single order, interleaved by one thread. You can list the possible interleavings, discard impossible ones, and check your code against the rest. The book's test: thread A sets <code>x</code>, thread B sets <code>y</code>, thread C waits for <code>x</code> and then reads <code>y</code>, thread D waits for <code>y</code> and then reads <code>x</code>. Each reader increments a counter <code>z</code> if its second read sees true. With sequential consistency <code>z</code> can be 1 or 2, never 0: one of the stores must come first in the global order, and whichever reader waited for the <i>other</i> flag must then see it. The guarantee only covers threads that also use seq_cst operations, and on big weakly ordered machines it can be expensive.</p>
+<h3>Leaving sequential consistency: threads disagree</h3>
+<p>Williams repeats this twice because it's the key: outside sequential consistency, <b>threads don't have to agree on the order of events</b>. Forget both "operations interleave" and "the compiler reorders instructions" as mental models. Different caches and buffers can hold different values for the same memory. The only universal requirement is that all threads agree on each <i>single</i> variable's modification order.</p>
+<h3>Relaxed: atomicity and per-variable order, nothing more</h3>
+<p>Relaxed operations create no synchronizes-with relationships. In one thread, operations on the same variable keep their order, and once a thread has seen a value, it won't later see an earlier one. That's all. With one thread doing <code>x = true; y = true;</code> (both relaxed) and another waiting until it sees <code>y</code> true and then reading <code>x</code>, the reader can still see <code>x</code> false. The book's five-thread experiment, where three threads increment their own counters while all five record what they see, shows each thread seeing each counter rise in order but at uneven steps and with no agreement between threads; one incrementing thread never sees the other counters change at all.</p>
+<figure class="panel" id="c5-cube">
+<div class="ctl"><span class="grp-b"><button class="btn" data-cu="you-r">You: ask for a value</button><button class="btn" data-cu="carl-r">Carl: ask for a value</button></span></div>
+<div class="ctl"><span class="grp-b"><button class="btn" data-cu="you-w">You: "write down 42"</button><button class="btn" data-cu="fred-w">Fred: "write down 67"</button><button class="btn" id="c5-cureset">Start over</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-cube-svg" role="img" aria-label="A notepad listing the values written to one atomic variable, with sticky notes showing the furthest value each caller has been told"></svg></div>
+<p class="log" id="c5-culog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Williams's model of a relaxed atomic variable: a man in a cubicle with a notepad (the modification order, starting with the book's 5, 10, 23, 3, 1, 2). Asked for a value, he may read out any entry at or below the sticky note he keeps for <i>you</i>, never one above it. Writes go at the bottom. Your sticky note and Carl's move independently, so you can hear "42" while Carl keeps hearing older numbers.</figcaption>
+</figure>
+<p>A whole office of such cubicles, one per atomic variable, each with its own list and no relationship between them, is what an all-relaxed program looks like. Exchange and compare-exchange are just extra requests ("write this and tell me what was at the bottom"). Williams strongly advises avoiding relaxed operations unless you truly need them, and even then using them with extreme care; on their own they're useless for synchronising threads.</p>
+<h3>Acquire–release: pairwise synchronisation</h3>
+<p>Here loads are <b>acquire</b> operations, stores are <b>release</b> operations, and read-modify-write operations can be either or both (<code>acq_rel</code>). A release synchronizes with an acquire <i>that reads the value it wrote</i>. There's still no global order: in the four-thread test with release stores and acquire loads, both readers can see the other flag false, so <code>z</code> can be 0, because the two stores are in different threads. The benefit shows with two stores from one thread: make the store to <code>y</code> a release and the load of <code>y</code> an acquire, and once the reader sees <code>y</code> true, it must see <code>x</code> true too, even though the accesses to <code>x</code> are relaxed. Both halves are needed; if the reader didn't loop until it saw true, there'd be no guarantee.</p>
+<figure class="panel" id="c5-lit">
+<div class="ctl"><span>Test</span><span class="grp-b" role="group" aria-label="Test"><button class="btn" data-lt="mp" aria-pressed="true">One writer, one reader</button><button class="btn" data-lt="iriw" aria-pressed="false">Two writers, two readers</button></span></div>
+<div class="ctl"><span>Ordering</span><span class="grp-b" role="group" aria-label="Memory ordering" id="c5-ords"></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-lit-svg" role="img" aria-label="Threads, their atomic operations, and which synchronizes-with relationships exist under the chosen memory ordering" viewBox="0 0 760 262"></svg></div>
+<p class="log" id="c5-llog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> The book's two litmus tests under each ordering. Arrows down a thread are sequenced-before; an arrow between threads is synchronizes-with. Where no arrow links a write to the read that needs it, the read may return the old value (red). Note how acquire–release fixes the one-writer test but not the two-writer one: only sequential consistency gives a single order for independent writes.</figcaption>
+</figure>
+<p>Williams extends the cubicle model: every store belongs to a numbered batch, a release store is "the last store in batch N from Anne", and an acquire load also tells you which batch the value ended. When you later ask any cubicle for a value and mention the batches you know about, he must give you the last value from those batches or something later. That's why the reader must see <code>x</code> true.</p>
+<p>Because happens-before is transitive, acquire–release synchronisation also passes <b>through</b> threads. Thread 1 writes five values (relaxed) then release-stores <code>sync1</code>; thread 2 loops on an acquire load of <code>sync1</code>, then release-stores <code>sync2</code>; thread 3 loops on an acquire load of <code>sync2</code> and is guaranteed to see all five values, though thread 2 never touched them. Thread 2's two flags could even be one variable updated with an <code>acq_rel</code> compare-exchange. Choose read-modify-write orderings carefully: a <code>fetch_sub</code> with only acquire semantics synchronizes with nothing that later reads it, and a store can't synchronize with a release-only <code>fetch_or</code>.</p>
+<p>Mixing models: seq_cst loads act as acquires, seq_cst stores as releases, and relaxed operations stay relaxed but are bound by the happens-before relationships that the acquire–release pairs create. Locking a mutex is an acquire and unlocking is a release, which is why you must lock the same mutex for reading as for writing; and a lock built from acquire–release operations behaves, to its users, as if it were sequentially consistent.</p>
+<div class="note warn"><b>memory_order_consume: don't.</b> Consume is a weaker acquire that orders only operations that <b>depend on the loaded value</b> (for example, dereferencing a loaded pointer): the store is <i>dependency-ordered-before</i> the load, and the dependency is carried through to later uses. Unrelated data gets no guarantee. <code>std::kill_dependency()</code> breaks such a chain. C++17 explicitly recommends against consume, and the book covers it only for completeness: use acquire instead.</div>
+
+<h2 id="c5-release">Release sequences and fences add the remaining links</h2>
+<p class="sub">Chains of read-modify-writes keep synchronisation alive; fences order relaxed operations.</p>
+<h3>Release sequences</h3>
+<p>The book's example: a producer fills a buffer of 20 items, then does <code>count.store(20, release)</code>. Consumers claim items with <code>count.fetch_sub(1, acquire)</code> and read the item at the index they got. With one consumer, the store synchronizes with its <code>fetch_sub</code>. With two, the second consumer's <code>fetch_sub</code> reads 19, written by the first consumer, not by the producer. Without a special rule, the second consumer would have no happens-before link to the producer's writes, and reading the buffer would be a data race.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-rs" role="img" aria-label="Release sequence: the producer's release store of count is followed by two fetch_sub operations from different consumers; the store synchronizes with both" viewBox="0 0 780 360"></svg></div>
+<figcaption><b>Figure 5.</b> A <b>release sequence</b>. A release store followed by an unbroken chain of read-modify-write operations on the same variable (each reading the previous one's value) synchronizes with every acquire in the chain. So both consumers may read the buffer safely, without the consumers synchronising with each other.</figcaption>
+</figure>
+<p>The rule: if a store is tagged release, acq_rel or seq_cst, and each later operation in a chain of read-modify-writes reads the value written by the one before, the store synchronizes with any acquire (or seq_cst) load at the end of the chain. The read-modify-writes in between can have any ordering, even relaxed.</p>
+<h3>Fences</h3>
+<p>A <b>fence</b> (also called a memory barrier) enforces ordering without touching any data; it's typically paired with relaxed operations. <code>std::atomic_thread_fence(std::memory_order_release)</code> placed between the writer's relaxed stores to <code>x</code> and <code>y</code>, and an acquire fence placed after the reader's relaxed loop on <code>y</code>, restore the guarantee that the reader sees <code>x</code> true. The release fence acts as if the following store were a release; the acquire fence acts as if the preceding load were an acquire. Both fences are needed. And the fence itself is the synchronisation point: move the store to <code>x</code> to after the release fence and the guarantee is gone.</p>
+<h3>Ordering non-atomic data</h3>
+<p>The real payoff is ordering <i>non-atomic</i> operations. Replace <code>x</code> in the fence example with a plain <code>bool</code> and the behaviour is unchanged: the flag <code>y</code> must still be atomic, but the fences give the accesses to <code>x</code> a happens-before order, so there's no data race. The principle is the one in Figure 1: a non-atomic operation sequenced before an atomic operation that happens before something in another thread also happens before that something. Williams's spinlock shows that's how mutexes work: <code>lock()</code> loops on <code>test_and_set(acquire)</code>, <code>unlock()</code> does <code>clear(release)</code>, so everything one thread did while holding the lock happens before everything the next holder does.</p>
+
+<h2 id="c5-library">Every library facility is defined in terms of synchronizes-with</h2>
+<p class="sub">This is what lets you rely on them without thinking about orderings.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Facility</th><th>What synchronizes with what</th></tr></thead>
+<tbody>
+<tr><td><code>std::thread</code></td><td>Finishing the constructor synchronizes with the start of the thread function; a thread's completion synchronizes with the return from <code>join()</code>.</td></tr>
+<tr><td>Mutexes (plain, timed, recursive, shared)</td><td>All lock and unlock calls on one mutex form a single total <b>lock order</b>; each unlock synchronizes with the next successful lock. Failed <code>try_lock</code> calls synchronise with nothing.</td></tr>
+<tr><td><code>std::promise</code>, <code>std::packaged_task</code>, <code>std::async</code></td><td>Setting the value or exception (or invoking the task, or the async thread finishing, or a deferred task completing, or a destructor storing <code>broken_promise</code>) synchronizes with a successful <code>wait()</code>/<code>get()</code>, or a timed wait returning <code>ready</code>, on an associated future.</td></tr>
+<tr><td>Continuations (TS)</td><td>The state becoming ready synchronizes with the continuation's start; the continuation's completion synchronizes with waits on the future <code>then()</code> returned.</td></tr>
+<tr><td>Latch, barrier, flex_barrier (TS)</td><td>Each <code>count_down</code> synchronizes with each completed <code>wait</code>; each arrival synchronizes with later completed <code>arrive_and_wait</code> calls (and, for <code>flex_barrier</code>, with the completion function, whose return synchronizes with the released waiters).</td></tr>
+<tr><td>Condition variables</td><td><b>None.</b> They're an optimisation over busy-waiting; all the synchronisation comes from the associated mutex.</td></tr>
+</tbody></table></div>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Two threads accessing the same memory location, at least one writing, with no enforced order and not both atomic, is a data race: undefined behaviour.</li>
+<li>Atomic types make single operations indivisible; check <code>is_lock_free()</code> if you're using them to avoid a mutex.</li>
+<li>Compare-exchange ("change it if it's still what I expect") is the building block; the weak form can fail spuriously, so loop.</li>
+<li>A release store synchronizes with an acquire load that reads its value, and happens-before chains through threads and statements.</li>
+<li>Sequential consistency (the default) gives one global order; acquire–release only pairwise ordering; relaxed only per-variable order. Outside seq_cst, threads can disagree on the order of events.</li>
+<li>Release sequences keep chains of read-modify-writes synchronised; fences order relaxed operations; never use <code>memory_order_consume</code>.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../lock-based-concurrent-data-structures/">Chapter 6: Designing lock-based concurrent data structures</a>, puts mutexes and condition variables to work in stacks, queues, lookup tables and lists built for concurrency.</p>
+<footer class="chapter-source">A standalone summary of Chapter 5 of <i>C++ Concurrency in Action</i> by Anthony Williams (Manning, 2nd edition, 2019), written in new words with redrawn diagrams. Figure 3 is a simulation of the book's cubicle analogy (values chosen at random within the rules); Figure 4 encodes the outcomes the book derives for its litmus tests. Code examples are new.</footer>

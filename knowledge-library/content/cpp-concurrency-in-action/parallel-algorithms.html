@@ -1,0 +1,94 @@
+<header class="reading-title">
+<p class="kick">Book pages 327–338 · Chapter 10 of 11</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 10</span>Parallel algorithms</h1>
+<p class="lead">C++17 lets you parallelise most standard algorithms by adding one argument: an <b>execution policy</b> such as <code>std::execution::par</code>. The policy grants permission, not a promise, and it changes the rules: complexity guarantees loosen, an escaping exception terminates the program, and your callables must be safe to run concurrently (or, for <code>par_unseq</code>, interleaved with no synchronisation at all). In return, the library does the hard work that Chapters 8 and 9 did by hand.</p>
+<p class="meta">About 9 minutes to read · 3 figures, 1 interactive</p>
+</header>
+
+<figure class="plate" id="c10-pick">
+<div class="ctl"><span>Your callable…</span></div>
+<div class="ctl"><span class="grp-b" role="group" aria-label="Scenario" id="c10-scen"></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-grid" role="img" aria-label="Whether the chosen code is fine, undefined behaviour, or terminates the program under no policy, seq, par and par_unseq"></svg></div>
+<p class="log" id="c10-log" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> The book's examples under each execution policy. Every policy terminates the program if an exception escapes; <code>par</code> forbids unsynchronised shared state (a race is undefined behaviour even if the library happens to use one thread); <code>par_unseq</code> also forbids any synchronisation, mutexes and atomics included.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c10-what">What changes</a>
+<a href="#c10-policies">The three policies</a>
+<a href="#c10-algos">Which algorithms</a>
+<a href="#c10-examples">Examples</a>
+</nav>
+
+<h2 id="c10-what">An execution policy is permission to parallelise, with new rules attached</h2>
+<p class="sub">Same algorithm, same arguments, plus a first parameter.</p>
+<p>C++17 added overloads of many range algorithms (<code>std::find</code>, <code>std::transform</code>, <code>std::reduce</code>, <code>std::sort</code> and dozens more) that take an execution policy as their first argument and are otherwise identical:</p>
+<div class="pre"><pre tabindex="0"><code>#include &lt;algorithm&gt;
+#include &lt;execution&gt;
+
+std::vector&lt;Order&gt; orders = load_orders();
+std::sort(std::execution::par, orders.begin(), orders.end(), by_date);</code></pre></div>
+<p><code>par</code> tells the library it <i>may</i> use multiple threads; it may still run on one. Passing a policy changes three things:</p>
+<div class="trio">
+<div><b>Complexity loosens</b>Where an algorithm promises "exactly" or "at most" some number of operations, the policy version promises only O(that number). Parallel algorithms often do more total work: split across 100 processors, doing twice the work still gives a 50× speed-up. The multiple depends on the library and platform, not your data.</div>
+<div><b>Exceptions terminate</b>With any standard policy, an exception escaping the algorithm calls <code>std::terminate()</code>. The only exception it can throw is <code>std::bad_alloc</code>, if the library can't get memory for its own work. So <code>seq</code> is not the same as no policy: without a policy, a throwing <code>for_each</code> propagates the exception to you.</div>
+<div><b>Where and when steps run</b>The policy decides which execution agents run the steps (ordinary threads, vector units, GPU threads…) and what ordering constraints apply: in sequence, in parallel, or interleaved. This is the only aspect that differs between the standard policies.</div>
+</div>
+
+<h2 id="c10-policies">Three standard policies, from most permissive to most demanding of your code</h2>
+<p class="sub"><code>seq</code>, <code>par</code>, <code>par_unseq</code>.</p>
+<p>The <code>&lt;execution&gt;</code> header defines the classes <code>sequenced_policy</code>, <code>parallel_policy</code> and <code>parallel_unsequenced_policy</code>, and the objects you actually pass: <code>std::execution::seq</code>, <code>par</code> and <code>par_unseq</code>. Don't construct the classes yourself (only copy those objects); implementations may add their own policies, but you can't define new ones.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-agents" role="img" aria-label="How the steps of an algorithm may run: seq on the calling thread in some order; par spread across threads, each step wholly on one thread; par_unseq interleaved on a thread and able to move between threads"></svg></div>
+<figcaption><b>Figure 2.</b> What each policy allows the library to do with eight algorithm steps. Under <code>seq</code>, one thread, one step at a time, in an unspecified order. Under <code>par</code>, steps spread across threads, but each step runs start to finish on one thread. Under <code>par_unseq</code>, a step may be interleaved with others on the same thread and even migrate mid-step (red), which is why it must not synchronise with anything.</figcaption>
+</figure>
+<h3><code>sequenced_policy</code> (<code>seq</code>)</h3>
+<p>Not parallel at all: everything runs on the calling thread, one operation at a time, never interleaved. But the <i>order</i> is unspecified and may differ from the plain overload's. The book's example fills a 1,000-element vector with <code>x = ++count</code> under <code>seq</code>: you get 1 to 1,000, but not necessarily in order. Callables may use synchronisation freely and may rely on running on the same thread. It still has the policy rules for complexity and exceptions.</p>
+<h3><code>parallel_policy</code> (<code>par</code>)</h3>
+<p>Steps may run on the calling thread or on library threads; on any one thread they run in some order without interleaving, and each step stays on one thread for its whole duration. Your iterators, values and callables must not cause data races when run in parallel, and must not depend on running (or not running) on the same thread as another step. This works for the vast majority of uses; only code that needs a particular element order or touches shared data without synchronisation breaks. <code>++x</code> on every element is fine. The <code>x = ++count</code> example is <b>undefined behaviour</b> under <code>par</code>, even if the library happens to use one thread, because whether a call has undefined behaviour is a static property of the call, not of what the library chooses to do. Making <code>count</code> atomic, or guarding it with a mutex, makes it legal again, though serialising every step probably defeats the point.</p>
+<h3><code>parallel_unsequenced_policy</code> (<code>par_unseq</code>)</h3>
+<p>The most freedom for the library, the strictest rules for you. Steps may run on unspecified threads, unordered and <b>unsequenced</b>: interleaved on one thread (a second step starting before the first finishes) and migrating between threads (a step starting on one thread and finishing on another). So the operations must not synchronise at all: no mutexes, no atomics, no function that synchronises with anything. They may only touch their own element (and data reachable from it), never state shared between threads or elements.</p>
+
+<h2 id="c10-algos">Almost every algorithm that can be parallelised has a policy overload</h2>
+<p class="sub">With forward iterators instead of input and output iterators.</p>
+<p>The list covers most of <code>&lt;algorithm&gt;</code> and <code>&lt;numeric&gt;</code>: searching (<code>find</code>, <code>search</code>, <code>any_of</code>, <code>count</code>, <code>mismatch</code>…), copying and transforming (<code>copy</code>, <code>transform</code>, <code>replace</code>, <code>fill</code>, <code>generate</code>, <code>remove</code>, <code>unique</code>, <code>reverse</code>, <code>rotate</code>…), partitioning and sorting (<code>partition</code>, <code>sort</code>, <code>stable_sort</code>, <code>nth_element</code>, <code>merge</code>, the set operations, heaps, min/max), and the numeric algorithms <code>reduce</code>, <code>transform_reduce</code>, the four scans and <code>adjacent_difference</code>. A notable absence is <code>std::accumulate</code>, which is strictly left to right; its parallel-friendly cousin <code>std::reduce</code> is included, with the warning that a non-associative or non-commutative operation gives non-deterministic results. Every ordinary overload gains a twin with the policy first; <code>std::sort</code>'s two overloads become four.</p>
+<p>One signature difference: where the plain algorithm accepts <b>input</b> or <b>output iterators</b>, the policy version requires <b>forward iterators</b>.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Iterator category</th><th>What it allows</th><th>Why it matters for parallelism</th></tr></thead>
+<tbody>
+<tr><td>Input</td><td>Single pass, reading; advancing invalidates copies; may return a proxy value</td><td>All threads would have to queue for the one iterator</td></tr>
+<tr><td>Output</td><td>Single pass, writing the current element only</td><td>Can't write ahead or back</td></tr>
+<tr><td>Forward</td><td>Multi-pass, one direction; real references; copies stay valid</td><td>Each thread can hold and advance its own copy</td></tr>
+<tr><td>Bidirectional</td><td>Forward plus stepping backwards</td><td></td></tr>
+<tr><td>Random access</td><td>Bidirectional plus jumps and indexing</td><td>Cheap to split into chunks</td></tr>
+</tbody></table></div>
+<p>The template parameter names in the standard (<code>ForwardIterator1</code> and so on) are semantic requirements the algorithms rely on: equal forward iterators must refer to the same object, and incrementing one mustn't invalidate others, which is exactly what lets threads work on their own copies.</p>
+
+<h2 id="c10-examples">Examples: parallel loops, internal vs external locking, and counting visits</h2>
+<p class="sub">Prefer <code>par</code>; use <code>par_unseq</code> only when your code is synchronisation-free.</p>
+<p>The simplest case is the classic embarrassingly parallel loop. What OpenMP writes as <code>#pragma omp parallel for</code> becomes <code>std::for_each(std::execution::par, v.begin(), v.end(), do_stuff);</code>, and how elements are divided among threads is up to the library. Williams's advice: use <code>par</code> most of the time; if your code is parallelisable it should work with <code>par</code>. <code>par_unseq</code> may do nothing extra (no policy guarantees any level of parallelism) but may give the library more room, provided your element operations use no synchronisation; protect the data from <i>other</i> threads outside the call instead.</p>
+<p>The book contrasts two designs. In the first, each element object holds its own mutex and locks it in <code>increment()</code>: fine with <code>par</code>, undefined with <code>par_unseq</code>. In the second, the elements are plain and the whole container sits behind one mutex, locked by the caller around the algorithm call: now <code>par_unseq</code> is legal, but other threads must wait for the entire operation instead of one element at a time. That's the trade-off between per-element and whole-container granularity from Chapter 3, in a new setting.</p>
+<h3>Counting visits with <code>transform_reduce</code></h3>
+<p>A busy website's logs have millions of lines; you want visits per page (or per browser, or per source). Each line can be parsed independently, and partial counts can be combined in any order: a perfect fit for <code>std::transform_reduce</code>, which <i>transforms</i> each element and <i>reduces</i> the results with a combining operation.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-visits" role="img" aria-label="Log lines are each parsed into a log_info record in parallel; records and partial maps are combined pairwise, in any order, into one map of visits per page" viewBox="0 0 760 290"></svg></div>
+<figcaption><b>Figure 3.</b> Counting visits per page. The transform step parses each line on whichever thread gets it; the reduce step merges results in whatever pairs and order the library chooses, so the combining operation must accept every pairing.</figcaption>
+</figure>
+<p>The call is a single line: <code>std::transform_reduce(std::execution::par, lines.begin(), lines.end(), visit_map_type(), combine_visits(), parse_log_line)</code>, with an empty <code>unordered_map</code> from page to count as the initial value. The subtlety is the reducer: since the library may combine any two partial results, <code>combine_visits</code> needs four overloads of <code>operator()</code>: two maps (merge the smaller into the larger), a record and a map, a map and a record (add one visit), and two records (make a new map with both). Four overloads rule out a simple lambda, but each is a few lines, and the genuinely hard part, the parallel scheduling, is now the library's problem.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Pass <code>std::execution::seq</code>, <code>par</code> or <code>par_unseq</code> as the first argument to parallelise most standard algorithms; it's permission, not a guarantee.</li>
+<li>With any policy, complexity guarantees loosen and an escaping exception calls <code>std::terminate()</code> (only <code>std::bad_alloc</code> may be thrown).</li>
+<li><code>seq</code>: one thread, unspecified order. <code>par</code>: no data races allowed, each step on one thread. <code>par_unseq</code>: no synchronisation at all; steps may interleave and migrate.</li>
+<li>A data race under <code>par</code> is undefined behaviour even if the library uses one thread.</li>
+<li>Policy overloads need forward iterators; <code>std::reduce</code> replaces <code>std::accumulate</code> and wants an associative, commutative operation.</li>
+<li><code>transform_reduce</code> handles map-and-combine jobs like log analysis; the reducer must accept every pairing of inputs.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../testing-and-debugging-multithreaded-applications/">Chapter 11: Testing and debugging multithreaded applications</a>, covers the kinds of concurrency bugs and how to find them.</p>
+<footer class="chapter-source">A standalone summary of Chapter 10 of <i>C++ Concurrency in Action</i> by Anthony Williams (Manning, 2nd edition, 2019), written in new words with redrawn diagrams. Figure 1 encodes the outcomes the book gives for its examples; Figure 2 is a schematic of what each policy permits, not a trace of a real library.</footer>

@@ -1,11 +1,11 @@
 const actorRadius = 18;
 const cylinderRadius = 7;
 
-function escapeText(content) {
-  return content.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+export function escapeText(content) {
+  return String(content).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-function text(x, y, content, className, anchor = 'middle') {
+export function text(x, y, content, className, anchor = 'middle') {
   const lines = String(content).split('\n');
   const start = y - (lines.length - 1) * 7.5;
   const spans = lines.map((line, index) => `<tspan x="${x}" dy="${index ? 15 : 0}">${escapeText(line)}</tspan>`);
@@ -72,8 +72,9 @@ function edgeLabel(edge, points) {
     }
   }
 
-  const [ax, ay] = points[edge.seg ?? segment];
-  const [bx, by] = points[(edge.seg ?? segment) + 1];
+  const labelSegment = edge.seg < points.length - 1 ? edge.seg : segment;
+  const [ax, ay] = points[labelSegment];
+  const [bx, by] = points[labelSegment + 1];
   const className = edge.r ? 'el r' : 'el';
   if (ay === by) {
     return text((ax + bx) / 2 + (edge.dx ?? 0), ay + (edge.ls === 'b' ? 18 : -8), edge.label, className);
@@ -145,7 +146,8 @@ export function drawDiagram(svg, spec) {
   }
 
   for (const note of spec.notes ?? []) {
-    labels.push(text(note.x, note.y, note.text, note.r ? 'el r' : 'el', note.a));
+    const tone = note.r ? 'r' : (note.c ?? '');
+    labels.push(text(note.x, note.y, note.text, tone ? `el ${tone}` : 'el', note.a));
   }
   svg.innerHTML = arrowMarkers(svg) + shapes.join('') + labels.join('');
 }

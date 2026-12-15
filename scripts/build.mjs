@@ -16,13 +16,29 @@ const bookDirs = (await readdir(contentDir, { withFileTypes: true }))
   .map((entry) => entry.name).sort();
 
 const books = [];
+const libraryPositions = new Set();
 for (const slug of bookDirs) {
   const bookDir = resolve(contentDir, slug);
   const metadata = JSON.parse(await readFile(resolve(bookDir, 'book.json'), 'utf8'));
+  const { libraryOrder } = metadata;
+  if (!Number.isSafeInteger(libraryOrder) || libraryOrder < 1 || libraryPositions.has(libraryOrder)) {
+    throw new Error(`Invalid libraryOrder for ${slug}. Use a unique positive integer, continuing the sequence for each new book.`);
+  }
+  libraryPositions.add(libraryOrder);
   const book = { ...metadata, slug, chapters: [] };
   const bookPath = `books/${slug}`;
+  const sources = await readdir(bookDir);
+  const chapterStyles = sources.includes('figures.css') ? '../figures.css' : undefined;
+  if (chapterStyles) {
+    files.set(`${bookPath}/figures.css`, { source: resolve(bookDir, 'figures.css') });
+  }
+  if (sources.includes('figures.mjs')) {
+    files.set(`${bookPath}/figures.js`, { source: resolve(bookDir, 'figures.mjs') });
+  }
   if (book.theme) {
-    const colors = ['accent', 'cover', 'support', 'tint'].map((name) => {
+    const tokens = ['accent', 'cover', 'support', 'tint'];
+    if (book.theme.heading) tokens.push('heading');
+    const colors = tokens.map((name) => {
       const pair = book.theme[name];
       if (!Array.isArray(pair) || pair.length !== 2 || !pair.every((value) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value))) {
         throw new Error(`Invalid ${name} colors in ${slug}`);
@@ -73,7 +89,7 @@ for (const slug of bookDirs) {
   for (const chapter of book.chapters) {
     files.set(`${bookPath}/${chapter.slug}/index.html`, { text: page({
       title: `${chapter.title} · Crux`, root: '../../../', view: 'reader', book: slug,
-      main: reader(book, chapter), script: chapter.interactive ? './chapter.js' : undefined,
+      main: reader(book, chapter), script: chapter.interactive ? './chapter.js' : undefined, chapterStyles,
     }) });
   }
   files.set(`${bookPath}/index.html`, { text: page({
@@ -82,6 +98,7 @@ for (const slug of bookDirs) {
   books.push(book);
 }
 
+books.sort((first, second) => first.libraryOrder - second.libraryOrder);
 files.set('index.html', { text: page({ title: 'Crux — Understand more. Read less.', root: './', main: catalogue(books) }) });
 files.set('assets/reader.css', { source: resolve(root, 'site', 'reader.css') });
 files.set('assets/books.css', { text: themeRules.join('\n\n') + '\n' });

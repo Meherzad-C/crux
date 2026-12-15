@@ -1,0 +1,100 @@
+{
+  "title": "C++ Concurrency in Action",
+  "libraryOrder": 2,
+  "author": "Anthony Williams",
+  "publisher": "Manning",
+  "edition": "2nd edition",
+  "year": 2019,
+  "subject": "C++ programming",
+  "description": "A guide to threads, synchronization, the memory model, and the design and testing of concurrent C++ programs.",
+  "theme": {
+    "accent": [
+      "#bf4515",
+      "#ff8a57"
+    ],
+    "cover": [
+      "#66632b",
+      "#3a3818"
+    ],
+    "heading": [
+      "#66632b",
+      "#3a3818"
+    ],
+    "support": [
+      "#36557a",
+      "#8fb3dd"
+    ],
+    "tint": [
+      "#ecebd9",
+      "#2a2914"
+    ]
+  },
+  "chapters": [
+    {
+      "slug": "hello-world-of-concurrency",
+      "number": 1,
+      "title": "Hello, world of concurrency in C++!",
+      "interactive": true
+    },
+    {
+      "slug": "managing-threads",
+      "number": 2,
+      "title": "Managing threads",
+      "interactive": true
+    },
+    {
+      "slug": "sharing-data-between-threads",
+      "number": 3,
+      "title": "Sharing data between threads",
+      "interactive": true
+    },
+    {
+      "slug": "synchronizing-concurrent-operations",
+      "number": 4,
+      "title": "Synchronizing concurrent operations",
+      "interactive": true
+    },
+    {
+      "slug": "the-cpp-memory-model-and-atomic-types",
+      "number": 5,
+      "title": "The C++ memory model and operations on atomic types",
+      "interactive": true
+    },
+    {
+      "slug": "lock-based-concurrent-data-structures",
+      "number": 6,
+      "title": "Designing lock-based concurrent data structures",
+      "interactive": true
+    },
+    {
+      "slug": "lock-free-concurrent-data-structures",
+      "number": 7,
+      "title": "Designing lock-free concurrent data structures",
+      "interactive": true
+    },
+    {
+      "slug": "designing-concurrent-code",
+      "number": 8,
+      "title": "Designing concurrent code",
+      "interactive": true
+    },
+    {
+      "slug": "advanced-thread-management",
+      "number": 9,
+      "title": "Advanced thread management",
+      "interactive": true
+    },
+    {
+      "slug": "parallel-algorithms",
+      "number": 10,
+      "title": "Parallel algorithms",
+      "interactive": true
+    },
+    {
+      "slug": "testing-and-debugging-multithreaded-applications",
+      "number": 11,
+      "title": "Testing and debugging multithreaded applications",
+      "interactive": true
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+<header class="reading-title">
+<p class="kick">Book pages 339–353 · Chapter 11 of 11</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 11</span>Testing and debugging multithreaded applications</h1>
+<p class="lead">There's no easy way to test concurrent code, Williams warns at the outset; there are only techniques that make it less hard. Concurrency bugs come in two families: threads blocking when they shouldn't, and races whose effects can surface far from their cause. Find them by reviewing code with pointed questions, by designing code so that most of it is single-threaded and testable as such, and by structuring tests so the dangerous interleavings actually happen: brute force, exhaustive simulation, or instrumented libraries. Then test performance on as many machine sizes as you can.</p>
+<p class="meta">About 10 minutes to read · 3 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c11-hero" role="img" aria-label="Concurrency-related bugs divide into unwanted blocking (deadlock, livelock, blocking on external input) and race conditions (data races, broken invariants, lifetime issues)" viewBox="0 0 760 300"></svg></div>
+<figcaption><b>Figure 1.</b> The two families of concurrency bugs. Blocking bugs are visible (something hangs or spins) and a debugger can usually show who waits for what. Race bugs are the killers: the crash or wrong output can appear anywhere, long after the faulty line ran.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c11-types">Kinds of bug</a>
+<a href="#c11-review">Reviewing code</a>
+<a href="#c11-testing">Testing concurrent code</a>
+<a href="#c11-design">Designing for testability</a>
+<a href="#c11-tech">Test techniques</a>
+<a href="#c11-struct">Structuring a test</a>
+<a href="#c11-perf">Performance</a>
+</nav>
+
+<h2 id="c11-types">Concurrency bugs are unwanted blocking or problematic races</h2>
+<p class="sub">Any bug can appear in concurrent code; these two are the ones concurrency causes.</p>
+<p>A thread is <b>blocked</b> when it can't continue until something happens (a mutex, a condition variable, a future, I/O). Blocking is normal; it's <b>unwanted</b> when another thread is waiting on the blocked one in turn:</p>
+<ul>
+<li><b>Deadlock</b> (Chapter 3): each waits for the other. If one is the GUI thread, the interface freezes; otherwise some job silently never finishes (a search never returns, a document never prints).</li>
+<li><b>Livelock</b>: the same mutual waiting, but with active checking loops such as spinlocks. In bad cases it looks like deadlock with the CPU pegged; in milder ones random scheduling eventually breaks it, after a long, CPU-hungry delay.</li>
+<li><b>Blocking on I/O or external input</b>: input that may never come. Don't block on external input in a thread that other threads depend on.</li>
+</ul>
+<p><b>Race conditions</b> are the most common source of trouble (many deadlocks and livelocks only appear because of one). Many races are benign, such as which worker picks the next task. The problematic ones cause:</p>
+<ul>
+<li><b>Data races</b> (Chapter 5): unsynchronised concurrent access to one memory location, undefined behaviour; usually from misused atomics or a forgotten mutex.</li>
+<li><b>Broken invariants</b>: dangling pointers (another thread deleted the data), memory corruption from reading half-updated values, double frees (two threads pop the same item and both delete its data). Invariants can be about <i>time</i> too: operations that must happen in a certain order sometimes don't.</li>
+<li><b>Lifetime issues</b>: a thread outlives the data it uses, typically local variables of a function that returned (Chapter 2), sometimes with the memory already reused for something else. Whenever thread and data lifetimes aren't tied together this can happen; make sure a manual <code>join()</code> can't be skipped by an exception.</li>
+</ul>
+<p>Deadlock and livelock at least announce themselves, and you can attach a debugger to see which threads hold and want which objects. With races, the symptom can show up anywhere: any thread can overwrite data any other thread uses, and the damage may only be noticed much later in unrelated code. Williams calls this the true curse of shared-memory systems.</p>
+
+<h2 id="c11-review">Review code slowly, ideally with someone else, and interrogate it</h2>
+<p class="sub">Concurrency bugs depend on subtle timing; a two-minute glance won't find them.</p>
+<p>Reading your own code, you see what you meant to write. A colleague coming to it fresh has to work out how it functions, which exposes bugs, but only if they have time for a proper review. No colleague? Ask a friend, post it online (mind the lawyers), or step away for a while and come back with fresh eyes. Or explain it, line by line, to someone or something: many teams keep a teddy bear or rubber chicken for this, and Williams finds writing detailed notes works well. Williams's questions:</p>
+<ul>
+<li>Which data needs protecting from concurrent access, and how is it protected?</li>
+<li>Where in the code could other threads be right now?</li>
+<li>Which mutexes does this thread hold? Which might other threads hold?</li>
+<li>Are there ordering requirements between this thread's operations and another's? How are they enforced?</li>
+<li>Is the data this thread loaded still valid, or could another thread have changed it?</li>
+<li>If another thread <i>could</i> be modifying this data, what would that mean, and how could you make sure it never happens?</li>
+</ul>
+<p>The last is his favourite: assume a bug at a given line and play detective. To prove there's none you must consider every corner case and ordering, which is especially revealing when data is guarded by different mutexes over its life (like the head and tail locks of Chapter 6's queue) and for anything public or reachable by pointer. The penultimate one catches a classic slip: after releasing and reacquiring a mutex, perhaps hidden inside an object's member functions, you must assume the data changed. That's the separate <code>top()</code> and <code>pop()</code> race of Chapter 3.</p>
+
+<h2 id="c11-testing">Testing concurrent code: small tests, the right scenarios, the right machines</h2>
+<p class="sub">The same input can pass a hundred times and fail on the hundred-and-first.</p>
+<p>Thread scheduling varies from run to run, so a latent race means "might fail sometimes", not "fails". Make each test run the smallest amount of code that could show a problem (test the concurrent queue directly, not through everything that uses it). Also take the concurrency away: if the bug persists with a single thread (set the pool size to 1, or modify the code), it's an ordinary bug. Conversely, if it vanishes on a single-core machine but appears on multicore, you have a race and possibly a synchronisation or memory-ordering problem.</p>
+<p>For a concurrent queue, the scenarios include: one thread alone; one pushing while one pops on an empty queue; many pushing, or many popping, on empty and on full queues; many popping a partly full queue with too few items; many pushing while one or many pop, on empty and full queues. Then the environment: what "many" means (3, 4, 1,024?); whether each thread gets its own core; which processor architectures; and how to arrange the timing for the "while" parts.</p>
+
+<h2 id="c11-design">Design for testability: separate the concurrent parts from the rest</h2>
+<p class="sub">Most code should be testable with ordinary single-threaded tests.</p>
+<p>The usual testability rules apply with extra force: clear responsibilities, short functions, tests in full control of the environment, related code kept together, and thinking about testing before writing the code. The best move is to <b>eliminate concurrency from most of the code</b>: split it into the parts that communicate between threads and the parts that work on data owned by one thread. The latter get normal unit tests; the hard-to-test concurrent part shrinks.</p>
+<p>For a multithreaded state machine (like Chapter 4's ATM), test each thread's state logic single-threaded with a harness feeding it events, and separately test the message routing with many threads and trivial state logic. For "read shared data, transform it, update shared data" code, the transform is single-threaded and easy; only the read and update need concurrent testing. Watch for library functions that keep hidden internal state: called from several threads they share data without looking like it. Swap them for thread-safe alternatives or add protection.</p>
+
+<h2 id="c11-tech">Brute force, exhaustive simulation, or a checking library</h2>
+<p class="sub">Each trades effort for confidence differently.</p>
+<figure class="panel" id="c11-race">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Test machine"><button class="btn" data-sm="single" aria-pressed="true">Single-core test machine</button><button class="btn" data-sm="multi" aria-pressed="false">Multicore test machine</button></span></div>
+<div class="ctl"><button class="btn go" id="c11-run1">Run test once</button><button class="btn" id="c11-run1k">Run 1,000 times</button><button class="btn" id="c11-all">Check every interleaving</button><button class="btn" id="c11-reset">Reset</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c11-svg" role="img" aria-label="Two threads each read a shared counter and write back the value plus one; the order of the four steps decides whether an update is lost"></svg></div>
+<div class="stats" id="c11-stats"></div>
+<p class="log" id="c11-log" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> A lost-update race: two threads each read a counter (starting at 0) and write back read + 1. Only 2 of the 6 possible interleavings give the right answer, 2. Brute-force runs on a single-core machine almost never interleave such short code, so the test passes and gives false confidence; a multicore machine exposes it more often; checking every interleaving, the idea behind combination simulation, finds it with certainty. (Simulated scheduling; the probabilities are illustrative.)</figcaption>
+</figure>
+<h3>Brute-force (stress) testing</h3>
+<p>Run the code many times, often with many threads; a bug that needs an unlucky schedule becomes more likely to show. One pass gives a little confidence, a billion passes more, provided each test covers little code; for big chunks the number of possible schedules is so vast that even a billion runs mean little. The danger is <b>false confidence</b>: if the test can't produce the bad circumstances, it passes forever. The classic case is a single-processor test machine, which serialises everything and hides many races and cache effects. Architecture matters too: on x86, a relaxed atomic load is the same instruction as a seq_cst one, so wrongly relaxed code may pass on x86 and fail on, say, SPARC. Test on representative target systems, and know which paths and interactions you have and haven't covered.</p>
+<h3>Combination simulation testing</h3>
+<p>Run the code under special software that records each thread's data accesses, locks and atomic operations, then replays every combination the C++ memory model permits, flagging races and deadlocks. It finds everything it's designed to detect, but the number of combinations explodes with threads and operations, so keep it for small, fine-grained tests, and you need a tool that supports the operations you use.</p>
+<h3>Instrumented libraries</h3>
+<p>A special implementation of mutexes, locks and condition variables can check rules as tests run: that a given mutex is held whenever particular (marked) shared data is touched; and, by recording lock order, that two threads take the same mutexes in different orders, a potential deadlock even if this run didn't deadlock. Another kind lets the test choose which waiting thread gets a lock or which one <code>notify_one()</code> wakes, to set up exact scenarios. Some of this must come with the standard library implementation; some you can build in your test harness.</p>
+
+<h2 id="c11-struct">Structure each test so the threads really do overlap</h2>
+<p class="sub">Setup, per-thread setup, the concurrent part, then checks; and a starting gun.</p>
+<p>Break a test into: general setup; per-thread setup; the code each thread runs concurrently; and checks afterwards. For "one thread pushes onto an empty queue while another pops": create the queue; the pusher might prepare its item in advance if it's expensive; then push and pop at the same moment. Afterwards, for a blocking pop, the popped value must equal the pushed one and the queue must be empty. (For a non-blocking pop, either "got the value, queue empty" or "no data, queue holds one item": never one result without the other.)</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c11-seq" role="img" aria-label="Test structure: each worker signals ready through its own promise and waits on a shared future; the main thread waits for both ready signals, fires the go signal, then collects results and checks them" viewBox="0 0 760 356"></svg></div>
+<figcaption><b>Figure 3.</b> The book's test harness. Starting a thread is slow, so without the starting gun the push might finish before the pop thread even exists. Each worker signals "ready" through its own <code>std::promise</code> and then waits on a copy of a <code>std::shared_future</code>; the main thread fires "go" only when both are ready.</figcaption>
+</figure>
+<p>The tasks run via <code>std::async(std::launch::async, …)</code>, guaranteeing separate threads and making exception safety easier, since a future's destructor waits for its task. Each lambda captures the queue and its own ready-promise by reference and its own copy of the go future. The main thread waits on both ready signals, sets go, then calls <code>get()</code> on both futures; the pop task returns its value through its future for the assertion. Exceptions: the futures for the tasks are declared <i>before</i> the <code>try</code> block (and destroyed first), and the <code>catch</code> sets go before rethrowing, so no thread is left waiting for a signal that will never come (a deadlocked test would be embarrassing). It's boilerplate for two calls, but it's what makes the threads truly race, and the pattern extends to more threads.</p>
+
+<h2 id="c11-perf">Test performance across machine sizes</h2>
+<p class="sub">Scalability is the point: 24 cores should give something near 24×.</p>
+<p>If concurrency is for speed, test it like any optimisation. You want roughly 24 times the speed, or 24 times the data, on 24 cores, not code that doubles on two cores and slows down on 24. Know your design's limits first: with a large serial part, Amdahl's law (Chapter 8) may cap you at 3×. And remember that contention which is harmless on a few cores can dominate on many. So measure on as many configurations as possible to see the scalability curve, at minimum a single-processor system and the biggest one you can get.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Concurrency bugs are unwanted blocking (deadlock, livelock, waiting on input) or problematic races (data races, broken invariants, lifetime issues).</li>
+<li>Race symptoms surface far from their cause; review code slowly and ask "what if another thread changed this right now?"</li>
+<li>Keep most code single-threaded and unit-testable; isolate and minimise the code that communicates between threads.</li>
+<li>Test small units under many scenarios, on multicore machines and on every target architecture; a single-core pass proves little.</li>
+<li>Brute force gives probabilistic confidence; combination simulation is exhaustive but expensive; instrumented libraries catch rule violations like wrong mutex or lock order.</li>
+<li>Use ready promises and a shared "go" future so test threads truly overlap, and make sure exceptions can't strand them.</li>
+<li>Measure scalability across core counts, not just speed on one machine.</li>
+</ul>
+</div>
+<p class="next">That's the end of the book's chapters. <a href="../hello-world-of-concurrency/">Back to Chapter 1: Hello, world of concurrency</a>.</p>
+<footer class="chapter-source">A standalone summary of Chapter 11 of <i>C++ Concurrency in Action</i> by Anthony Williams (Manning, 2nd edition, 2019), written in new words with redrawn diagrams. Figure 2 is a simulation with illustrative scheduling probabilities; the book's appendices (C++11 language features, library comparison, message-passing framework, library reference) are not summarised.</footer>

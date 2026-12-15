@@ -1,0 +1,174 @@
+<header class="reading-title">
+<p class="kick">Book pages 72–123 · Chapter 4 of 11</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 4</span>Synchronizing concurrent operations</h1>
+<p class="lead">Protecting data is half the story; threads also need to wait for each other. Instead of polling a flag, a thread should sleep until something wakes it. C++ gives you condition variables for repeated events, futures for one-off results (from <code>std::async</code>, <code>std::packaged_task</code> or <code>std::promise</code>), timeouts on every kind of wait, and, in the Concurrency TS, continuations, latches and barriers. Williams shows how these let you write concurrent code in a functional or message-passing style with almost no shared state.</p>
+<p class="meta">About 24 minutes to read · 5 figures, 2 interactive</p>
+</header>
+
+<figure class="plate" id="c4-pollfig">
+<div class="ctl"><label for="c4-int">Sleep between checks <input type="range" id="c4-int" min="10" max="400" step="10" value="100"><output id="c4-intv">100 ms</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-poll" role="img" aria-label="Timelines of three ways to wait for data that becomes ready at 730 milliseconds: busy-waiting, sleeping and polling, and a condition variable"></svg></div>
+<div class="stats" id="c4-pstats"></div>
+<figcaption><b>Figure 1.</b> Three ways for a thread to wait for data that arrives at 730 ms. Busy-waiting reacts instantly but burns a core the whole time (and keeps grabbing the mutex the producer needs). Sleep-and-poll saves CPU but wakes late, by up to one whole interval. A condition variable sleeps until it is told, then wakes straight away. Drag the slider to trade wasted checks against lateness.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c4-wait">Waiting</a>
+<a href="#c4-cv">Condition variables</a>
+<a href="#c4-queue">A thread-safe queue</a>
+<a href="#c4-future">Futures</a>
+<a href="#c4-time">Timeouts</a>
+<a href="#c4-fp">Functional and actor styles</a>
+<a href="#c4-cont">Continuations</a>
+<a href="#c4-latch">Latches and barriers</a>
+</nav>
+
+<h2 id="c4-wait">Don't poll for an event: sleep until someone wakes you</h2>
+<p class="sub">The overnight-train problem.</p>
+<p>Williams's analogy: you're on an overnight train and must get off at the right station. You could stay awake all night watching (exhausting), or set an alarm from the timetable (you wake too early if the train is late, or miss the stop if the alarm fails). What you want is for someone to wake you when the train actually arrives.</p>
+<p>A thread waiting for another thread's work has the same options:</p>
+<ol>
+<li><b>Keep checking a flag</b> protected by a mutex. This wastes CPU time that the other thread could use, and every check locks the mutex, which blocks the thread trying to set the flag. Like chatting to the driver all night: he drives slower because you keep distracting him.</li>
+<li><b>Sleep between checks</b> with <code>std::this_thread::sleep_for()</code>, unlocking the mutex while asleep. Better, but the period is hard to choose: too short wastes time checking, too long oversleeps after the event. That might mean dropped frames in a game or a missed deadline in a real-time system.</li>
+<li><b>Wait for the event itself</b> using a library facility. The basic one is the <b>condition variable</b>: one or more threads wait on it, and a thread that makes the condition true <b>notifies</b> it to wake them.</li>
+</ol>
+
+<h2 id="c4-cv">A condition variable waits with the mutex released and rechecks with it held</h2>
+<p class="sub">Always wait with a predicate; wake-ups can be spurious.</p>
+<p>The library has two: <code>std::condition_variable</code>, which works only with <code>std::mutex</code>, and <code>std::condition_variable_any</code>, which works with anything mutex-like but may cost more in size, speed or OS resources. Both are in <code>&lt;condition_variable&gt;</code>. Prefer the first unless you need the flexibility.</p>
+<p>The classic use is a producer passing work to a consumer through a queue:</p>
+<div class="pre"><pre tabindex="0"><code>std::mutex m;
+std::queue&lt;Order&gt; orders;
+std::condition_variable order_ready;
+
+void producer() {
+    while (auto o = next_order()) {
+        {
+            std::lock_guard&lt;std::mutex&gt; lk(m);
+            orders.push(*o);
+        }                              <span class="c">// unlock first...</span>
+        order_ready.notify_one();      <span class="c">// ...then notify, so the waker needn't block on m</span>
+    }
+}
+
+void consumer() {
+    for (;;) {
+        std::unique_lock&lt;std::mutex&gt; lk(m);
+        order_ready.wait(lk, []{ return !orders.empty(); });
+        Order o = orders.front(); orders.pop();
+        lk.unlock();                   <span class="c">// don't hold the lock while working</span>
+        fulfil(o);
+        if (o.is_last) break;
+    }
+}</code></pre></div>
+<p><code>wait(lock, predicate)</code> first checks the predicate. If it is true, <code>wait</code> returns immediately with the mutex still locked. If not, it <b>unlocks the mutex and blocks</b>. When notified, the thread wakes, <b>relocks</b> the mutex and checks the predicate again, returning only when it is true. That unlock-and-relock is why the consumer needs a <code>std::unique_lock</code> rather than a <code>std::lock_guard</code>, which can't unlock early. If the mutex stayed locked while the consumer slept, the producer could never push anything, and the condition could never become true.</p>
+<figure class="panel" id="c4-cvsim">
+<div class="ctl"><button class="btn go" id="c4-cnext">Next step</button><button class="btn" id="c4-creset">Start over</button><span id="c4-cstep"></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-cv-svg" role="img" aria-label="A producer and a consumer sharing a mutex, a condition variable and a queue" viewBox="0 0 720 272"></svg></div>
+<p class="log" id="c4-clog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> The producer–consumer hand-off, one step at a time, including a spurious wake-up. Notice when each thread holds the mutex: the consumer releases it while it sleeps, so the producer can get in, and both threads do their real work (preparing, processing) outside the lock.</figcaption>
+</figure>
+<p>A wake-up that wasn't caused by a notification is a <b>spurious wake</b>. The standard allows any number of them, so the predicate may be called any number of times (always with the mutex locked). Don't give it side effects. In fact, a valid if poor implementation of <code>wait</code> is just "while the predicate is false, unlock, then relock": a condition variable is fundamentally an optimisation over a busy-wait, and your code must work correctly with either.</p>
+<p>When several threads wait on one condition variable, <code>notify_one()</code> wakes one of them (you can't choose which, and if none is waiting the notification is lost harmlessly because the predicate covers it). Use that when threads share out work. <code>notify_all()</code> wakes every waiter to recheck its predicate, for events every thread must respond to, such as shared data being (re)initialised. If a thread will wait only once for a single piece of data, a future (below) is usually a better fit.</p>
+
+<h2 id="c4-queue">Wrap the waiting inside a thread-safe queue</h2>
+<p class="sub">Then the only synchronisation the rest of the program sees is push and pop.</p>
+<p>Passing data through a queue is so common that it is worth packaging. Looking at <code>std::queue</code>'s interface, you meet the same interface races as with the stack in Chapter 3: <code>empty()</code> and <code>size()</code> go stale, and <code>front()</code> plus <code>pop()</code> must be combined. The new twist is that a consumer usually wants to <i>wait</i> for data. So the book's <code>threadsafe_queue</code> offers:</p>
+<ul>
+<li><code>push(value)</code>: locks, pushes, notifies one waiter.</li>
+<li><code>try_pop(value&amp;)</code> returning <code>bool</code>, and <code>try_pop()</code> returning a <code>std::shared_ptr</code> that is null if the queue was empty. Both return immediately.</li>
+<li><code>wait_and_pop(value&amp;)</code> and <code>wait_and_pop()</code> returning a <code>std::shared_ptr</code>: block on the condition variable until there is something to take.</li>
+<li><code>empty()</code>, a copy constructor, and no assignment.</li>
+</ul>
+<p>The mutex is declared <code>mutable</code>. Even <code>empty()</code> (a <code>const</code> function) and the copy constructor (which takes a <code>const</code> reference) must lock it, because other threads may be modifying the same object, and locking counts as modifying the mutex. With the mutex and condition variable inside the queue, the producer just calls <code>push()</code> and the consumer <code>wait_and_pop()</code>; to share the work among several consumers, simply run several consumer threads.</p>
+
+<h2 id="c4-future">A future is a one-shot result you can wait for</h2>
+<p class="sub">Three ways to get one: <code>std::async</code>, <code>std::packaged_task</code>, <code>std::promise</code>.</p>
+<p>At the airport you wait, possibly for hours, for one event: your flight boarding. You can read or eat in the meantime, glancing at the departures board, and the event happens only once. C++ models such one-off events with a <b>future</b>: an object that will eventually hold a value (or nothing, for <code>future&lt;void&gt;</code>) and that you can check or block on. Once ready, it can't be reset.</p>
+<p>There are two kinds, both in <code>&lt;future&gt;</code>, modelled on the smart pointers: <code>std::future&lt;T&gt;</code> is the sole owner of its result, while copies of <code>std::shared_future&lt;T&gt;</code> can all refer to the same result and all become ready together. The future objects themselves aren't synchronised: if several threads touch <i>one</i> future object they need a mutex, but each thread may safely use <i>its own copy</i> of a <code>shared_future</code>.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-futmap" role="img" aria-label="std::async, std::packaged_task and std::promise each write into a shared state holding a value or an exception, which is read through std::future or std::shared_future" viewBox="0 0 800 300"></svg></div>
+<figcaption><b>Figure 3.</b> Every future reads from a <b>shared state</b> that holds either a value or an exception. Three different producers can fill it. A <code>std::future</code> can be converted into a <code>std::shared_future</code> when several threads need the result. If the producer is destroyed without ever filling the state, the future receives a "broken promise" error rather than waiting forever (red).</figcaption>
+</figure>
+<h3><code>std::async</code>: run a function and get its result later</h3>
+<p><code>std::thread</code> can't hand back a return value (Chapter 2 used a results vector and <code>std::ref</code>). <code>std::async</code> can: it runs a function and returns a <code>std::future</code>; call <code>get()</code> when you need the value, and you block until it's ready. Extra arguments work exactly as for <code>std::thread</code> (copied or moved; a member-function pointer followed by an object, pointer or <code>std::ref</code>; move-only types allowed).</p>
+<div class="pre"><pre tabindex="0"><code>std::future&lt;Report&gt; report = std::async(build_report, quarter);
+draw_dashboard();                      <span class="c">// carry on meanwhile</span>
+show(report.get());                    <span class="c">// block here only if not ready yet</span></code></pre></div>
+<p>A <b>launch policy</b> as the first argument controls where it runs: <code>std::launch::async</code> forces a new thread; <code>std::launch::deferred</code> postpones the call until someone calls <code>wait()</code> or <code>get()</code> on the future, running it on that thread (and never, if nobody does); the default, both combined, lets the implementation choose.</p>
+<h3><code>std::packaged_task</code>: a callable that fills a future when invoked</h3>
+<p><code>std::packaged_task&lt;R(Args...)&gt;</code> wraps a function or callable with a matching (convertible) signature. Call <code>get_future()</code> to obtain a <code>std::future&lt;R&gt;</code>; then, whenever and wherever the task is invoked, the wrapped function runs and its result goes into the future. Because the task is itself a callable object, schedulers and thread pools (Chapter 9) can handle tasks without caring what they do. The book's example is a GUI framework that only allows updates from the GUI thread: other threads wrap the update in a <code>packaged_task&lt;void()&gt;</code>, keep its future, and push the task onto a mutex-protected queue that the GUI thread drains between handling messages. The poster can wait on the future to learn the update is done, or ignore it.</p>
+<h3><code>std::promise</code>: set the value yourself</h3>
+<p>Some results don't come from a single function call. A server with many network connections usually uses a few threads, each juggling many connections, because one thread per connection exhausts OS resources and causes heavy switching. Packets arrive and depart in arbitrary order, and other parts of the program wait for specific ones. A <code>std::promise&lt;T&gt;</code> is the writing end: hand out its future with <code>get_future()</code>, then call <code>set_value()</code> when the data arrives (for incoming packets, the payload; for outgoing ones, a <code>bool</code> meaning "sent").</p>
+<h3>Exceptions travel through futures too</h3>
+<p>If the function run by <code>std::async</code> or a <code>packaged_task</code> throws, the exception is stored in the shared state instead of a value, the future becomes ready, and <code>get()</code> rethrows it in the waiting thread, just as if the call had been made directly. (Whether you get the original exception object or a copy is unspecified.) With a promise you do this explicitly: <code>set_exception(std::current_exception())</code> inside a <code>catch</code> block, or, when you know the exception type, the cleaner <code>set_exception(std::make_exception_ptr(e))</code> without throwing at all. And if a promise or packaged task is destroyed without ever providing a result, it stores a <code>std::future_error</code> with code <code>broken_promise</code>: you promised a value and broke the promise. Without that, waiters could block forever.</p>
+<h3>Many waiters: <code>std::shared_future</code></h3>
+<p>Only one <code>get()</code> on a <code>std::future</code> can succeed, since it moves the value out. For several waiters, transfer ownership into a <code>std::shared_future</code> (with <code>std::move</code>, implicitly from a temporary, or by calling <code>share()</code>, which pairs nicely with <code>auto</code>). Williams suggests a parallel spreadsheet: each cell's value is a shared future that the formulas of many dependent cells can wait on, so independent cells finish as soon as they can and dependent ones wait just as long as they must.</p>
+
+<h2 id="c4-time">Every wait can have a time limit</h2>
+<p class="sub"><code>_for</code> takes a duration, <code>_until</code> a time point; steady clocks make timeouts reliable.</p>
+<p>Sometimes you can't wait forever: you need to send an "I'm still alive" message, or the user clicked Cancel. Most waiting functions have two timed variants: <code>wait_for(duration)</code> waits for a relative time such as 30 ms; <code>wait_until(time_point)</code> waits until an absolute moment.</p>
+<div class="trio">
+<div><b>Clocks</b>A clock gives the time <code>now()</code>, a <code>time_point</code> type, a tick <code>period</code> (a <code>std::ratio</code>, e.g. 1/25 s), and whether it's <b>steady</b> (ticks uniformly and can't be adjusted). <code>system_clock</code> is wall time and usually not steady (it can be set backwards); <code>steady_clock</code> is the one for timeouts; <code>high_resolution_clock</code> has the finest tick.</div>
+<div><b>Durations</b><code>std::chrono::duration&lt;Rep, Ratio&gt;</code>: a count plus units, e.g. minutes in a <code>short</code> are <code>duration&lt;short, ratio&lt;60,1&gt;&gt;</code>. Typedefs from <code>nanoseconds</code> to <code>hours</code>; C++14 literals like <code>30ms</code>, <code>24h</code>. Conversions that would lose precision need <code>duration_cast</code>, which truncates: 54,802 ms becomes 54 s.</div>
+<div><b>Time points</b><code>time_point&lt;Clock, Duration&gt;</code>: time since the clock's <b>epoch</b> (e.g. 1 January 1970, or boot). Add a duration to get a deadline; subtract two time points to time some code. A time-point wait follows its own clock, so adjusting that clock changes how long you actually wait.</div>
+</div>
+<p>Duration-based waits are measured internally on a steady clock, so 35 ms means 35 ms of elapsed time, though scheduling can make the call return later. Timed waits on futures return <code>future_status::ready</code>, <code>timeout</code> or <code>deferred</code>; on condition variables, <code>cv_status::timeout</code> or <code>no_timeout</code> (or, with a predicate, the predicate's final value).</p>
+<div class="note warn"><b>Loop with <code>wait_until</code>, not <code>wait_for</code>.</b> Without a predicate you must loop to handle spurious wake-ups. If each pass calls <code>wait_for(500ms)</code>, a spurious wake just before the limit restarts the full 500 ms, and this can repeat without end. Compute one deadline up front, <code>steady_clock::now() + 500ms</code>, and call <code>wait_until(lk, deadline)</code> in the loop; the total wait is then bounded.</div>
+<p>Timeouts are accepted by <code>std::this_thread::sleep_for</code> and <code>sleep_until</code> (for periodic work, or waking at midnight for backups); condition-variable and future waits; and lock attempts on <code>std::timed_mutex</code>, <code>std::recursive_timed_mutex</code> and <code>std::shared_timed_mutex</code> via <code>try_lock_for</code>/<code>try_lock_until</code> (plain <code>std::mutex</code> has none). <code>std::unique_lock</code> and <code>std::shared_lock</code> can be constructed with a timeout too; check <code>owns_lock()</code> afterwards.</p>
+
+<h2 id="c4-fp">Futures make functional-style concurrency easy, and message passing removes shared state</h2>
+<p class="sub">If tasks share no mutable data, there's nothing to race on.</p>
+<p>In <b>functional programming</b>, a function's result depends only on its arguments and it changes nothing else, like <code>sqrt</code> or <code>3+3</code>. No shared modifications means no race conditions and no mutexes, which is why languages like Haskell are attractive for concurrency. C++ can be written this way too, and futures are the missing piece: a task's result can feed another task without explicit shared data.</p>
+<h3>Parallel Quicksort with futures</h3>
+<p>Quicksort picks a <b>pivot</b>, partitions the list into items less than the pivot and the rest, sorts both parts, and joins them around the pivot. The book writes it with a functional interface (a <code>std::list</code> taken and returned by value) and an imperative inside: slice off the first element as pivot, <code>std::partition</code> the rest with a lambda, <code>splice</code> the lower part into its own list, sort both recursively, and splice the pieces together. All splicing and moving, no copying.</p>
+<p>The parallel version changes one line: the lower half is sorted with <code>std::async(&amp;parallel_quick_sort&lt;T&gt;, std::move(lower))</code>, the upper half by direct recursion, and <code>get()</code> on the future fetches the sorted lower half before splicing. If every <code>async</code> started a thread, ten levels of recursion (roughly 1,000 elements) would mean 1,024 threads; implementations may instead run tasks synchronously in <code>get()</code> once there are too many. Both extremes conform to the standard unless you name a policy, so check your library's behaviour. It's still not ideal: <code>std::partition</code> runs sequentially. For real use, C++17's parallel algorithms (Chapter 10) do better. You could also write your own <code>spawn_task</code> from <code>packaged_task</code> plus a detached thread, mostly as a stepping stone to a thread pool.</p>
+<h3>Communicating Sequential Processes and actors</h3>
+<p><b>CSP</b> (Communicating Sequential Processes) takes the other route: threads share nothing and talk only through message queues, as in Erlang and MPI. Each thread then behaves like a <b>state machine</b>: receive a message, update state, maybe send messages. C++ threads share an address space, so this takes discipline, but the queue machinery can hide inside a library (the book's appendix C supplies one).</p>
+<p>The worked example is a cash machine split into three threads: one drives the hardware (card slot, keypad, screen, cash dispenser), one runs the logic, one talks to the bank. They exchange messages such as "card inserted" or "dispense this amount".</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-atm" role="img" aria-label="ATM logic as a state machine: waiting for card, getting PIN, verifying PIN, waiting for amount, waiting for confirmation, done" viewBox="0 0 760 350"></svg></div>
+<figcaption><b>Figure 4.</b> The book's simplified ATM logic. Each state is one member function that waits for the messages it accepts, handles them, and may switch the current state; messages of any other type are discarded. No mutexes appear anywhere in the logic: all synchronisation lives inside the message queues.</figcaption>
+</figure>
+<p>In code, the <code>atm</code> class keeps a pointer to the current state's member function, and <code>run()</code> calls it in a loop until the queue is closed. A state function looks like <code>incoming.wait().handle&lt;digit_pressed&gt;(...).handle&lt;clear_last_pressed&gt;(...).handle&lt;cancel_pressed&gt;(...)</code>: the chained handlers declare which message types are acceptable, each with a lambda. Getting a digit doesn't necessarily change state; the loop simply calls the same state again for the next digit. This is the <b>actor model</b>: independent actors on separate threads, sending messages, with no shared state beyond what the messages carry. Each thread can be reasoned about on its own, a clear case of using concurrency to separate concerns.</p>
+
+<h2 id="c4-cont">Continuations say "when this is ready, then do that"</h2>
+<p class="sub">From the Concurrency TS: <code>then()</code>, <code>when_all</code>, <code>when_any</code>.</p>
+<p>The Concurrency TS (a Technical Specification; its classes live in <code>std::experimental</code>, a name that marks them as not yet standard rather than low quality) adds <code>experimental::future</code>, <code>promise</code> and <code>packaged_task</code>. The headline feature is the <b>continuation</b>: <code>fut.then(f)</code> schedules <code>f</code> to run, on an unspecified thread, once <code>fut</code> is ready, and returns a new future for <code>f</code>'s result. The original future becomes invalid, since its single value now belongs to the continuation.</p>
+<p>The continuation receives the ready <i>future</i>, not the value, because the future might hold an exception; calling <code>get()</code> inside rethrows it, and an exception escaping the continuation lands in the next future. The TS has no <code>async</code> equivalent, but writing one (a promise plus a detached thread that stores the result or exception with <code>set_value_at_thread_exit</code>) is short.</p>
+<h3>Chaining without blocked threads</h3>
+<p>Williams's example is a login: authenticate the user with the back end, then fetch their account details, then update the display, catching errors anywhere. Sequential code blocks the UI thread. Wrapping it all in one <code>std::async</code> just moves the blocking to a background thread, and many such tasks mean many idle threads. Chaining <code>.then()</code> calls splits it into steps that run as each result arrives, and a single <code>catch</code> in the last step handles failures from any step.</p>
+<p>If the back-end calls themselves block on the network, threads are still stuck waiting. The fix is back-end functions that return futures. A continuation that returns a future would seem to produce a future of a future, but <b>future unwrapping</b> flattens it: <code>.then()</code> returns a plain future of the inner type, so the asynchronous chain reads almost like the sequential version. A <code>shared_future</code> can have several continuations, each receiving a <code>shared_future</code>.</p>
+<h3>Waiting for all, or the first</h3>
+<p>Spawning one task per chunk of data and then calling <code>get()</code> on each future in turn works, but the gathering thread is woken again and again as results trickle in, adding context switches. <code>when_all(futures...)</code> returns one future that becomes ready when all inputs are, so the gathering step can be a continuation whose <code>get()</code> calls never block. <code>when_any</code> becomes ready when the first input does, returning the futures plus the <b>index</b> of the ready one. The book uses it for a parallel search where any match will do: tasks check chunks and set a shared atomic "done" flag when they find something; the continuation processes the first real result, or, if that task found nothing, removes it and calls <code>when_any</code> again on the rest, storing a "not found" exception if none succeed. Both functions also take futures directly as arguments, returning a tuple, and always take ownership of the futures you pass (move them in).</p>
+
+<h2 id="c4-latch">Latches count down once; barriers make a group wait for each other, repeatedly</h2>
+<p class="sub">Also Concurrency TS: <code>latch</code>, <code>barrier</code>, <code>flex_barrier</code>.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-lb" role="img" aria-label="Top: a latch counted down by three worker threads releases the main thread once it reaches zero, while the workers keep running. Bottom: a barrier holds three threads at the end of each phase until the slowest arrives."></svg></div>
+<figcaption><b>Figure 5.</b> A latch (top) is a one-shot counter: workers count it down and carry on; whoever waits is released when it hits zero, and it stays open. A barrier (bottom) synchronises a fixed group: each thread waits at the end of a phase until the slowest one arrives (red), then all continue, and the barrier resets for the next phase.</figcaption>
+</figure>
+<p>A <b>latch</b> becomes ready when its counter reaches zero and then stays ready ("latches") until destroyed. It doesn't care who counts down: one thread several times, many threads once each, or a mix. Construct <code>std::experimental::latch</code> with the count; call <code>count_down()</code>, <code>wait()</code>, <code>is_ready()</code>, or <code>count_down_and_wait()</code>. In the book's example each worker fills its slot of an array, counts down, and goes on with more work; the main thread waits on the latch and then processes the array. That's safe because <code>count_down</code> <b>synchronises with</b> <code>wait</code> (Chapter 5 defines this): writes made before counting down are visible after the wait returns. Two details: the lambda captures the loop counter by value (capturing it by reference would be a data race) and everything else by reference; and the latch is only needed because the workers keep going afterwards, otherwise waiting on their futures would do.</p>
+<p>A <b>barrier</b> is a reusable rendezvous for a fixed group of threads. Each calls <code>arrive_and_wait()</code> when it finishes its part; when the last arrives, all are released and the barrier resets for the next cycle. Only members of the group can wait on it, and a thread can leave permanently with <code>arrive_and_drop()</code>, reducing the count for the next cycle. The book's pipeline: thread 0 splits each incoming block into chunks (serial), everyone waits at the barrier, each thread processes its chunk (parallel), everyone waits again, then thread 0 writes the result (serial). The barrier marks a clean line that nobody crosses until all are ready.</p>
+<p><code>flex_barrier</code> adds a <b>completion function</b>, run on exactly one thread once all have arrived and before they are released. That serial step can absorb the "thread 0 only" code, leaving a loop with a single synchronisation point. Its return value sets the number of threads for the next cycle (−1 keeps it the same), which suits pipelines that need fewer threads while filling and draining than while fully running.</p>
+
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Never busy-wait or sleep-poll for an event; block on a condition variable or a future.</li>
+<li><code>cv.wait(unique_lock, predicate)</code> unlocks while sleeping and relocks to check; always use a predicate because wake-ups can be spurious.</li>
+<li>Hide the condition variable inside a thread-safe queue with <code>try_pop</code> and <code>wait_and_pop</code>.</li>
+<li>Futures carry one result or one exception: from <code>std::async</code>, a <code>std::packaged_task</code>, or a <code>std::promise</code>; use <code>std::shared_future</code> for many waiters.</li>
+<li>Bound waits with <code>_for</code>/<code>_until</code> on a steady clock, and loop with <code>wait_until</code> so the total stays bounded.</li>
+<li>Functional style (results passed as futures) and message passing (actors, state machines) avoid shared mutable data altogether.</li>
+<li>Continuations, <code>when_all</code>/<code>when_any</code>, latches and barriers express "after this", "after all of these" and "everyone together".</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../the-cpp-memory-model-and-atomic-types/">Chapter 5: The C++ memory model and operations on atomic types</a>, goes underneath all of this to atomics, memory ordering and the happens-before relation.</p>
+<footer class="chapter-source">A standalone summary of Chapter 4 of <i>C++ Concurrency in Action</i> by Anthony Williams (Manning, 2nd edition, 2019), written in new words with redrawn diagrams. Figure 1 is a simulation with an assumed arrival time; Figure 2 is a step-through. Code examples are new.</footer>

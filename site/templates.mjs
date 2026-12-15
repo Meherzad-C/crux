@@ -4,7 +4,7 @@ export function escapeHtml(value) {
   })[character]);
 }
 
-export function page({ title, root, main, script, view = 'library', book }) {
+export function page({ title, root, main, script, view = 'library', book, chapterStyles = `${root}assets/figures.css` }) {
   return `<!doctype html>
 <html lang="en" data-view="${view}"${book ? ` data-book="${escapeHtml(book)}"` : ''}>
 <head>
@@ -16,7 +16,7 @@ export function page({ title, root, main, script, view = 'library', book }) {
   <script src="${root}assets/theme.js"></script>
   <link rel="stylesheet" href="${root}assets/reader.css">
   <link rel="stylesheet" href="${root}assets/books.css">
-  ${view === 'reader' ? `<link rel="stylesheet" href="${root}assets/figures.css">` : ''}
+  ${view === 'reader' ? `<link rel="stylesheet" href="${chapterStyles}">` : ''}
   ${script ? `<script type="module" src="${script}"></script>` : ''}
 </head>
 <body>

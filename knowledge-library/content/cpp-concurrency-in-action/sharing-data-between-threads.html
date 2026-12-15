@@ -1,0 +1,193 @@
+<header class="reading-title">
+<p class="kick">Book pages 36–71 · Chapter 3 of 11</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 3</span>Sharing data between threads</h1>
+<p class="lead">Every problem with shared data comes from modifying it. While an update is half done, the data's invariants are broken, and another thread that looks at that moment sees nonsense. A mutex makes the half-done states private, but only if you protect the right data, design interfaces that don't leak races, and lock in a way that cannot deadlock. Williams then covers the specialised tools: one-time initialisation, reader–writer locks and recursive mutexes.</p>
+<p class="meta">About 21 minutes to read · 5 figures, 3 interactive</p>
+</header>
+
+<figure class="plate" id="c3-listsim">
+<div class="ctl"><button class="btn go" id="c3-lnext">Next step</button><button class="btn" id="c3-lreset">Start over</button><span id="c3-lstep"></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-list" role="img" aria-label="Deleting node N from a doubly linked list A, N, C, one pointer update at a time" viewBox="0 0 720 222"></svg></div>
+<p class="log" id="c3-llog" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> Deleting node N from a doubly linked list takes two pointer writes. Between them (step b) the forward links say "A then C" while the backward link from C still says "N": the invariant is broken. Any thread that reads the list at that instant sees an inconsistent structure. Protecting shared data means hiding that instant from everyone else.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c3-problem">Races</a>
+<a href="#c3-mutex">Mutexes</a>
+<a href="#c3-iface">Interface races</a>
+<a href="#c3-dead">Deadlock</a>
+<a href="#c3-guide">Deadlock rules</a>
+<a href="#c3-unique">unique_lock</a>
+<a href="#c3-gran">Granularity</a>
+<a href="#c3-alt">Other tools</a>
+</nav>
+
+<h2 id="c3-problem">Shared data only goes wrong when someone modifies it</h2>
+<p class="sub">Read-only data is always safe; a half-finished update is not.</p>
+<p>Williams opens with a flat-share: one kitchen, one bathroom. You can't both use the bathroom at once, and if one of you grills sausages in the combined oven while the other bakes a cake, nobody enjoys the cake. Threads sharing data need the same kind of house rules: who may touch what, when, and how changes are made visible.</p>
+<p>If every thread only reads, there is no problem. Trouble starts when at least one thread writes. Programmers reason about data using <b>invariants</b>: statements that should always be true, such as "this counter equals the number of items in the list". Updates often break an invariant temporarily, especially when they must change more than one value. In a doubly linked list, each node points to the next and the previous node, and the invariant is that following "next" from A to B and then "prev" from B leads back to A. Removing a node takes two writes, and between them that invariant is false (Figure 1).</p>
+<p>If another thread reads the list at that moment, it might skip the node (harmless) or, if it is also deleting a neighbouring node, permanently corrupt the list and eventually crash the program.</p>
+<h3>Race conditions</h3>
+<p>Buying cinema tickets at a big cinema with several cashiers: which seats you can choose depends on whether the person at the next till books first. With few seats left, it is literally a race. In concurrency, a <b>race condition</b> is any situation where the outcome depends on the relative order in which operations on different threads happen. Many races are <b>benign</b>: if two threads add work items to a queue, the order may not matter as long as the queue stays valid. When people say "race condition" they usually mean a problematic one, where the ordering breaks an invariant.</p>
+<p>The C++ standard also defines a narrower term, a <b>data race</b>: two threads access the same memory location at the same time, at least one of them writes, and nothing orders the accesses (Chapter 5 gives the precise rules). A data race is <b>undefined behaviour</b>: the language makes no promises at all about what happens.</p>
+<p>Problematic races typically involve changing two or more pieces of data, which takes separate instructions, leaving a window where another thread can look. The window is usually tiny, so the bug shows up rarely, gets more frequent as load increases, and tends to appear at the worst moment. Because races depend on timing, they often vanish when you run the program under a debugger, which shifts the timing.</p>
+<h3>Three ways to avoid them</h3>
+<div class="trio">
+<div><b>Protect the data</b>Wrap the structure in a mechanism so that only the thread making a change can see the in-between states. To everyone else the change either hasn't started or has finished. This chapter's mutexes do this.</div>
+<div><b>Lock-free design</b>Redesign the structure so each modification is a series of indivisible steps, each of which keeps the invariants true. Hard to get right and deeply tied to the memory model (Chapters 5 and 7).</div>
+<div><b>Transactions</b>Record changes privately in a log and commit them in one step, retrying if another thread got in first, like a database. This is <b>software transactional memory</b>: a research topic with only a Technical Specification for C++, so not covered, though the idea of "work privately, then publish in one step" returns later.</div>
+</div>
+
+<h2 id="c3-mutex">A mutex makes code sections mutually exclusive</h2>
+<p class="sub">Lock before touching the data, unlock after, and let RAII do the unlocking.</p>
+<p>What you want is to mark every piece of code that touches a data structure as <b>mutually exclusive</b>: while one thread runs any of them, others wanting in must wait. A <b>mutex</b> (from "mutual exclusion") does exactly that. You lock the mutex associated with the data before access and unlock it afterwards; while one thread holds the lock, any other thread trying to lock the same mutex waits. No thread except the one modifying can then see a broken invariant.</p>
+<p>In C++ you create a <code>std::mutex</code> and could call <code>lock()</code> and <code>unlock()</code> directly, but then you must remember to unlock on every exit path, exceptions included. Instead use <code>std::lock_guard</code>, an RAII class that locks in its constructor and unlocks in its destructor (both in <code>&lt;mutex&gt;</code>). Since C++17 the template argument can be omitted (<b>class template argument deduction</b>), and the new <code>std::scoped_lock</code> does the same job and more (see deadlock, below).</p>
+<div class="pre"><pre tabindex="0"><code>class Inventory {
+    std::vector&lt;std::string&gt; items;
+    mutable std::mutex m;               <span class="c">// mutable: lockable in const functions</span>
+public:
+    void add(std::string item) {
+        std::lock_guard&lt;std::mutex&gt; lock(m);
+        items.push_back(std::move(item));
+    }
+    bool has(const std::string&amp; name) const {
+        std::lock_guard lock(m);        <span class="c">// C++17: template argument deduced</span>
+        return std::find(items.begin(), items.end(), name) != items.end();
+    }
+};</code></pre></div>
+<p>Grouping the mutex and the data it protects as private members of one class is standard object-oriented design: it marks them as related and makes it obvious which code needs to lock. But it is not airtight.</p>
+<h3>Don't let pointers or references to protected data escape</h3>
+<p>If any member function returns a pointer or reference to the protected data, or writes one into an out-parameter, every holder of that pointer can bypass the lock. Less obviously, the same hole opens when a member function passes a reference to protected data <i>into</i> a function you don't control, particularly one supplied by the caller. The book's example is a wrapper whose <code>process_data(func)</code> locks the mutex and calls <code>func(data)</code>. Pass in a function that stores <code>&amp;data</code> in a global, and the caller can later use that pointer with no lock held. The library cannot catch this. Williams's guideline: <b>never pass pointers or references to protected data outside the scope of the lock</b>, whether by returning them, storing them where others can see them, or passing them to user-supplied functions.</p>
+
+<h2 id="c3-iface">Even perfectly locked operations can race if the interface splits a job in two</h2>
+<p class="sub">The race is in the interface, so no amount of internal locking fixes it.</p>
+<p>Protecting each node of the linked list with its own mutex wouldn't help: deletion touches three nodes, and it is the <i>whole operation</i> on the whole structure that needs protecting. One mutex for the entire list is the easy answer. But even when every operation is individually safe, an interface can still invite races.</p>
+<p>Take a stack like <code>std::stack</code>, and suppose every member function locks an internal mutex and <code>top()</code> returns a copy. Its interface is <code>push()</code>, <code>pop()</code>, <code>top()</code>, <code>empty()</code> and <code>size()</code>. The answers from <code>empty()</code> and <code>size()</code> are stale the instant they return: another thread may push or pop before you act on them. The idiomatic single-threaded loop "if not empty, read top, then pop" therefore has two races:</p>
+<ul>
+<li><b>Between <code>empty()</code> and <code>top()</code>:</b> another thread pops the last element, and your <code>top()</code> on an empty stack is undefined behaviour.</li>
+<li><b>Between <code>top()</code> and <code>pop()</code>:</b> subtler and nastier. With two threads running the same loop on a two-element stack, both can read the same top value and then both pop, as Figure 2 shows.</li>
+</ul>
+<figure class="panel" id="c3-stackfig">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Stack interface"><button class="btn" data-si="split" aria-pressed="true">top() then pop()</button><button class="btn" data-si="comb" aria-pressed="false">combined pop()</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-stack" role="img" aria-label="Two threads using a shared stack holding 1 and 2"></svg></div>
+<p class="log" id="c3-slog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Two threads each take one item from a stack holding 1 and 2. With separate <code>top()</code> and <code>pop()</code>, an interleaving where both read before either pops means value 2 is processed twice and value 1 is thrown away unread. Nothing crashes, so the bug surfaces far from its cause. Combining read-and-remove into one locked call removes the window.</figcaption>
+</figure>
+<h3>Why <code>std::stack</code> splits them, and how to combine them safely</h3>
+<p>The obvious fix, making <code>pop()</code> return the removed value, was deliberately avoided in <code>std::stack</code>. Tom Cargill pointed out the problem and Herb Sutter analysed it: if copying the value out can throw (copying a big <code>std::vector</code> allocates memory and can throw <code>std::bad_alloc</code>), the element has already been removed when the copy fails, and the data is lost. Splitting read from remove means a failed copy leaves the element on the stack. So the thread-safe stack needs another answer. The book gives four options:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Option</th><th>How it works</th><th>Cost</th></tr></thead>
+<tbody>
+<tr><td>1. Pass in a reference</td><td><code>pop(result)</code> assigns the value into a variable the caller supplies.</td><td>Caller must construct an instance first, which may be expensive or impossible (constructor needs arguments you don't have); type must be assignable.</td></tr>
+<tr><td>2. Require no-throw copy or move</td><td>Only allow element types whose copy or move constructor can't throw (checkable with <code>std::is_nothrow_copy_constructible</code> and <code>std::is_nothrow_move_constructible</code>).</td><td>Safe but limiting: many user types have throwing copies and no move constructor.</td></tr>
+<tr><td>3. Return a pointer</td><td>Return a <code>std::shared_ptr</code> to the popped item; copying a pointer can't throw, and the object is freed when the last pointer goes.</td><td>Memory management overhead, out of proportion for small types like <code>int</code>.</td></tr>
+<tr><td>4. Offer 1 plus 2 or 3</td><td>Provide both overloads and let users choose.</td><td>Little extra cost; most flexible.</td></tr>
+</tbody></table></div>
+<p>The book's <code>threadsafe_stack</code> takes option 4: <code>push()</code>, a <code>pop()</code> returning <code>std::shared_ptr&lt;T&gt;</code>, a <code>pop(T&amp;)</code>, and <code>empty()</code>. Both pops throw an <code>empty_stack</code> exception if there is nothing to pop, so a stale <code>empty()</code> result can't cause undefined behaviour. Assignment is deleted and there is no <code>swap()</code>. Copying is allowed: the copy constructor locks the <i>source</i> stack's mutex and copies inside the constructor body, so the lock covers the copy. The shared-pointer pop allocates its return value <i>before</i> removing the element, so if allocation throws, the stack is untouched. Five operations became three, and even <code>empty()</code> is barely needed: a smaller interface lets the mutex cover each complete operation.</p>
+<div class="note"><b>Granularity, both ways.</b> Interface races come from locking at too <i>fine</i> a granularity: the lock doesn't cover the whole logical operation. The opposite extreme, one global lock for everything, kills concurrency. Early multiprocessor Linux kernels used one big kernel lock; a two-processor machine performed far worse than two single-processor machines. Finer-grained locking later brought four processors close to four times the speed of one.</div>
+
+<h2 id="c3-dead">Deadlock: each thread holds what the other needs</h2>
+<p class="sub">Lock multiple mutexes in one step, or always in the same order.</p>
+<p>Fine-grained locking sometimes means an operation must hold two mutexes, and that invites <b>deadlock</b>, almost the opposite of a race: instead of racing to be first, each thread waits for the other, forever. Williams's picture is two children and a toy drum with a separate drumstick, both buried in the toy box. One finds the drum, the other the stick, and neither will hand theirs over.</p>
+<p>The usual advice is to always lock mutexes in the same order. That's easy when they serve different purposes, but hard when they belong to two instances of the same class. Consider a <code>swap(a, b)</code> that must lock both objects' mutexes. "Lock the first argument's mutex, then the second's" looks like a fixed order, but if one thread calls <code>swap(x, y)</code> while another calls <code>swap(y, x)</code>, their orders are opposite. Step through it:</p>
+<figure class="panel" id="c3-deadsim">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Locking strategy"><button class="btn" data-dm="naive" aria-pressed="true">First argument first</button><button class="btn" data-dm="order" aria-pressed="false">Fixed global order</button><button class="btn" data-dm="lock" aria-pressed="false">std::scoped_lock</button></span></div>
+<div class="ctl"><button class="btn go" id="c3-dnext">Next step</button><button class="btn" id="c3-dreset">Start over</button><span id="c3-dstep"></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-dead-svg" role="img" aria-label="Two threads and two mutexes, with arrows for which thread holds and which waits for each mutex" viewBox="0 0 720 262"></svg></div>
+<p class="log" id="c3-dlog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Two threads swap the same pair of objects with the arguments reversed. Locking "first argument first" lets each grab one mutex and then wait for the other: the red waits-for arrows form a cycle, which is deadlock. A fixed global order (say, by address) makes the second thread queue behind the first. <code>std::scoped_lock</code> (built on <code>std::lock</code>'s algorithm) never waits while holding a partial set; this shows one typical back-off strategy.</figcaption>
+</figure>
+<p>The standard library's cure is <code>std::lock()</code>, which locks two or more mutexes at once with no risk of deadlock. You then hand ownership to guards with <code>std::adopt_lock</code>, which tells <code>std::lock_guard</code> the mutex is already locked. <code>std::lock</code> is all-or-nothing: if it locks one mutex and then an exception is thrown locking the other, it releases the first. In C++17, <code>std::scoped_lock</code> wraps this into one RAII object that takes any number of mutexes, so that's what you should usually reach for:</p>
+<div class="pre"><pre tabindex="0"><code>void swap(Account&amp; a, Account&amp; b) {
+    if (&amp;a == &amp;b) return;                  <span class="c">// locking a std::mutex twice is undefined</span>
+    std::scoped_lock both(a.m, b.m);        <span class="c">// deadlock-free, unlocks both on exit</span>
+    std::swap(a.balance, b.balance);
+}
+<span class="c">// Pre-C++17 equivalent:</span>
+<span class="c">//   std::lock(a.m, b.m);</span>
+<span class="c">//   std::lock_guard&lt;std::mutex&gt; la(a.m, std::adopt_lock);</span>
+<span class="c">//   std::lock_guard&lt;std::mutex&gt; lb(b.m, std::adopt_lock);</span></code></pre></div>
+<p>The self-swap check matters: locking a <code>std::mutex</code> you already hold is undefined behaviour (a <code>std::recursive_mutex</code>, below, allows it). These tools only help when you can acquire the locks together. When locks are taken separately, avoiding deadlock is down to discipline.</p>
+
+<h2 id="c3-guide">Every deadlock rule boils down to one: don't wait for a thread that might be waiting for you</h2>
+<p class="sub">Deadlock needs a cycle of waiting, and locks aren't the only way to make one.</p>
+<p>Deadlock doesn't require mutexes. Two threads that each call <code>join()</code> on the other deadlock just as surely, and a cycle of three or more threads works too. The guidelines are ways to make sure no cycle can form:</p>
+<ul>
+<li><b>Avoid nested locks.</b> Never take a second lock while holding one. If each thread holds at most one lock, locks alone can't deadlock. When you need several, take them in one go with <code>std::lock</code> or <code>std::scoped_lock</code>.</li>
+<li><b>Don't call user-supplied code while holding a lock.</b> You don't know what it does; it might take a lock of its own. In generic code (the stack above calls the element type's copy constructor) this is unavoidable, so you need the next rule.</li>
+<li><b>Acquire locks in a fixed order.</b> For the stack, a reasonable constraint is that the stored elements must not operate on the stack itself. For a linked list with one mutex per node, threads use <b>hand-over-hand locking</b>: lock the next node before releasing the current one, so its pointer can't change underneath you. Many threads can then work on different parts of the list. But two threads walking in opposite directions can each hold one node and wait for its neighbour: deadlock in the middle of the list. The same happens if a deleter locks the middle node before its neighbours. The fix is a rule such as "always lock towards the tail", which forbids reverse traversal.</li>
+<li><b>Use a lock hierarchy.</b> Divide the program into layers, give every mutex a level number, and refuse to lock a mutex unless its level is <i>lower</i> than any the thread already holds. This turns a convention into something checked at run time.</li>
+</ul>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-hier" role="img" aria-label="Three hierarchical mutexes at levels 10000, 6000 and 5000; locking downward is allowed, locking upward raises an error" viewBox="0 0 760 330"></svg></div>
+<figcaption><b>Figure 4.</b> The book's lock hierarchy example. A thread holding the level-10000 mutex may lock the level-5000 one (downhill). A thread holding the level-6000 mutex that then calls code locking level 10000 (uphill) gets an error at once, instead of a deadlock that might show up once a month. Because every thread must go downhill, no waiting cycle can exist.</figcaption>
+</figure>
+<p>The standard library has no hierarchical mutex, but writing one is straightforward. Any type with <code>lock()</code>, <code>unlock()</code> and <code>try_lock()</code> works with <code>std::lock_guard</code>; <code>try_lock()</code> attempts the lock and returns false at once instead of waiting if another thread holds it. The book's <code>hierarchical_mutex</code> wraps a <code>std::mutex</code> and keeps the current thread's level in a <code>thread_local</code> variable (one copy per thread), starting at the maximum value so any first lock succeeds. Locking checks the new mutex's level is below the thread's current level (else it throws), locks the inner mutex, saves the thread's previous level inside the mutex and sets the current level to this one. Unlocking restores the saved level, so the thread can later climb back up once it releases everything. Unlocking out of order throws, the simplest way to keep the bookkeeping straight.</p>
+<p>The check is at run time but, unlike a deadlock, doesn't depend on unlucky timing: the first violation fails. Williams adds that the design exercise of dividing your code into layers removes many deadlocks even if you never write the checks. One consequence: you can't hold two locks of the same level, so hand-over-hand schemes need each node's level lower than the previous one, which can be impractical.</p>
+<p>The guidelines extend beyond locks. Don't wait for a thread while holding a lock it might need. If threads wait for other threads, give them a hierarchy too: a simple way is to join threads in the same function that started them.</p>
+
+<h2 id="c3-unique">std::unique_lock trades a little speed for flexibility</h2>
+<p class="sub">Defer locking, unlock early, or move a lock between scopes.</p>
+<p><code>std::unique_lock</code> is RAII lock management like <code>std::lock_guard</code>, but it doesn't always own its mutex. Construct it with <code>std::defer_lock</code> and it leaves the mutex unlocked, to be locked later by calling <code>lock()</code> on the <code>unique_lock</code>, or by passing several of them to <code>std::lock()</code>. It has <code>lock()</code>, <code>try_lock()</code> and <code>unlock()</code>, and remembers whether it owns the mutex (ask with <code>owns_lock()</code>) so its destructor unlocks only if needed. That flag costs a little space and time, so prefer <code>std::lock_guard</code>, or C++17's <code>std::scoped_lock</code>, unless you need the flexibility.</p>
+<h3>Moving locks between scopes</h3>
+<p><code>std::unique_lock</code> is movable but not copyable, like <code>std::thread</code>. Returning one from a function moves it automatically. So a function can lock a mutex, prepare some data, and return the still-held lock so the caller continues under the same protection, with no gap where another thread could change the data. A variation is a <b>gateway</b> class: you get access to protected data only through an object that holds the lock, and releasing the object releases the lock.</p>
+<h3>Releasing early</h3>
+<p>Calling <code>unlock()</code> on a <code>std::unique_lock</code> before its scope ends lets you drop the lock as soon as you no longer need it, for example on one branch, so other threads aren't held up.</p>
+
+<h2 id="c3-gran">Lock the right amount of data for the shortest possible time</h2>
+<p class="sub">Never do slow work like file I/O while holding a lock.</p>
+<p><b>Lock granularity</b> is a loose term for how much data one lock protects: <b>fine-grained</b> locks protect a little, <b>coarse-grained</b> ones a lot. It also covers how <i>long</i> a lock is held. Williams's analogy is the supermarket queue where the customer being served realises they forgot the cranberry sauce and wanders off to find it, or only starts hunting for their wallet once the cashier is waiting. Everyone behind them waits. Threads holding a lock longer than necessary do the same to every thread queued for it.</p>
+<p>Lock a mutex only while touching the shared data; do processing outside the lock. File I/O is typically hundreds or thousands of times slower than the same amount of memory access, so doing it under a lock (unless the lock protects the file) can wipe out any gain from threading. With <code>std::unique_lock</code> you can unlock before the slow step and relock afterwards:</p>
+<div class="pre"><pre tabindex="0"><code>void handle_next_job() {
+    std::unique_lock&lt;std::mutex&gt; lk(queue_mutex);
+    Job job = take_job();          <span class="c">// needs the lock</span>
+    lk.unlock();
+    Result r = run(job);           <span class="c">// slow, touches no shared data</span>
+    lk.lock();
+    store_result(job, r);          <span class="c">// needs the lock again</span>
+}</code></pre></div>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-gran-svg" role="img" aria-label="Two timelines. Holding the lock during processing makes thread 2 wait for the whole of thread 1's work, finishing at 12. Unlocking during processing lets them overlap, finishing at 7."></svg></div>
+<figcaption><b>Figure 5.</b> Two threads each fetch a job (1 unit, needs the lock), process it (4 units, no shared data) and store the result (1 unit, needs the lock). Holding the lock throughout serialises them completely; releasing it during processing lets the slow parts overlap and finishes in 7 units instead of 12. Illustrative timings.</figcaption>
+</figure>
+<p>One mutex for a whole structure costs twice over: more threads contend for it, and more steps need it, so it's held longer. Both push towards finer locks where possible.</p>
+<h3>But shorter locking can change what an operation means</h3>
+<p>Suppose you compare two objects that each hold an <code>int</code> protected by their own mutex. Since an <code>int</code> is cheap to copy, you could lock each object just long enough to copy its value, then compare the copies. You'd hold one lock at a time, briefly, with no deadlock risk. But the meaning changes: a <code>true</code> result now says "A's value at one moment equalled B's value at another". The values could have been swapped between the two reads, and the comparison could report "equal" even though they were never equal at the same instant. If you don't hold the locks for the whole operation, you've opened the door to race conditions, so check that the new meaning is acceptable.</p>
+
+<h2 id="c3-alt">Some patterns need something other than a plain mutex</h2>
+<p class="sub">One-time initialisation, mostly-read data, and re-entrant locking.</p>
+<h3>Protecting data only while it is initialised</h3>
+<p><b>Lazy initialisation</b> means creating an expensive resource (a database connection, a large allocation) only when first needed. The naive thread-safe version locks a mutex on every call just to check whether initialisation happened, needlessly serialising all users forever after. The infamous fix, <b>double-checked locking</b> (check the pointer without the lock, lock only if it's null, then check again), is broken: the unlocked read isn't synchronised with the write made under the lock by another thread. A thread can see the new pointer but not the fully constructed object behind it. That is a data race, hence undefined behaviour.</p>
+<p>The standard answer is <code>std::call_once</code> with a <code>std::once_flag</code>: every thread calls <code>std::call_once(flag, init)</code>, exactly one runs <code>init</code>, and all of them return only after it has finished, with proper synchronisation. It's typically cheaper than a mutex once initialisation is done. It works with any callable, including a member function plus <code>this</code>, which is handy for lazily opening a connection on the first send or receive. A <code>std::once_flag</code> can't be copied or moved, so a class containing one needs those operations written by hand if wanted.</p>
+<p>There's an even simpler case: a <code>static</code> local variable is initialised the first time control passes through its declaration. Before C++11, several threads could race to initialise it. Since C++11, exactly one thread initialises it and the others wait until it's done, so a function returning a reference to a function-local static is a thread-safe way to provide a single global instance.</p>
+<h3>Protecting rarely updated data with a reader–writer mutex</h3>
+<p>Williams's example is a DNS cache mapping domain names to IP addresses. Entries rarely change (often not for years), but many threads read it constantly. A plain mutex would stop readers from running together even though reading in parallel is safe. A <b>reader–writer mutex</b> allows either many concurrent readers (shared access) or one writer (exclusive access).</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Need</th><th>Lock with</th><th>Others meanwhile</th></tr></thead>
+<tbody>
+<tr><td>Read (e.g. look up a domain)</td><td><code>std::shared_lock&lt;std::shared_mutex&gt;</code> (C++14)</td><td>Other readers may proceed; writers wait.</td></tr>
+<tr><td>Update (e.g. add or change an entry)</td><td><code>std::lock_guard</code> or <code>std::unique_lock</code> on the <code>std::shared_mutex</code></td><td>Everyone else waits, readers included, until the writer is done.</td></tr>
+</tbody></table></div>
+<p>C++17 provides <code>std::shared_mutex</code> and <code>std::shared_timed_mutex</code>; C++14 only the timed one (it supports waiting with timeouts, Chapter 4), C++11 neither (Boost has one). The untimed version may be faster. Williams cautions that reader–writer locks aren't a cure-all: their benefit depends on the number of processors and the reader/writer mix, so profile on the target system (Chapter 8).</p>
+<h3>Recursive locking, and why you usually shouldn't</h3>
+<p>Locking a <code>std::mutex</code> you already hold is undefined behaviour. <code>std::recursive_mutex</code> lets one thread lock the same mutex several times, and requires the same number of unlocks before another thread can have it. The typical reason people reach for it: a class where every public member function locks the mutex, and one public function calls another. Williams calls this sloppy: while the lock is held, the class invariants are often broken, so the inner function must cope with broken invariants. Better to extract a private function that assumes the lock is already held, called by both public functions, and reason carefully about the state it can see.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Updates break invariants temporarily; a race condition is when another thread can observe that, and a data race (unsynchronised concurrent write) is undefined behaviour.</li>
+<li>Protect data with a <code>std::mutex</code> and an RAII guard; never let pointers or references to protected data escape the lock.</li>
+<li>Interfaces can race even when every call is locked: combine check-and-act steps (like <code>top()</code> plus <code>pop()</code>) into one operation.</li>
+<li>Deadlock is a cycle of waiting. Lock several mutexes at once with <code>std::scoped_lock</code>, or always in one order; consider a lock hierarchy.</li>
+<li>Hold locks briefly and never across slow work like I/O, but check that shortening a lock doesn't change the meaning of the operation.</li>
+<li>Use <code>std::call_once</code> or a function-local static for one-time setup (never double-checked locking), <code>std::shared_mutex</code> for read-mostly data, and avoid recursive mutexes.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../synchronizing-concurrent-operations/">Chapter 4: Synchronizing concurrent operations</a>, shows how one thread can wait for another without burning CPU: condition variables, futures, timeouts, latches and barriers.</p>
+<footer class="chapter-source">A standalone summary of Chapter 3 of <i>C++ Concurrency in Action</i> by Anthony Williams (Manning, 2nd edition, 2019), written in new words with redrawn diagrams. Figures 1 and 3 are step-through simulations and Figure 2 a toggle; Figure 5 uses illustrative timings. Code examples are new.</footer>

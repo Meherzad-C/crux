@@ -1,5 +1,6 @@
 {
   "title": "Designing Data-Intensive Applications",
+  "libraryOrder": 1,
   "author": "Martin Kleppmann",
   "publisher": "O’Reilly",
   "edition": "1st edition",
