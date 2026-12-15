@@ -105,6 +105,7 @@ files.set('assets/books.css', { text: themeRules.join('\n\n') + '\n' });
 files.set('assets/figures.css', { source: resolve(root, 'site', 'figures.css') });
 files.set('assets/interactive-figures.css', { source: resolve(root, 'site', 'interactive-figures.css') });
 files.set('assets/theme.js', { source: resolve(root, 'site', 'theme.js') });
+files.set('assets/diagram-viewer.js', { source: resolve(root, 'site', 'diagram-viewer.mjs') });
 for (const name of ['book-and-clock-light.webp', 'book-and-clock-dark.webp']) {
   files.set(`assets/about/${name}`, { source: resolve(libraryDir, 'assets', 'about', name) });
 }

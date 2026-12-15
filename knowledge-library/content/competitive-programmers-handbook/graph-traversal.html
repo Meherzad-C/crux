@@ -54,7 +54,7 @@
 <figure class="panel">
 <div class="ctl"><span class="grp-b"><button class="btn" id="c12-gclear">Clear walls</button><button class="btn" id="c12-grand">Random maze</button></span><span data-appearance="control-hint">Click squares to add or remove walls.</span></div>
 <p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
-<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c12-grid" role="img" aria-label="A grid maze with walls; every reachable square shows its BFS distance from S, and a shortest path from S to T is highlighted"></svg></div>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c12-grid" data-diagram-interactive role="img" aria-label="A grid maze with walls; every reachable square shows its BFS distance from S, and a shortest path from S to T is highlighted"></svg></div>
 <p class="log" id="c12-glog" aria-live="polite"></p>
 <figcaption><b>Figure 2.</b> BFS on a grid. Every open square reachable from S shows its distance; the red squares are one shortest route to T, found by walking back through the squares that discovered each other. Wall off T completely and the search reports it unreachable.</figcaption>
 </figure>

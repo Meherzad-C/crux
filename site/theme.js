@@ -148,7 +148,10 @@
     if (surfaces.length) {
       const sizeObserver = new ResizeObserver((entries) => {
         for (const { target } of entries) {
-          target.previousElementSibling.hidden = target.scrollWidth <= target.clientWidth + 1;
+          const hint = target.previousElementSibling;
+          if (hint?.classList.contains('diagram-hint')) {
+            hint.hidden = target.scrollWidth <= target.clientWidth + 1;
+          }
         }
       });
       for (const surface of surfaces) sizeObserver.observe(surface);

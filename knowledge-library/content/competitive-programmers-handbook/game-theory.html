@@ -8,7 +8,7 @@
 <figure class="plate">
 <div class="ctl"><span class="grp-b"><button class="btn go" id="c25-ai">Computer's move</button><button class="btn" id="c25-reset">New game [10, 12, 5]</button></span><span data-appearance="control-hint">Your move: click a stick to take it and everything to its right.</span></div>
 <p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
-<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c25-nim" role="img" aria-label="A game of Nim with three heaps drawn as rows of sticks, their sizes in binary and the nim sum"></svg></div>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c25-nim" data-diagram-interactive role="img" aria-label="A game of Nim with three heaps drawn as rows of sticks, their sizes in binary and the nim sum"></svg></div>
 <p class="log" id="c25-nlog" aria-live="polite"></p>
 <figcaption><b>Figure 1.</b> Nim, starting from the book's [10, 12, 5]. Its nim sum 10 ⊕ 12 ⊕ 5 = 3 is not zero, so the player to move can win: shrink a heap to (heap ⊕ 3), here 10 → 9, and the xor becomes 0. The computer always plays this way when it can. Make a move that leaves a nonzero nim sum and it will punish you.</figcaption>
 </figure>
@@ -58,7 +58,7 @@
 <figure class="panel">
 <div class="ctl"><span data-appearance="control-hint">Click a floor square to put the figure there.</span></div>
 <p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
-<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c25-maze" role="img" aria-label="The book's five by five maze with the Grundy number of every floor square; the squares reachable from the figure are outlined and the winning moves, to squares with Grundy number zero, are highlighted"></svg></div>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c25-maze" data-diagram-interactive role="img" aria-label="The book's five by five maze with the Grundy number of every floor square; the squares reachable from the figure are outlined and the winning moves, to squares with Grundy number zero, are highlighted"></svg></div>
 <p class="log" id="c25-mlog" aria-live="polite"></p>
 <figcaption><b>Figure 3.</b> The book's maze with each square's Grundy number. From the bottom-right corner (Grundy number 2) the reachable squares (outlined) have Grundy numbers 3, 1, 4, 0 to the left and 1, 0 above, so the mex is 2. Moving to a 0 (red), four steps left or two steps up, wins. Click other squares to explore.</figcaption>
 </figure>

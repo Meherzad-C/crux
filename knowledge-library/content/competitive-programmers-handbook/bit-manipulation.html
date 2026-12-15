@@ -10,7 +10,7 @@
 <span class="grp-b" role="group" aria-label="Operation"><button class="btn" data-c10o="and" aria-pressed="true">x &amp; y</button><button class="btn" data-c10o="or" aria-pressed="false">x | y</button><button class="btn" data-c10o="xor" aria-pressed="false">x ^ y</button><button class="btn" data-c10o="not" aria-pressed="false">~x</button><button class="btn" data-c10o="shl" aria-pressed="false">x &lt;&lt; 2</button><button class="btn" data-c10o="shr" aria-pressed="false">x &gt;&gt; 2</button><button class="btn" data-c10o="low" aria-pressed="false">x &amp; −x</button><button class="btn" data-c10o="clr" aria-pressed="false">x &amp; (x−1)</button></span>
 </div>
 <p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
-<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-bits" role="img" aria-label="The bits of x and y as rows of cells, and the result of the chosen bitwise operation; click a bit to flip it"></svg></div>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-bits" data-diagram-interactive role="img" aria-label="The bits of x and y as rows of cells, and the result of the chosen bitwise operation; click a bit to flip it"></svg></div>
 <p class="log" id="c10-blog" aria-live="polite"></p>
 <figcaption><b>Figure 1.</b> The bitwise operators on the book's x = 22 and y = 26 (8-bit view; click any bit of x or y to flip it). Each operation works on every bit position at once. Bits are numbered from the right, starting at 0. The last two buttons are the tricks behind Fenwick trees: x &amp; −x keeps only the lowest 1 bit, and x &amp; (x−1) clears it.</figcaption>
 </figure>
