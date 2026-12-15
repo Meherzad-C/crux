@@ -170,12 +170,12 @@ a { color: inherit; }
 .book-layout {
   --rail-size: clamp(150px, 15.2vw, 220px);
   display: grid;
-  grid-template-columns: var(--rail-size) minmax(0, 700px) var(--rail-size);
+  grid-template-columns: var(--rail-size) minmax(0, 1fr);
   gap: clamp(20px, 3vw, 55px);
-  justify-content: center;
   align-items: start;
+  width: min(100% - 2 * var(--gutter), 1280px);
   margin: 0 auto;
-  padding: clamp(30px, 6vh, 70px) var(--gutter) 80px;
+  padding-block: clamp(30px, 6vh, 70px) 80px;
 }
 .chapter-rail {
   position: sticky;
@@ -355,9 +355,6 @@ a { color: inherit; }
   background: radial-gradient(circle at var(--wave-x) var(--wave-y),
     color-mix(in srgb, var(--opening-accent, var(--accent)) 8%, var(--reading)),
     color-mix(in srgb, var(--opening-accent, var(--accent)) 16%, var(--reading)) 70%);
-}
-@media (max-width: 1020px) {
-  .book-layout { grid-template-columns: var(--rail-size) minmax(0, 680px); }
 }
 @media (max-width: 660px) {
   .book-layout { --rail-size: 132px; gap: 14px; }
