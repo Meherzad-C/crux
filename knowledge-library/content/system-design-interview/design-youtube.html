@@ -1,0 +1,146 @@
+<header class="reading-title">
+<p class="kick">PDF pages 220–243 · Chapter 14 of 16</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 14</span>Design YouTube</h1>
+<p class="lead">Behind "upload" and "play" sit blob storage, a transcoding pipeline and a CDN that dominates the bill. Xu builds on existing cloud services: uploads go to blob storage, a DAG-driven pipeline of preprocessor, scheduler, resource manager and workers transcodes them, and the results go to a CDN for streaming. The deep dive adds parallel chunked uploads, upload centres near users, message queues between stages, pre-signed upload URLs, content protection, ways to cut CDN cost based on the long tail of popularity, and an error-handling playbook.</p>
+<p class="meta">About 17 minutes to read · 8 figures, 3 interactive</p>
+</header>
+
+<figure class="plate" id="c14-flow">
+<div class="ctl"><button class="btn" id="c14-prev">◂ Back</button><button class="btn go" id="c14-next">Next step ▸</button><span id="c14-step" data-appearance="control-strong"></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-arch" role="img" aria-label="The video upload architecture with the current step highlighted" viewBox="0 0 780 380"></svg></div>
+<p class="log" id="c14-log" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> The video upload flow. The video itself goes to original storage, is transcoded, and lands in transcoded storage and the CDN, while a completion queue and handler update the metadata. In parallel, the client sends the video's metadata through the API servers. Step through to follow both.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c14-scope">Scope and cost</a>
+<a href="#c14-hl">High-level design</a>
+<a href="#c14-stream">Streaming</a>
+<a href="#c14-tc">Transcoding</a>
+<a href="#c14-arch-h">Transcoding architecture</a>
+<a href="#c14-opt">Optimisations</a>
+<a href="#c14-err">Error handling</a>
+<a href="#c14-wrap">Wrap up</a>
+</nav>
+
+<h2 id="c14-scope">Upload and watch, for 5 million people a day</h2>
+<p class="sub">YouTube is enormous, global and very profitable; the interview version is narrower.</p>
+<p>In 2020 YouTube had 2 billion monthly users watching 5 billion videos a day, 50 million creators, 37% of mobile internet traffic, and 80 languages. The interview narrows that to uploading and watching videos on mobile, web and smart TVs; 5 million DAU spending 30 minutes a day; many international users; most resolutions and formats accepted; encryption required; videos up to 1 GB (small and medium); and existing cloud services may be used. The goals: fast uploads, smooth streaming, changeable quality, low infrastructure cost, and high availability, scalability and reliability.</p>
+<p>Assume each user watches 5 videos a day, 10% upload one video a day, and the average video is 300 MB. Storage grows by 5 million × 10% × 300 MB = <b>150 TB a day</b>. Streaming cost is worse: a cloud CDN charges for data transferred out, and at CloudFront's US price of about $0.02 per GB, 5 million × 5 videos × 0.3 GB × $0.02 = <b>$150,000 a day</b>.</p>
+<figure class="panel" id="c14-cost">
+<div class="ctl">
+<label for="c14-dau">DAU (millions) <input type="range" id="c14-dau" min="1" max="20" value="5"><output id="c14-dauv">5</output></label>
+<label for="c14-vpd">Videos watched per user <input type="range" id="c14-vpd" min="1" max="10" value="5"><output id="c14-vpdv">5</output></label>
+</div>
+<div class="ctl">
+<label for="c14-sz">Average size (MB) <input type="range" id="c14-sz" min="50" max="1000" step="50" value="300"><output id="c14-szv">300</output></label>
+<label for="c14-cdn">Views served by CDN <input type="range" id="c14-cdn" min="10" max="100" step="5" value="100"><output id="c14-cdnv">100%</output></label>
+</div>
+<div class="stats" id="c14-cstats"></div>
+<p class="log" id="c14-clog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> The book's back-of-the-envelope estimate, at $0.02 per GB. Lower "views served by CDN" to model the cost-saving idea from later in the chapter: serve only popular videos from the CDN and the long tail from your own video servers (whose cost isn't modelled here).</figcaption>
+</figure>
+
+<h2 id="c14-hl">Use the cloud: blob storage and a CDN</h2>
+<p class="sub">Choosing the right technology matters more than rebuilding it.</p>
+<p>Interviews aren't about building everything yourself; naming blob storage for source videos is enough. Building a scalable blob store or CDN is extremely complex and expensive, and even Netflix (on Amazon's cloud) and Facebook (on Akamai's CDN) don't. At the top level there are three parts: <b>clients</b> (computers, phones, smart TVs), the <b>CDN</b>, which stores and streams videos, and <b>API servers</b>, which handle everything else: recommendations, generating upload URLs, updating metadata, sign-up and so on.</p>
+<p>The upload path (Figure 1) has these components: a <b>load balancer</b> in front of the <b>API servers</b>; a sharded, replicated <b>metadata DB</b> and a <b>metadata cache</b> for video metadata and user objects; <b>original storage</b>, a blob store (a BLOB is binary data stored as a single entity) for the uploaded files; <b>transcoding servers</b>, which convert videos into formats suited to different devices and bandwidths; <b>transcoded storage</b>; the <b>CDN</b>; a <b>completion queue</b> of transcoding-finished events; and a <b>completion handler</b>, workers that pull those events and update the metadata cache and database.</p>
+<p>Two processes run in parallel. <b>Uploading the video:</b> (1) upload to original storage; (2) transcoding servers fetch and transcode it; (3a) transcoded files go to transcoded storage and (3a.1) on to the CDN, while (3b) a completion event is queued and (3b.1) the completion handler picks it up and updates the metadata DB and cache; (4) the API servers tell the client the video is ready to stream. <b>Updating metadata:</b> while the file uploads, the client sends its metadata (file name, size, format, user info) to the API servers, which update the cache and database.</p>
+
+<h2 id="c14-stream">Streaming: from the nearest CDN edge</h2>
+<p class="sub">Load a little at a time and start playing immediately.</p>
+<p>Downloading copies the whole video to your device; streaming delivers it continuously, a little at a time, so playback starts immediately. A <b>streaming protocol</b> standardises how the data moves: MPEG-DASH (Dynamic Adaptive Streaming over HTTP), Apple HLS (HTTP Live Streaming), Microsoft Smooth Streaming and Adobe HDS. You needn't know their details; what matters is that they support different encodings and players, so choose one that fits. Videos stream straight from the CDN edge server closest to the viewer, so latency is low.</p>
+
+<h2 id="c14-tc">Transcoding, organised as a DAG</h2>
+<p class="sub">Convert once into many formats and bitrates.</p>
+<p>A recording comes in whatever format the camera or phone chose. <b>Transcoding</b> re-encodes it into compatible formats and bitrates (bitrate is bits processed per unit of time; higher generally means better quality, more processing and more bandwidth). It matters because raw video is huge (an hour of HD at 60 frames per second can be a few hundred GB); devices and browsers support only certain formats; viewers with good bandwidth should get high resolution and others lower; and on mobile networks quality must switch, automatically or manually, to keep playback smooth. Most formats have a <b>container</b> (the basket for video, audio and metadata, recognisable by extensions such as .avi, .mov or .mp4) and <b>codecs</b> (compression algorithms that shrink video while preserving quality, most commonly H.264, VP9 and HEVC).</p>
+<p>Transcoding is expensive and creators want different things (watermarks, their own thumbnails, HD or not). To keep that flexible and parallel, programmers define the tasks as a <b>directed acyclic graph</b>, as Facebook's streaming video engine does, so stages run in sequence or in parallel.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-dag" role="img" aria-label="Transcoding DAG: the original video splits into video, audio and metadata; video goes through inspection then encodings, plus thumbnail and watermark; audio goes through audio encoding; everything is assembled into the encoded video" viewBox="0 0 780 320"></svg></div>
+<figcaption><b>Figure 3.</b> A transcoding DAG. <b>Inspection</b> checks quality and rejects malformed files; <b>video encodings</b> produce the various resolutions, codecs and bitrates; <b>thumbnails</b> come from the user or are generated; <b>watermarks</b> overlay identifying information.</figcaption>
+</figure>
+
+<h2 id="c14-arch-h">The transcoding architecture</h2>
+<p class="sub">Preprocessor, DAG scheduler, resource manager, task workers, temporary storage.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-tca" role="img" aria-label="Transcoding architecture: original video to preprocessor to DAG scheduler to resource manager, which dispatches tasks to task workers that produce the encoded video; preprocessor and workers use temporary storage" viewBox="0 0 780 240"></svg></div>
+<figcaption><b>Figure 4.</b> The transcoding architecture, built on cloud services. The output is an encoded file such as <code>funny_720p.mp4</code>.</figcaption>
+</figure>
+<ul>
+<li><b>Preprocessor:</b> splits the video stream into <b>GOP</b>-aligned chunks (a Group of Pictures is a few seconds of frames that play independently), doing the split itself for old clients that can't; generates the DAG from programmers' configuration files; and caches segmented videos, storing GOPs and metadata in temporary storage so failed encodes can be retried.</li>
+<li><b>DAG scheduler:</b> splits the DAG into stages of tasks and puts them on the resource manager's task queue. Stage 1 splits the original into video, audio and metadata; stage 2 then runs video encoding and thumbnail tasks on the video and audio encoding on the audio.</li>
+<li><b>Resource manager:</b> a <b>task queue</b> (a priority queue of tasks), a <b>worker queue</b> (a priority queue of worker utilisation), a <b>running queue</b> (current task–worker pairs) and a <b>task scheduler</b>. The scheduler takes the highest-priority task, picks the best worker, tells it to run the task, records the pair in the running queue, and removes it when done.</li>
+<li><b>Task workers:</b> run the DAG's tasks; different workers may run different kinds (watermark, encoder, thumbnail, merger).</li>
+<li><b>Temporary storage:</b> small, frequently read metadata in memory; video and audio in blob storage; freed when processing finishes.</li>
+</ul>
+
+<h2 id="c14-opt">Optimisations: speed, safety and cost</h2>
+<p class="sub">Each one targets a specific weakness of the basic design.</p>
+<p><b>Parallel, chunked uploads.</b> Uploading a video as one unit is inefficient. If the client splits it into GOP-aligned chunks, they upload in parallel, and a failed upload resumes from the chunks still missing rather than starting over.</p>
+<figure class="panel" id="c14-up">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Upload method"><button class="btn" data-um="whole" aria-pressed="false">Whole file</button><button class="btn" data-um="chunks" aria-pressed="true">10 GOP chunks, 3 in parallel</button></span>
+<span class="grp-b" role="group" aria-label="Network"><button class="btn" data-uf="0" aria-pressed="false">Stable network</button><button class="btn" data-uf="1" aria-pressed="true">Drops 7.5 s in</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-usvg" role="img" aria-label="Timeline of uploading a 300 MB video by the selected method"></svg></div>
+<div class="stats" id="c14-ustats"></div>
+<figcaption><b>Figure 5.</b> Uploading a 300 MB video at an assumed 10 MB/s per connection, with the uplink able to carry three connections at once. When the network drops, the whole-file upload loses everything sent so far; chunked uploads lose only the chunks in flight (orange) and resume.</figcaption>
+</figure>
+<p><b>Upload centres near users.</b> Use CDNs as upload centres around the world, so people in the US upload to North America and people in China to Asia.</p>
+<p><b>Parallelism everywhere.</b> In the path from original storage to the CDN, each step waits for the previous one's output, which blocks parallelism. Message queues between modules loosen the coupling: the encoding module no longer waits for the download module and can process any queued events in parallel.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-mq" role="img" aria-label="Before: download, encoding and upload modules each wait for the previous one. After: message queues sit between the modules" viewBox="0 0 760 250"></svg></div>
+<figcaption><b>Figure 6.</b> Decoupling the pipeline with message queues, so each module takes work whenever events are waiting.</figcaption>
+</figure>
+<p><b>Pre-signed upload URLs.</b> So that only authorised users upload, and only to the right place, the client first asks the API servers for a pre-signed URL that grants access to one object, then uploads with it. "Pre-signed URL" is Amazon S3's term; Azure calls the same idea a Shared Access Signature.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-ps" role="img" aria-label="Client requests a pre-signed URL from the API servers, receives it, then uploads the video directly to cloud storage with it" viewBox="0 0 760 170"></svg></div>
+<figcaption><b>Figure 7.</b> Uploading with a pre-signed URL.</figcaption>
+</figure>
+<p><b>Protecting videos.</b> Many creators fear theft. Options: <b>DRM</b> (Apple FairPlay, Google Widevine, Microsoft PlayReady); <b>AES encryption</b> with an authorisation policy, decrypted only on playback for authorised users; and <b>visual watermarks</b> such as a logo or company name.</p>
+<p><b>Cutting CDN cost.</b> YouTube views follow a <b>long-tail</b> distribution: a few videos get most of the views, many get few or none. So: (1) serve only popular videos from the CDN and the rest from high-capacity video servers; (2) keep fewer encoded versions of unpopular videos, and encode short ones on demand; (3) don't distribute regionally popular videos to other regions; (4) at very large scale, build your own CDN and partner with ISPs (Comcast, AT&amp;T, Verizon), as Netflix does, improving viewing and cutting bandwidth charges. Analyse historical viewing patterns before optimising.</p>
+
+<h2 id="c14-err">Error handling</h2>
+<p class="sub">Recover quickly from what you can; fail clearly on what you can't.</p>
+<p><b>Recoverable</b> errors, like a segment failing to transcode, are retried a few times, then reported to the client with a proper error code. <b>Non-recoverable</b> errors, like a malformed video, stop the video's tasks and return an error code.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Failure</th><th>Response</th></tr></thead>
+<tbody>
+<tr><td>Upload error</td><td>Retry a few times</td></tr>
+<tr><td>Split video error</td><td>Old clients can't split by GOP: send the whole video and split on the server</td></tr>
+<tr><td>Transcoding error</td><td>Retry</td></tr>
+<tr><td>Preprocessor error</td><td>Regenerate the DAG</td></tr>
+<tr><td>DAG scheduler error</td><td>Reschedule the task</td></tr>
+<tr><td>Resource manager queue down</td><td>Use a replica</td></tr>
+<tr><td>Task worker down</td><td>Retry the task on a new worker</td></tr>
+<tr><td>API server down</td><td>Stateless, so route requests to another server</td></tr>
+<tr><td>Metadata cache server down</td><td>Data is replicated; read from other nodes and replace the dead one</td></tr>
+<tr><td>Metadata DB primary down</td><td>Promote a replica to primary</td></tr>
+<tr><td>Metadata DB replica down</td><td>Read from another replica and replace the dead one</td></tr>
+</tbody></table></div>
+
+<h2 id="c14-wrap">Wrap up</h2>
+<p class="sub">Further talking points.</p>
+<ul>
+<li><b>Scale the API tier</b> horizontally (it's stateless) and <b>scale the database</b> with replication and sharding.</li>
+<li><b>Live streaming</b> also uploads, encodes and streams, but needs lower latency (perhaps a different protocol), less parallelism (small chunks are processed in real time), and different error handling, since slow recovery isn't acceptable.</li>
+<li><b>Video takedowns</b> for copyright violations, pornography or other illegal content, found during upload or through user flagging.</li>
+</ul>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>5 million DAU: 150 TB of new storage a day and roughly $150,000 a day of CDN traffic. The CDN dominates cost.</li>
+<li>Use cloud blob storage and a CDN; API servers handle everything except the video bytes.</li>
+<li>Upload: original storage → transcoding → transcoded storage and CDN, with a completion queue updating metadata; metadata uploads in parallel.</li>
+<li>Transcoding is a DAG of tasks run by preprocessor, DAG scheduler, resource manager (task, worker and running queues) and task workers.</li>
+<li>Speed: GOP chunks uploaded in parallel and resumably, CDN upload centres, message queues between stages. Safety: pre-signed URLs, DRM, AES, watermarks.</li>
+<li>Cost: exploit the long tail (CDN only for popular videos, fewer encodings and on-demand encoding for the rest, regional distribution, ISP partnerships).</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../design-google-drive/">Chapter 15: Design Google Drive</a>.</p>
+<footer class="chapter-source">A standalone summary of Chapter 14 of <i>System Design Interview: An Insider's Guide</i> by Alex Xu (2020), written in new words with redrawn diagrams. Figure 2 follows the book's estimate; Figure 5 uses assumed transfer rates.</footer>

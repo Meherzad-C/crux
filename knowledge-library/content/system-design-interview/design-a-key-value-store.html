@@ -1,0 +1,143 @@
+<header class="reading-title">
+<p class="kick">PDF pages 87–109 · Chapter 6 of 16</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 6</span>Design a key-value store</h1>
+<p class="lead">A distributed key-value store offers just <code>put(key, value)</code> and <code>get(key)</code>, but building one touches most of distributed systems. Xu's design follows Dynamo and Cassandra: consistent hashing to partition and replicate data, quorums with tunable N, W and R, eventual consistency with vector clocks to detect conflicts, gossip to detect failures, sloppy quorums and hinted handoff for temporary outages, Merkle trees to repair permanent ones, and a commit log, memtable and SSTables with Bloom filters on each node.</p>
+<p class="meta">About 18 minutes to read · 7 figures, 2 interactive</p>
+</header>
+
+<figure class="plate" id="c6-q">
+<div class="ctl">
+<label for="c6-n">N replicas <input type="range" id="c6-n" min="1" max="5" value="3"><output id="c6-nv">3</output></label>
+<label for="c6-w">W <input type="range" id="c6-w" min="1" max="3" value="2"><output id="c6-wv">2</output></label>
+<label for="c6-r">R <input type="range" id="c6-r" min="1" max="3" value="2"><output id="c6-rv">2</output></label>
+</div>
+<div class="ctl"><span class="grp-b" role="group" aria-label="Presets"><button class="btn" data-pre="2,2">Typical: W = R = 2</button><button class="btn" data-pre="N,1">Fast reads: W = N, R = 1</button><button class="btn" data-pre="1,N">Fast writes: W = 1, R = N</button><button class="btn" data-pre="1,1">W = R = 1</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-qsvg" role="img" aria-label="A coordinator writes to N replicas and waits for W acknowledgements, then a read waits for R replies; replicas in both sets are highlighted" viewBox="0 0 760 270"></svg></div>
+<p class="log" id="c6-qlog" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> Quorum consensus. The coordinator sends each write to all N replicas but reports success after W acknowledgements, and answers a read after R replies. If W + R &gt; N, every read set must overlap the latest write set in at least one replica (orange), so strong consistency is guaranteed. Smaller W or R is faster because the coordinator waits for fewer, possibly slow, replicas.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c6-scope">Scope</a>
+<a href="#c6-cap">CAP theorem</a>
+<a href="#c6-part">Partitioning and replication</a>
+<a href="#c6-cons">Consistency</a>
+<a href="#c6-vc">Vector clocks</a>
+<a href="#c6-fail">Handling failures</a>
+<a href="#c6-paths">Architecture, writes and reads</a>
+<a href="#c6-sum">Summary table</a>
+</nav>
+
+<h2 id="c6-scope">Small values, huge data, always available, tunable consistency</h2>
+<p class="sub">From one in-memory hash table to a distributed hash table.</p>
+<p>A key-value store is a non-relational database where each unique key maps to a value. Keys can be plain text (<code>last_logged_in_at</code>) or hashed (<code>253DDEC4</code>); short keys perform better. Values (strings, lists, objects) are usually treated as opaque, as in Amazon Dynamo, Memcached and Redis. The design must support <code>put(key, value)</code> and <code>get(key)</code> with: key-value pairs under 10 KB; the ability to store big data; <b>high availability</b> (quick responses even during failures); <b>high scalability</b>; <b>automatic scaling</b> as servers are added or removed; <b>tunable consistency</b>; and <b>low latency</b>. There's no perfect design, only trade-offs between reads, writes and memory, and between consistency and availability.</p>
+<p>On one server, a hash table in memory is easy and fast but runs out of space. Compression and keeping only hot data in memory (the rest on disk) help, but a single server fills quickly. Big data needs a <b>distributed key-value store</b>, also called a distributed hash table.</p>
+
+<h2 id="c6-cap">CAP: when the network splits, choose consistency or availability</h2>
+<p class="sub">Partitions are unavoidable, so real systems are CP or AP.</p>
+<p>The <b>CAP theorem</b> says a distributed system can't provide all three of: <b>consistency</b> (every client sees the same data at the same time, whichever node it asks), <b>availability</b> (every request gets a response even if some nodes are down) and <b>partition tolerance</b> (the system keeps working despite communication breaks between nodes). Stores are therefore classed as <b>CP</b> (sacrifice availability), <b>AP</b> (sacrifice consistency) or <b>CA</b>; since network failures can't be avoided, CA can't exist in practice.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-capfig" role="img" aria-label="Left: the CAP triangle with CP, AP and CA edges, CA crossed out in practice. Right: three replicas n1, n2, n3 where n3 is cut off by a network partition."></svg></div>
+<figcaption><b>Figure 2.</b> CAP in practice. With data on replicas n1, n2 and n3 and a partition cutting off n3, writes to n1 or n2 can't reach n3, and anything written to n3 can't reach the others. A CP system blocks writes to n1 and n2 (unavailable) to avoid inconsistency, as a bank would rather error than show a stale balance. An AP system keeps accepting reads and writes (possibly stale) and syncs n3 when the partition heals.</figcaption>
+</figure>
+<p>Choosing the right guarantees for the use case is an important early discussion with the interviewer. The rest of the design is largely based on Dynamo, Cassandra and Google's BigTable.</p>
+
+<h2 id="c6-part">Partition with consistent hashing; replicate to the next N distinct servers</h2>
+<p class="sub">Chapter 5's ring, put to work.</p>
+<p>Data must be spread evenly with minimal movement when nodes change, which is exactly what consistent hashing (Chapter 5) gives. Servers sit on a hash ring; a key belongs to the first server clockwise. Bonuses: <b>automatic scaling</b> (servers join and leave by load) and <b>heterogeneity</b> (a bigger server gets more virtual nodes).</p>
+<figure class="panel" id="c6-ringfig">
+<div class="ctl"><span class="grp-b" role="group" aria-label="State"><button class="btn" data-rs="ok" aria-pressed="true">Normal: N = 3</button><button class="btn" data-rs="down" aria-pressed="false">s2 down: hinted handoff</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-ring" role="img" aria-label="Eight servers on a hash ring; key0 is stored on the next three servers clockwise"></svg></div>
+<figcaption><b>Figure 3.</b> Replication on the ring. Walking clockwise from key0, the first three distinct servers (s1, s2, s3) hold its copies. If s2 is down, a <b>sloppy quorum</b> uses the next healthy server, s4, which keeps the data with a hint and hands it back when s2 recovers.</figcaption>
+</figure>
+<p>For availability and reliability, each key is replicated <b>asynchronously</b> to N servers (N configurable): walk clockwise from the key and take the first N servers. With virtual nodes, the first N points might belong to fewer than N physical servers, so only distinct servers count. Nodes in one data centre often fail together (power, network, natural disasters), so replicas go to different data centres connected by fast links.</p>
+
+<h2 id="c6-cons">Quorums make consistency tunable; the design chooses eventual consistency</h2>
+<p class="sub">N, W and R trade latency for consistency.</p>
+<p>Replicas must be kept in sync. <b>Quorum consensus</b> uses three numbers: <b>N</b> replicas; a write succeeds once <b>W</b> replicas acknowledge it; a read succeeds once <b>R</b> replicas respond. A <b>coordinator</b> node proxies between client and replicas. W = 1 doesn't mean data is written to one server; it's still sent to all N, the coordinator just reports success after the first acknowledgement. Setups (Figure 1):</p>
+<ul>
+<li><b>R = 1, W = N:</b> optimised for fast reads.</li>
+<li><b>W = 1, R = N:</b> optimised for fast writes.</li>
+<li><b>W + R &gt; N:</b> strong consistency guaranteed, since read and write sets must share a node with the latest data (usually N = 3, W = R = 2).</li>
+<li><b>W + R ≤ N:</b> strong consistency not guaranteed.</li>
+</ul>
+<div class="trio">
+<div><b>Strong consistency</b>Every read returns the most recent write; clients never see stale data. Usually achieved by blocking new reads and writes until all replicas agree, which hurts availability.</div>
+<div><b>Weak consistency</b>Later reads may not see the latest value.</div>
+<div><b>Eventual consistency</b>A form of weak consistency: given enough time, all updates propagate and replicas converge. Used by Dynamo and Cassandra, and recommended here. Concurrent writes can create conflicting values that clients must reconcile.</div>
+</div>
+
+<h2 id="c6-vc">Vector clocks detect conflicting versions</h2>
+<p class="sub">Each change is a new immutable version tagged with [server, counter] pairs.</p>
+<p>Replication gives availability but invites inconsistency. Suppose two servers both read <code>name</code> = "john", then simultaneously one writes "johnSanFrancisco" and the other "johnNewYork". The original can be discarded (both changes build on it), but nothing says which of the two new versions should win. <b>Versioning</b> treats each modification as a new immutable version, and a <b>vector clock</b> records which servers have updated it: a list of [server, version] pairs attached to the data. Writing data item D through server S<sub>i</sub> increments S<sub>i</sub>'s counter if present, or adds [S<sub>i</sub>, 1].</p>
+<figure class="panel" id="c6-vcfig">
+<div class="ctl"><button class="btn go" id="c6-vnext">Next write</button><button class="btn" id="c6-vreset">Start over</button><span id="c6-vstep" data-appearance="control-label"></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-vcsvg" role="img" aria-label="Versions D1 to D5 with their vector clocks; D3 and D4 conflict because both descend from D2 through different servers" viewBox="0 0 760 290"></svg></div>
+<p class="log" id="c6-vlog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> The book's vector-clock example. D3 and D4 both descend from D2 but through different servers (Sy and Sz), so neither clock dominates the other: a conflict. The client reconciles them and writes D5, whose clock dominates both.</figcaption>
+</figure>
+<p>The rule: version X is an <b>ancestor</b> of Y (no conflict) if every counter in Y's clock is at least the matching counter in X's; for example [s0, 1], [s1, 1] is an ancestor of [s0, 1], [s1, 2]. They are <b>siblings</b> (a conflict) if each has some counter smaller than the other's, as with [s0, 1], [s1, 2] versus [s0, 2], [s1, 1]. Two downsides: clients must implement conflict resolution, and the pairs can grow quickly. The fix is a length cap that drops the oldest pairs, which can make ancestry inexact; the Dynamo paper reports Amazon hadn't hit this in production, so it's probably acceptable.</p>
+
+<h2 id="c6-fail">Detect failures by gossip; survive them with sloppy quorums, hinted handoff and Merkle trees</h2>
+<p class="sub">At scale, failures are routine.</p>
+<h3>Failure detection</h3>
+<p>One server's say-so isn't enough to declare another dead; you usually want two independent sources. All-to-all multicasting works but is inefficient with many servers. The <b>gossip protocol</b> is decentralised: each node keeps a <b>membership list</b> of member IDs and heartbeat counters, increments its own counter periodically, and sends heartbeats to a few random nodes, which pass them on. A member whose heartbeat hasn't increased for a set period is considered offline.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-gossip" role="img" aria-label="Node s0's membership list shows s2's heartbeat counter stuck; s0 gossips this to random nodes, which confirm, and s2 is marked down"></svg></div>
+<figcaption><b>Figure 5.</b> Gossip-based detection. s0 notices that s2's heartbeat counter hasn't moved for a long time and includes that in its gossip to random nodes; once others confirm the same, s2 is marked down and the news spreads.</figcaption>
+</figure>
+<h3>Temporary failures: sloppy quorum and hinted handoff</h3>
+<p>A strict quorum blocks operations when too few replicas are reachable. A <b>sloppy quorum</b> improves availability: writes go to the first W <i>healthy</i> servers on the ring and reads to the first R healthy ones, skipping offline servers. A stand-in server processes requests temporarily and pushes the changes back when the downed server returns; this is <b>hinted handoff</b> (Figure 3, second state).</p>
+<h3>Permanent failures: anti-entropy with Merkle trees</h3>
+<p>For a replica that's gone for good, an <b>anti-entropy</b> protocol compares replicas and updates each to the newest version. A <b>Merkle tree</b> (hash tree) finds the differences while transferring little data: every non-leaf node holds the hash of its children's labels or values. With a key space of 1 to 12: divide the keys into buckets (4 here); hash each key; make one hash per bucket; then hash pairs upward to a root.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-merkle" role="img" aria-label="Two Merkle trees over keys 1 to 12 in four buckets; roots differ, the walk down finds that only bucket 3 differs"></svg></div>
+<figcaption><b>Figure 6.</b> Comparing two replicas' Merkle trees. The roots differ, so compare children: the left halves match and are skipped; on the right, bucket 3 (keys 7–9) differs and only it is synchronised. Data transferred is proportional to the differences, not the data size.</figcaption>
+</figure>
+<p>Real buckets are large: for example a million buckets for a billion keys, about 1,000 keys each. And to survive a whole <b>data-centre outage</b>, replicate across data centres so users can reach their data elsewhere.</p>
+
+<h2 id="c6-paths">A decentralised architecture, with Cassandra-style write and read paths</h2>
+<p class="sub">Every node does every job, so there's no single point of failure.</p>
+<p>Clients use just <code>get(key)</code> and <code>put(key, value)</code>. A <b>coordinator</b> node proxies each request; nodes sit on a consistent-hashing ring; the system is fully <b>decentralised</b>, so adding and moving nodes can be automatic; data is replicated on several nodes; and with every node sharing the same responsibilities there's no single point of failure. Each node handles client APIs, failure detection, conflict resolution, failure repair, replication and storage.</p>
+<figure class="panel" id="c6-pathfig">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Path"><button class="btn" data-pa="w" aria-pressed="true">Write path</button><button class="btn" data-pa="r" aria-pressed="false">Read path</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-path" role="img" aria-label="Write and read paths inside a node: commit log, memory cache, SSTables and Bloom filter" viewBox="0 0 760 310"></svg></div>
+<figcaption><b>Figure 7.</b> Inside a node. <b>Write:</b> append to the commit log on disk, store in the memory cache, and flush to an SSTable on disk when the cache passes a threshold. <b>Read:</b> serve from memory if present; otherwise ask the Bloom filter which SSTables might hold the key, read those, and return the result.</figcaption>
+</figure>
+<p>An <b>SSTable</b> (sorted-string table) is a sorted list of key-value pairs on disk. A <b>Bloom filter</b> is a compact structure that answers "might this SSTable contain the key?" with no false negatives, so most SSTables can be skipped.</p>
+
+<h2 id="c6-sum">Summary: each goal and its technique</h2>
+<p class="sub">The book's closing table.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Goal or problem</th><th>Technique</th></tr></thead>
+<tbody>
+<tr><td>Store big data</td><td>Consistent hashing to spread load across servers</td></tr>
+<tr><td>Highly available reads</td><td>Data replication; multi-data-centre setup</td></tr>
+<tr><td>Highly available writes</td><td>Versioning and conflict resolution with vector clocks</td></tr>
+<tr><td>Dataset partition; incremental scalability; heterogeneity</td><td>Consistent hashing</td></tr>
+<tr><td>Tunable consistency</td><td>Quorum consensus</td></tr>
+<tr><td>Temporary failures</td><td>Sloppy quorum and hinted handoff</td></tr>
+<tr><td>Permanent failures</td><td>Merkle trees</td></tr>
+<tr><td>Data-centre outage</td><td>Cross-data-centre replication</td></tr>
+</tbody></table></div>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>CAP: under a network partition you must choose consistency (CP) or availability (AP); CA isn't realistic.</li>
+<li>Partition with consistent hashing; replicate each key to the next N distinct servers clockwise, across data centres.</li>
+<li>Quorums: W + R &gt; N gives strong consistency; smaller W or R gives lower latency.</li>
+<li>Eventual consistency plus vector clocks lets writes stay available and detects concurrent, conflicting versions for clients to reconcile.</li>
+<li>Gossip detects failures; sloppy quorums and hinted handoff ride out temporary ones; Merkle trees repair permanent divergence cheaply.</li>
+<li>Each node writes to a commit log and memory, flushes to SSTables, and reads through memory then Bloom-filtered SSTables.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../design-a-unique-id-generator-in-distributed-systems/">Chapter 7: Design a unique ID generator in distributed systems</a>.</p>
+<footer class="chapter-source">A standalone summary of Chapter 6 of <i>System Design Interview: An Insider's Guide</i> by Alex Xu (2020), written in new words with redrawn diagrams. Figure 1 is a quorum simulator with random replica latencies; Figure 4 steps through the book's vector-clock example.</footer>

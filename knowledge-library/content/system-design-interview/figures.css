@@ -1,0 +1,59 @@
+@import url('../../assets/interactive-figures.css');
+
+.chapter-text {
+  --olive-ink: light-dark(#fff, #e6f4f3);
+  --code: light-dark(#f3f6f6, #171d1e);
+}
+
+.chapter-text .ctl input[type="text"] {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--raised);
+  color: var(--ink);
+  font: inherit;
+}
+.chapter-text .ctl input[data-appearance~="input-5"] { width: 5em; }
+.chapter-text .ctl input[data-appearance~="input-6"] { width: 6em; }
+.chapter-text .ctl input[data-appearance~="input-7"] { width: 7em; }
+.chapter-text .ctl input[data-appearance~="input-12"] { width: 12em; }
+.chapter-text .ctl input[data-appearance~="input-16"] { width: 16em; }
+.chapter-text .ctl input[data-appearance~="input-wide"] { width: min(28em, 100%); }
+.chapter-text .ctl input[data-appearance~="mono-input"] { font-family: var(--mono); font-weight: 600; }
+.chapter-text [data-appearance~="align-right"] { text-align: right; }
+.chapter-text [data-appearance~="space-before"] { margin-top: 4px; }
+.chapter-text :is([data-appearance~="control-label"], [data-appearance~="control-strong"]) { font-family: var(--sans); }
+.chapter-text [data-appearance~="control-strong"] { font-weight: 600; }
+.chapter-text [data-appearance~="metric-accent"] { color: var(--red); }
+
+.chapter-text .dg [data-appearance~="blue-dash"] { stroke: var(--blue); stroke-dasharray: 5 4; }
+.chapter-text .dg [data-appearance~="dashed-arrow"] { stroke-dasharray: 4 3; }
+.chapter-text .dg [data-appearance~="thick-border"] { stroke-width: 2.6; }
+.chapter-text .dg [data-appearance~="prefix-fill"] { fill: light-dark(#cfe0fa, #26426e); }
+.chapter-text .dg [data-appearance~="changed-block"] { fill: light-dark(#fde7dc, #3b2218); }
+.chapter-text .dg [data-appearance~="synced-block"] { stroke: var(--olive); stroke-width: 1.8; }
+.chapter-text .dg [data-appearance~="pointer"] { cursor: pointer; }
+
+.chapter-text [data-appearance~="topics"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+  margin-top: 6px;
+}
+.chapter-text [data-appearance~="topic-card"] {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--raised);
+}
+.chapter-text [data-appearance~="topic-heading"] { margin-bottom: 6px; font: 680 .93rem/1.35 var(--sans); }
+.chapter-text [data-appearance~="topic-entry"] {
+  padding: 3px 0 3px 8px;
+  border-inline-start: 3px solid transparent;
+  font: .88rem/1.35 var(--sans);
+}
+.chapter-text [data-appearance~="topic-match"] { border-color: var(--red); font-weight: 600; }
+.chapter-text [data-appearance~="topic-dim"] { opacity: .35; }

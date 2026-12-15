@@ -1,0 +1,66 @@
+<header class="reading-title">
+<p class="kick">PDF pages 264–269 · Chapter 16 of 16, with the afterword</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 16</span>The learning continues</h1>
+<p class="lead">Good system design takes years of accumulated knowledge, and the shortcut Xu recommends is studying how real companies built their systems. The last chapter is a reading list: about 30 architecture write-ups and papers from Facebook, Amazon, Netflix, Google, YouTube, Twitter and others, and the engineering blogs of nearly 40 companies. Read them for the shared principles and for what problem each technology solves.</p>
+<p class="meta">About 4 minutes to read · 1 figure, interactive</p>
+</header>
+
+<figure class="plate" id="c16-map">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Topic" id="c16-tb"></span></div>
+<div id="c16-grid" data-appearance="topics"></div>
+<p class="log" id="c16-log" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> The book's real-world reading list, grouped by company, with titles shortened. Choose a topic to highlight the readings that go deeper on it. The links between readings and chapters are this summary's suggestions, not the book's.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c16-real">Real-world systems</a>
+<a href="#c16-blogs">Engineering blogs</a>
+<a href="#c16-recap">The book in one table</a>
+<a href="#c16-after">Afterword</a>
+</nav>
+
+<h2 id="c16-real">Study real-world systems</h2>
+<p class="sub">Pay attention to the shared principles and to the technologies underneath.</p>
+<p>The first list collects write-ups of how real companies' systems work: Facebook's timeline, chat, photo storage (Haystack), feed serving, memcache scaling and social-graph store (TAO); Amazon's architecture and the Dynamo paper; Netflix's stack, experimentation platform and recommendations; Google's architecture, the Google File System, differential synchronisation and Bigtable; YouTube's architecture and scalability; Instagram, Twitter (including Snowflake and timelines at scale), Uber, Pinterest, LinkedIn, Flickr, Dropbox and WhatsApp. Several are the sources behind earlier chapters, such as Dynamo for the key-value store, Snowflake for unique IDs, and Dropbox for Google Drive. Researching each technology and the problem it solves is, Xu says, a good way to strengthen your knowledge and refine how you design.</p>
+
+<h2 id="c16-blogs">Read the engineering blogs</h2>
+<p class="sub">Especially the blog of a company you're about to interview with.</p>
+<p>Before interviewing somewhere, read that company's engineering blog to learn the technologies and systems it uses. Read blogs regularly anyway, for insight into the field. The book lists about 37, from large companies and start-ups alike: Airbnb, Amazon, Asana, Atlassian, BitTorrent, Cloudera, Docker, Dropbox, eBay, Facebook, GitHub, Google, Groupon, Instacart, Instagram, LinkedIn, Mixpanel, Netflix, Nextdoor, PayPal, Pinterest, Quora, Reddit, Salesforce, Shopify, Slack, SoundCloud, Spotify, Stripe, Thumbtack, Twitter, Uber, Yahoo, Yelp and Zoom, plus High Scalability and the open-source System Design Primer.</p>
+
+<h2 id="c16-recap">The book in one table</h2>
+<p class="sub">This summary's recap: the idea each chapter turns on.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Chapter</th><th>Core idea</th></tr></thead>
+<tbody>
+<tr><td><a href="../scale-from-zero-to-millions-of-users/">1 Scale from zero to millions</a></td><td>Stateless web tier behind a load balancer; replicate, cache, CDN, queue, shard, one bottleneck at a time</td></tr>
+<tr><td><a href="../back-of-the-envelope-estimation/">2 Estimation</a></td><td>Powers of two, latency numbers and availability nines; round, label units, state assumptions</td></tr>
+<tr><td><a href="../a-framework-for-system-design-interviews/">3 Interview framework</a></td><td>Clarify scope, agree a high-level design, dive deep where it matters, wrap up</td></tr>
+<tr><td><a href="../design-a-rate-limiter/">4 Rate limiter</a></td><td>Token bucket and friends, counters in Redis, 429 with rate-limit headers</td></tr>
+<tr><td><a href="../design-consistent-hashing/">5 Consistent hashing</a></td><td>A hash ring with virtual nodes moves only about 1/N of the keys when servers change</td></tr>
+<tr><td><a href="../design-a-key-value-store/">6 Key-value store</a></td><td>Quorum replication, vector clocks, gossip, hinted handoff, Merkle trees</td></tr>
+<tr><td><a href="../design-a-unique-id-generator-in-distributed-systems/">7 Unique IDs</a></td><td>Snowflake: timestamp, data centre, machine and sequence bits in 64 bits</td></tr>
+<tr><td><a href="../design-a-url-shortener/">8 URL shortener</a></td><td>Base 62 of a unique ID (or hash plus collision check); 301 vs 302</td></tr>
+<tr><td><a href="../design-a-web-crawler/">9 Web crawler</a></td><td>URL frontier with priority front queues and per-host politeness back queues</td></tr>
+<tr><td><a href="../design-a-notification-system/">10 Notifications</a></td><td>A queue per channel, workers, retries and de-duplication; providers do delivery</td></tr>
+<tr><td><a href="../design-a-news-feed-system/">11 News feed</a></td><td>Hybrid fanout: push for most, pull for celebrities; cache IDs, hydrate on read</td></tr>
+<tr><td><a href="../design-a-chat-system/">12 Chat</a></td><td>WebSocket to stateful chat servers; key-value history; heartbeats for presence</td></tr>
+<tr><td><a href="../design-a-search-autocomplete-system/">13 Autocomplete</a></td><td>A trie caching the top k at each node, rebuilt offline from aggregated logs</td></tr>
+<tr><td><a href="../design-youtube/">14 YouTube</a></td><td>Blob storage, DAG transcoding, CDN streaming; the long tail drives cost decisions</td></tr>
+<tr><td><a href="../design-google-drive/">15 Google Drive</a></td><td>Blocks with delta sync and compression, strongly consistent metadata, long-poll notifications</td></tr>
+</tbody></table></div>
+
+<h2 id="c16-after">Afterword</h2>
+<p class="sub">Practice makes perfect.</p>
+<p>Xu congratulates readers on reaching the end with the discipline to learn the material, and reminds them that landing a dream job is a long journey that takes time, effort and practice. He thanks readers, asks for reviews, invites them to subscribe for new chapters, and welcomes comments, questions and corrections for the next edition.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>The fastest way to build design judgement is to study real architectures and the problems each technology was built to solve.</li>
+<li>Many of the book's designs trace back to those sources: Dynamo, Snowflake, Facebook's chat and feeds, YouTube, Dropbox.</li>
+<li>Read the engineering blog of any company you interview with, and keep reading blogs regularly.</li>
+<li>Practise: the framework of Chapter 3 applied again and again is what the book is really teaching.</li>
+</ul>
+</div>
+<p class="next">Back to the start: <a href="../scale-from-zero-to-millions-of-users/">Chapter 1: Scale from zero to millions of users</a>.</p>
+<footer class="chapter-source">A standalone summary of Chapter 16 and the afterword of <i>System Design Interview: An Insider's Guide</i> by Alex Xu (2020), written in new words. Reading titles in Figure 1 are shortened; the topic links and the recap table are this summary's own.</footer>

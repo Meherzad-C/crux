@@ -1,0 +1,140 @@
+<header class="reading-title">
+<p class="kick">PDF pages 244–263 · Chapter 15 of 16</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 15</span>Design Google Drive</h1>
+<p class="lead">A file-sync service must never lose data, should sync fast, and shouldn't burn the user's bandwidth. Xu grows the design from a single server to sharded storage to S3 with replication across regions. He then splits files into blocks, which block servers compress, encrypt and upload, sending only the blocks that changed. Metadata stays strongly consistent in a relational database. A long-polling notification service tells other devices to pull changes, and versions, de-duplication and cold storage keep storage in check.</p>
+<p class="meta">About 15 minutes to read · 6 figures, 3 interactive</p>
+</header>
+
+<figure class="plate" id="c15-blk">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Edit preset"><button class="btn" data-bp="two">Edit blocks 2 and 5</button><button class="btn" data-bp="one">Edit one block</button><button class="btn" data-bp="all">Rewrite everything</button></span></div>
+<div class="ctl"><span class="grp-b" role="group" aria-label="Delta sync"><button class="btn" data-bd="1" aria-pressed="true">Delta sync on</button><button class="btn" data-bd="0" aria-pressed="false">Send whole file</button></span>
+<span class="grp-b" role="group" aria-label="Compression"><button class="btn" data-bc="1" aria-pressed="true">Compress</button><button class="btn" data-bc="0" aria-pressed="false">No compression</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c15-bsvg" role="img" aria-label="A 40 MB file split into ten 4 MB blocks; edited blocks are highlighted and only the blocks sent to cloud storage have arrows"></svg></div>
+<div class="stats" id="c15-bstats"></div>
+<figcaption><b>Figure 1.</b> Saving a 40 MB file stored as ten 4 MB blocks (Dropbox's maximum block size). Click blocks to edit them. An edited block gets a new hash. With delta sync, the block servers compress, encrypt and upload only the changed blocks; the others are already in cloud storage. Compression is assumed to halve this file; the real ratio depends on the file type.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c15-scope">Scope</a>
+<a href="#c15-single">From one server</a>
+<a href="#c15-hl">High-level design</a>
+<a href="#c15-block">Block servers</a>
+<a href="#c15-cons">Consistency and metadata</a>
+<a href="#c15-flows">Upload and download</a>
+<a href="#c15-notif">Notifications</a>
+<a href="#c15-save">Saving space, failures</a>
+<a href="#c15-wrap">Wrap up</a>
+</nav>
+
+<h2 id="c15-scope">Store, sync and share files for 10 million people a day</h2>
+<p class="sub">Google Drive, Dropbox, OneDrive, iCloud.</p>
+<p>The scope: upload and download files, sync, and notifications; mobile and web; any file type; files encrypted in storage; files up to 10 GB; 10 million DAU. Features: add files (drag and drop), download, sync across devices, see revisions, share, and get notified when a file is edited, deleted or shared with you. Collaborative editing as in Google Docs is out of scope. The non-functional needs: <b>reliability</b> (data loss is unacceptable), <b>fast sync</b>, low <b>bandwidth usage</b> (especially on mobile data), <b>scalability</b> and <b>high availability</b>.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Estimate</th><th>Working</th><th data-appearance="align-right">Result</th></tr></thead>
+<tbody>
+<tr><td>Space allocated</td><td>50 million sign-ups × 10 GB free</td><td data-appearance="align-right">500 PB</td></tr>
+<tr><td>Upload QPS</td><td>10 million DAU × 2 uploads ÷ 86,400 s (average file 500 KB)</td><td data-appearance="align-right">~240</td></tr>
+<tr><td>Peak upload QPS</td><td>2 × average; reads equal writes</td><td data-appearance="align-right">~480</td></tr>
+</tbody></table></div>
+
+<h2 id="c15-single">From one server to sharding to S3</h2>
+<p class="sub">The chapter scales up step by step, revisiting earlier topics.</p>
+<p>Start with an Apache web server, a MySQL database for metadata (users, logins, file info) and a <code>drive/</code> directory with 1 TB of space. Under it, each user has a directory called a <b>namespace</b>; files keep their original names, and a file is identified by namespace plus relative path. Three APIs are needed, all authenticated and over HTTPS:</p>
+<div class="pre"><pre tabindex="0"><code>POST https://api.example.com/files/upload?uploadType=resumable   data=&lt;local file&gt;
+GET  https://api.example.com/files/download        { "path": "/recipes/soup/best_soup.txt" }
+GET  https://api.example.com/files/list_revisions  { "path": "/recipes/soup/best_soup.txt", "limit": 20 }</code></pre></div>
+<p>Uploads are <b>simple</b> for small files or <b>resumable</b> for large files on shaky networks: request a resumable URL, upload while monitoring the state, and resume if interrupted.</p>
+<figure class="panel" id="c15-evo">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Stage"><button class="btn" data-ev="one" aria-pressed="false">Single server</button><button class="btn" data-ev="shard" aria-pressed="false">Sharded storage</button><button class="btn" data-ev="s3" aria-pressed="true">Decoupled, on S3</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c15-esvg" role="img" aria-label="The storage design at the selected stage"></svg></div>
+<p class="log" id="c15-elog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Moving away from a single server. When the disk fills, storage is sharded by user ID; then, to avoid data loss, files move to Amazon S3, replicated across two regions, with a load balancer, web servers and a separate replicated, sharded metadata database.</figcaption>
+</figure>
+<p>When the disk is nearly full (10 MB left!), sharding by <code>user_id</code> across storage servers puts out the fire, but an outage could still lose data. Like Netflix and Airbnb, use <b>Amazon S3</b>, an object store with industry-leading scalability, availability and durability that replicates within a region or across regions (a bucket is like a folder). Then add a <b>load balancer</b> to spread traffic and route around failed web servers, scale <b>web servers</b> up and down behind it, move the <b>metadata database</b> off the server and replicate and shard it, and store <b>files</b> in S3 in two regions.</p>
+<p><b>Sync conflicts</b> happen when two users change the same file at once. The rule: the first version processed wins, and the later one gets a conflict. The system then shows the losing user both their local copy and the server's latest version, to merge or to keep one. (Keeping simultaneously edited documents in sync is a harder problem; the book points to differential synchronisation.)</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c15-conf" role="img" aria-label="Sync conflict: user 1 and user 2 update the same file; user 1's update is processed first and saved; user 2 receives a sync conflict and sees both copies" viewBox="0 0 760 250"></svg></div>
+<figcaption><b>Figure 3.</b> A sync conflict. User 1's update reaches the system first and goes through; user 2 receives a conflict and chooses whether to merge the two copies or override one.</figcaption>
+</figure>
+
+<h2 id="c15-hl">The high-level design</h2>
+<p class="sub">Files go through block servers; everything else through API servers.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c15-hld" role="img" aria-label="High-level design: user uploads through block servers to cloud storage and cold storage; other requests go through a load balancer to API servers, which use a metadata cache and database; a notification service and offline backup queue inform clients of changes" viewBox="0 0 780 380"></svg></div>
+<figcaption><b>Figure 4.</b> The high-level design. Block servers split files into blocks and upload them to cloud storage, with inactive data moved to cold storage. API servers handle authentication, profiles and file metadata. The notification service tells clients about changes; the offline backup queue holds them for clients that are offline.</figcaption>
+</figure>
+<ul>
+<li><b>Block servers</b> upload blocks to cloud storage. Each file is split into blocks (up to 4 MB, as at Dropbox), each with a unique hash recorded in the metadata database and stored as an independent object in S3; joining them in order reconstructs the file.</li>
+<li><b>Cloud storage</b> holds the blocks; <b>cold storage</b> holds data that hasn't been accessed for a long time.</li>
+<li><b>Load balancer</b> and <b>API servers</b>: everything except the upload itself, including authentication, profiles and metadata updates.</li>
+<li><b>Metadata database</b> (users, files, blocks, versions; never file contents) and <b>metadata cache</b>.</li>
+<li><b>Notification service:</b> a publish/subscribe system that tells clients when a file is added, edited or removed elsewhere, so they pull the changes.</li>
+<li><b>Offline backup queue:</b> stores changes for offline clients to sync when they come back.</li>
+</ul>
+
+<h2 id="c15-block">Block servers: delta sync and compression</h2>
+<p class="sub">Never send the whole file when a few blocks changed.</p>
+<p>Sending a large, frequently updated file in full on every change wastes bandwidth. <b>Delta sync</b> sends only the modified blocks, using a sync algorithm such as rsync's. <b>Compression</b> shrinks each block with an algorithm suited to the file type: gzip or bzip2 for text, other algorithms for images and video. Block servers do the heavy lifting for a new file: split it into blocks, compress each, encrypt each (for security), and upload them. In the book's example only blocks 2 and 5 changed, so only those two are uploaded (Figure 1).</p>
+
+<h2 id="c15-cons">Strong consistency, and the metadata schema</h2>
+<p class="sub">Every client must see the same file at the same time.</p>
+<p>The system needs <b>strong consistency</b> by default in its metadata cache and database. Memory caches are eventually consistent by default, so keep cache replicas consistent with the primary and invalidate cache entries on database writes. Relational databases give strong consistency easily through <b>ACID</b> (atomicity, consistency, isolation, durability); NoSQL stores would need ACID-like guarantees built into the sync logic, so the design uses a relational database.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c15-schema" role="img" aria-label="Simplified metadata schema: a user has devices and a namespace; a namespace holds files; each file has versions; each version is made of blocks" viewBox="0 0 760 260"></svg></div>
+<figcaption><b>Figure 5.</b> The simplified metadata schema. Rows in <code>file_version</code> are read-only, to protect the revision history, and any version can be rebuilt by joining its blocks in order. A user can have several devices, each with a <code>push_id</code> for mobile push notifications.</figcaption>
+</figure>
+
+<h2 id="c15-flows">Upload and download flows</h2>
+<p class="sub">Metadata and content travel separately.</p>
+<figure class="panel" id="c15-fl">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Flow"><button class="btn" data-fl="up" aria-pressed="true">Upload</button><button class="btn" data-fl="down" aria-pressed="false">Download</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c15-fsvg" role="img" aria-label="Sequence diagram of the selected flow"></svg></div>
+<p class="log" id="c15-flog" aria-live="polite"></p>
+<figcaption><b>Figure 6.</b> Upload and download sequences. An upload sends metadata and content in parallel, marking the file "pending" and then "uploaded", and notifies the user's other clients both times. A download starts with a notification, fetches metadata through the API servers, then fetches the new blocks through the block servers.</figcaption>
+</figure>
+<p><b>Upload</b> (editing works the same way). Adding metadata: (1) client 1 sends the new file's metadata; (2) it's stored with status "pending"; (3) the notification service is told; (4) it tells relevant clients (client 2) a file is being uploaded. In parallel, uploading content: (2.1) client 1 sends the file to block servers; (2.2) they split, compress and encrypt blocks and upload them; (2.3) cloud storage triggers an upload-complete callback to the API servers; (2.4) the status becomes "uploaded"; (2.5, 2.6) the notification service tells client 2.</p>
+<p><b>Download</b> happens when a file changes elsewhere. An online client hears from the notification service; an offline client finds the changes saved for it when it reconnects. Either way it (1–5) gets the change's metadata through the API servers, then (6–9) downloads the new blocks through the block servers and reconstructs the file.</p>
+
+<h2 id="c15-notif">Notifications by long polling</h2>
+<p class="sub">Infrequent, one-way messages don't need WebSocket.</p>
+<p>Every local change must reach other clients to reduce conflicts. Long polling (which Dropbox uses) and WebSocket both work, but long polling is chosen because communication is one-way (server to client) and notifications are infrequent with no bursts, whereas WebSocket suits real-time two-way traffic like chat. Each client holds a long-poll connection to the notification service; when a change is detected the client closes it and fetches the latest changes from the metadata server; after any response or timeout it immediately reconnects.</p>
+
+<h2 id="c15-save">Saving storage space, and handling failures</h2>
+<p class="sub">Versions across data centres fill space fast.</p>
+<p>Keeping every revision in several data centres fills storage quickly. Three remedies: <b>de-duplicate blocks</b> within an account (identical hashes mean identical blocks); a smarter <b>backup strategy</b>, either capping the number of versions (replacing the oldest) or keeping only valuable ones, since a heavily edited document could otherwise be saved over 1,000 times in a short period (weight recent versions, and experiment to find the right number); and moving data untouched for months or years to <b>cold storage</b> such as Amazon S3 Glacier, which is much cheaper than S3.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Failure</th><th>Response</th></tr></thead>
+<tbody>
+<tr><td>Load balancer</td><td>The secondary takes over; load balancers watch each other's heartbeats</td></tr>
+<tr><td>Block server</td><td>Other servers pick up its unfinished or pending jobs</td></tr>
+<tr><td>Cloud storage</td><td>S3 buckets are replicated across regions; fetch from another region</td></tr>
+<tr><td>API server</td><td>Stateless; the load balancer redirects traffic</td></tr>
+<tr><td>Metadata cache</td><td>Replicated; use other nodes and replace the failed one</td></tr>
+<tr><td>Metadata DB</td><td>Primary down: promote a replica and add a new one. Replica down: read from another and replace it</td></tr>
+<tr><td>Notification service</td><td>Each server holds many long-poll connections (over a million per machine at Dropbox in 2012); if one fails, its clients must reconnect elsewhere, which is slow because they can't all reconnect at once</td></tr>
+<tr><td>Offline backup queue</td><td>Replicated; consumers re-subscribe to the backup queue</td></tr>
+</tbody></table></div>
+
+<h2 id="c15-wrap">Wrap up</h2>
+<p class="sub">Strong consistency, low bandwidth and fast sync together make this interesting.</p>
+<p>The design has two flows, managing file metadata and syncing files, plus a long-polling notification service. Alternatives worth discussing: uploading <b>directly from the client to cloud storage</b> is faster (one transfer instead of two), but the chunking, compression and encryption logic would have to be built for iOS, Android and web separately, which is error-prone, and clients can be hacked, so encrypting there isn't ideal. Another option is moving online/offline logic out of the notification servers into a separate <b>presence service</b> other services can use.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Data loss is unacceptable: store files in S3 replicated across regions, metadata in a replicated, sharded relational database.</li>
+<li>Split files into blocks (up to 4 MB) identified by hash; block servers compress, encrypt and upload only changed blocks (delta sync).</li>
+<li>Metadata needs strong consistency: ACID in a relational database, and cache invalidation on writes.</li>
+<li>Upload sends metadata (pending → uploaded) and content in parallel; download gets metadata first, then blocks.</li>
+<li>Notify by long polling (one-way, infrequent); queue changes for offline clients. First write wins; the other user resolves the conflict.</li>
+<li>Save space with block de-duplication, version limits and cold storage.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../the-learning-continues/">Chapter 16: The learning continues</a>.</p>
+<footer class="chapter-source">A standalone summary of Chapter 15 of <i>System Design Interview: An Insider's Guide</i> by Alex Xu (2020), written in new words with redrawn diagrams. Figure 1 is a simulation with an assumed compression ratio.</footer>

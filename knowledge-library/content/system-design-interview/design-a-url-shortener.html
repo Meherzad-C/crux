@@ -1,0 +1,110 @@
+<header class="reading-title">
+<p class="kick">PDF pages 119–131 · Chapter 8 of 16</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 8</span>Design a URL shortener</h1>
+<p class="lead">A URL shortener turns a long address into a short alias and redirects anyone who visits the alias. At 100 million new links a day for ten years, it needs 365 billion short codes, which 7 characters of [0-9a-zA-Z] cover. Xu weighs two ways to make the code (hash and resolve collisions, or convert a unique ID to base 62), picks base 62 with Chapter 7's ID generator, stores mappings in a database with a cache in front, and discusses 301 versus 302 redirects.</p>
+<p class="meta">About 9 minutes to read · 5 figures, 2 interactive</p>
+</header>
+
+<figure class="plate" id="c8-b62">
+<div class="ctl"><label for="c8-id">Unique ID <input type="text" id="c8-id" inputmode="numeric" value="2009215674938" data-appearance="input-12"></label>
+<button class="btn" data-ex="11157">Book example: 11157</button><button class="btn" data-ex="2009215674938">Book example: 2009215674938</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-div" role="img" aria-label="Repeated division of the ID by 62, with each remainder mapped to a base-62 character"></svg></div>
+<p class="log" id="c8-blog" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> Base-62 conversion, the method the design uses. Divide the ID by 62 repeatedly; the remainders, read from the last to the first, are the digits, mapped 0–9 → 0–9, 10–35 → a–z, 36–61 → A–Z. The book's examples: 11157 becomes <code>2TX</code>, and ID 2009215674938 becomes <code>zn9edcu</code>.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c8-scope">Scope and estimates</a>
+<a href="#c8-api">API and redirects</a>
+<a href="#c8-hash">Two ways to make the code</a>
+<a href="#c8-flows">Shortening and redirecting</a>
+<a href="#c8-wrap">Wrap up</a>
+</nav>
+
+<h2 id="c8-scope">100 million links a day, as short as possible</h2>
+<p class="sub">The estimates drive the code length.</p>
+<p>The interviewer's example: <code>https://www.systeminterview.com/q=chatsystem&amp;c=loggedin&amp;v=v3&amp;l=long</code> becomes something like <code>https://tinyurl.com/y7keocwj</code>, and clicking it redirects to the original. Requirements: 100 million URLs generated per day; aliases as short as possible, using digits and letters [0-9, a-z, A-Z]; for simplicity, no deleting or updating. Use cases: shorten, redirect, and the usual availability, scalability and fault tolerance.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Estimate</th><th>Working</th><th data-appearance="align-right">Result</th></tr></thead>
+<tbody>
+<tr><td>Writes per second</td><td>100 million ÷ 24 ÷ 3,600</td><td data-appearance="align-right">~1,160</td></tr>
+<tr><td>Reads per second</td><td>10 reads per write (assumed) × 1,160</td><td data-appearance="align-right">~11,600</td></tr>
+<tr><td>Records over 10 years</td><td>100 million × 365 × 10</td><td data-appearance="align-right">365 billion</td></tr>
+<tr><td>Storage over 10 years</td><td>365 billion × 100 bytes average URL</td><td data-appearance="align-right">365 TB</td></tr>
+</tbody></table></div>
+
+<h2 id="c8-api">Two REST endpoints, and a choice between 301 and 302</h2>
+<p class="sub">Permanent redirects save load; temporary ones keep analytics.</p>
+<ul>
+<li><b>Shorten:</b> <code>POST api/v1/data/shorten</code> with <code>{longUrl: longURLString}</code>, returning the short URL.</li>
+<li><b>Redirect:</b> <code>GET api/v1/shortUrl</code>, returning the long URL for an HTTP redirect.</li>
+</ul>
+<figure class="panel" id="c8-redir">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Redirect type"><button class="btn" data-rd="301" aria-pressed="true">301 Moved Permanently</button><button class="btn" data-rd="302" aria-pressed="false">302 Found (temporary)</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-rsvg" role="img" aria-label="A browser visits a short URL twice; with 301 the second visit skips the shortener, with 302 both visits go through it" viewBox="0 0 740 300"></svg></div>
+<figcaption><b>Figure 2.</b> The same link clicked twice. A <b>301</b> says the short URL has moved permanently, so the browser caches it and goes straight to the long URL next time: less load on the shortener. A <b>302</b> says it has moved temporarily, so every click comes back through the shortener: more load, but click counts and sources are easy to track.</figcaption>
+</figure>
+<p>The simplest redirect implementation is a hash table of short-to-long pairs: look up the long URL, then redirect. Short URLs look like <code>www.tinyurl.com/{hashValue}</code>; the function producing <code>hashValue</code> must map each long URL to exactly one value and let each value be mapped back.</p>
+
+<h2 id="c8-hash">Seven characters suffice; base 62 beats hash-and-retry here</h2>
+<p class="sub">62<sup>7</sup> ≈ 3.5 trillion &gt; 365 billion.</p>
+<p>A hash table in memory won't do at this size, so mappings live in a relational database table with three columns: <code>id</code>, <code>shortURL</code>, <code>longURL</code>. With 10 + 26 + 26 = 62 characters, find the smallest n with 62<sup>n</sup> ≥ 365 billion: 62<sup>6</sup> = 56,800,235,584 is too few; 62<sup>7</sup> = 3,521,614,606,208 (about 3.5 trillion) is plenty. So the code is 7 characters.</p>
+<h3>Option 1: hash, then resolve collisions</h3>
+<p>Standard hash functions produce long outputs: for <code>https://en.wikipedia.org/wiki/Systems_design</code> the book shows CRC32 = <code>5cb54054</code>, plus 32-character MD5 and 40-character SHA-1 values. Even CRC32's 8 hex characters exceed 7. Take the first 7 characters, and if that code already exists, append a predefined string to the long URL and hash again, repeating until there's no collision. Checking the database on every request is expensive; a <b>Bloom filter</b> (a compact, probabilistic set-membership test) speeds it up.</p>
+<figure class="panel" id="c8-hc">
+<div class="ctl"><label for="c8-url">Long URL <input type="text" id="c8-url" value="https://en.wikipedia.org/wiki/Systems_design" data-appearance="input-wide"></label></div>
+<div class="ctl"><button class="btn go" id="c8-hgo">Shorten</button><button class="btn" id="c8-hreset">Empty the database</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-hsvg" role="img" aria-label="The hash-and-retry loop: hash the URL with CRC32, keep the first seven characters, and if that code exists, append a string and try again" viewBox="0 0 760 250"></svg></div>
+<div class="pre"><pre tabindex="0" id="c8-hlog"></pre></div>
+<figcaption><b>Figure 3.</b> Hash plus collision resolution, live, with real CRC32 (the book's URL gives <code>5cb54054</code>). Shorten the same URL twice: the second time its code is already taken, so the loop appends a string and re-hashes. In a real system every check is a database lookup, hence the Bloom filter.</figcaption>
+</figure>
+<h3>Option 2: base-62 conversion of a unique ID</h3>
+<p>Convert a numeric ID to base 62 (Figure 1). For 11157: 11157 = 2 × 62<sup>2</sup> + 55 × 62 + 59, digits [2, 55, 59] → [2, T, X], so the short URL is <code>tinyurl.com/2TX</code>.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Hash + collision resolution</th><th>Base-62 conversion</th></tr></thead>
+<tbody>
+<tr><td>Fixed short-URL length</td><td>Length grows with the ID</td></tr>
+<tr><td>No unique ID generator needed</td><td>Depends on a unique ID generator</td></tr>
+<tr><td>Collisions possible and must be resolved</td><td>No collisions: IDs are unique</td></tr>
+<tr><td>Next short URL can't be guessed</td><td>If IDs go up by 1, the next URL is easy to guess: a security concern</td></tr>
+</tbody></table></div>
+
+<h2 id="c8-flows">Shortening with base 62; redirecting through a cache</h2>
+<p class="sub">Reads outnumber writes ten to one, so cache the mappings.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-short" role="img" aria-label="Shortening flow: input long URL; if it is already in the database return its short URL; otherwise generate a new ID, convert it to base 62 and save the row" viewBox="0 0 760 330"></svg></div>
+<figcaption><b>Figure 4.</b> The shortening flow. A long URL seen before returns its existing short URL; a new one gets a fresh ID from the distributed ID generator (Chapter 7), converted to base 62. The book's example saves the row (2009215674938, <code>zn9edcu</code>, <code>https://en.wikipedia.org/wiki/Systems_design</code>).</figcaption>
+</figure>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-red" role="img" aria-label="Redirect flow: user clicks a short link; load balancer; web servers check the cache, fall back to the database, and return the long URL" viewBox="0 0 760 260"></svg></div>
+<figcaption><b>Figure 5.</b> The redirect flow. The load balancer forwards the click to a web server, which returns the long URL from the cache if present; otherwise it reads the database (a miss there usually means an invalid short URL) and returns the long URL.</figcaption>
+</figure>
+
+<h2 id="c8-wrap">Wrap up</h2>
+<p class="sub">Talking points if time allows.</p>
+<ul>
+<li><b>Rate limiter:</b> stop malicious floods of shortening requests by IP or other rules (Chapter 4).</li>
+<li><b>Web tier scaling:</b> the web tier is stateless, so add or remove servers freely.</li>
+<li><b>Database scaling:</b> replication and sharding.</li>
+<li><b>Analytics:</b> how many people click a link, and when.</li>
+<li><b>Availability, consistency and reliability:</b> the fundamentals from Chapter 1.</li>
+</ul>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>100 million links a day means ~1,160 writes and ~11,600 reads per second, 365 billion records and 365 TB over ten years.</li>
+<li>62 characters and 7 positions give ~3.5 trillion codes, enough for 365 billion.</li>
+<li>Hash + collision resolution: fixed length, no ID generator, but collisions need database checks (use a Bloom filter).</li>
+<li>Base 62 of a unique ID: no collisions, but variable length and guessable if IDs are sequential.</li>
+<li>301 redirects reduce load (browsers cache them); 302 redirects keep every click visible for analytics.</li>
+<li>Store mappings in a database, cache hot ones, and rate-limit the shortening endpoint.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../design-a-web-crawler/">Chapter 9: Design a web crawler</a>.</p>
+<footer class="chapter-source">A standalone summary of Chapter 8 of <i>System Design Interview: An Insider's Guide</i> by Alex Xu (2020), written in new words with redrawn diagrams. Figures 1 and 3 run the real algorithms (base-62 conversion and CRC32) and reproduce the book's values.</footer>

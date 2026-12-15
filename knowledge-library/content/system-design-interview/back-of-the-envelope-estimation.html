@@ -1,0 +1,102 @@
+<header class="reading-title">
+<p class="kick">PDF pages 34–41 · Chapter 2 of 16</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 2</span>Back-of-the-envelope estimation</h1>
+<p class="lead">Interviewers sometimes ask you to estimate capacity: requests per second, storage, servers. Google's Jeff Dean describes these estimates as thought experiments combined with common performance numbers, used to judge which designs can meet the requirements. You need three sets of basics (powers of two, typical latencies, and what "nines" of availability mean), plus a habit of rounding, writing down assumptions and labelling units. The process matters more than the exact answer.</p>
+<p class="meta">About 7 minutes to read · 2 figures, 1 interactive · 3 reference tables</p>
+</header>
+
+<figure class="plate" id="c2-est">
+<div class="ctl">
+<label>Monthly active users (millions) <input type="number" id="c2-mau" value="300" min="1" data-appearance="input-6"></label>
+<label>Daily active share (%) <input type="number" id="c2-dau" value="50" min="1" max="100" data-appearance="input-5"></label>
+<label>Posts per user per day <input type="number" id="c2-ppd" value="2" min="0" step="0.5" data-appearance="input-5"></label>
+</div>
+<div class="ctl">
+<label>Posts with media (%) <input type="number" id="c2-med" value="10" min="0" max="100" data-appearance="input-5"></label>
+<label>Media size (MB) <input type="number" id="c2-msz" value="1" min="0" step="0.1" data-appearance="input-5"></label>
+<label>Years kept <input type="number" id="c2-yrs" value="5" min="1" data-appearance="input-5"></label>
+<button class="btn" id="c2-book">Reset to the book's example</button>
+</div>
+<div class="stats" id="c2-out"></div>
+<div class="pre"><pre tabindex="0" id="c2-work"></pre></div>
+<figcaption><b>Figure 1.</b> The book's worked example, live: query rate and media storage for a Twitter-like service (the numbers are made up for the exercise, not Twitter's). With its assumptions you get about 3,500 posts per second (7,000 at peak), 30 TB of new media per day and about 55 PB over five years. Change any assumption and the working updates.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c2-pow">Powers of two</a>
+<a href="#c2-lat">Latency numbers</a>
+<a href="#c2-avail">Availability</a>
+<a href="#c2-ex">The worked example</a>
+<a href="#c2-tips">Tips</a>
+</nav>
+
+<h2 id="c2-pow">Know the data units as powers of two</h2>
+<p class="sub">However big the system, the arithmetic is basic.</p>
+<p>A byte is 8 bits, and an ASCII character takes one byte. Each step up in units is a factor of 2<sup>10</sup>, roughly a thousand:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Power of 2</th><th>Approximately</th><th>Unit</th></tr></thead>
+<tbody>
+<tr><td>2<sup>10</sup></td><td>1 thousand</td><td>1 kilobyte (KB)</td></tr>
+<tr><td>2<sup>20</sup></td><td>1 million</td><td>1 megabyte (MB)</td></tr>
+<tr><td>2<sup>30</sup></td><td>1 billion</td><td>1 gigabyte (GB)</td></tr>
+<tr><td>2<sup>40</sup></td><td>1 trillion</td><td>1 terabyte (TB)</td></tr>
+<tr><td>2<sup>50</sup></td><td>1 quadrillion</td><td>1 petabyte (PB)</td></tr>
+</tbody></table></div>
+
+<h2 id="c2-lat">Memory is fast, disks and long-distance networks are slow</h2>
+<p class="sub">Jeff Dean's 2010 latency numbers, still useful for orders of magnitude.</p>
+<p>Units: 1 ns (nanosecond) = 10<sup>−9</sup> s; 1 µs (microsecond) = 1,000 ns; 1 ms (millisecond) = 1,000 µs = 1,000,000 ns. Some values are outdated as hardware improves (an interactive visualisation by a Google engineer tracks them to 2020), but the relative gaps are what matter.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-lat-svg" role="img" aria-label="Logarithmic bar chart of typical operation latencies from an L1 cache reference at half a nanosecond to a California to Netherlands round trip at 150 milliseconds"></svg></div>
+<figcaption><b>Figure 2.</b> The book's latency table on a logarithmic scale: each gridline is ten times the previous one. A round trip from California to the Netherlands takes about 300 million times as long as an L1 cache reference. Disk and cross-region operations (orange) dwarf everything in memory.</figcaption>
+</figure>
+<p>The book draws five conclusions: memory is fast but disk is slow; avoid disk seeks if possible; simple compression algorithms are fast; compress data before sending it over the internet if you can; and data centres are usually in different regions, so sending data between them takes time.</p>
+
+<h2 id="c2-avail">Availability is counted in nines</h2>
+<p class="sub">Each extra nine cuts allowed downtime by ten.</p>
+<p><b>High availability</b> means a system stays operational for a long time; it's measured as a percentage of uptime, with 100% meaning zero downtime. Most services sit between 99% and 100%. A <b>service level agreement</b> (SLA) formally promises customers a level of uptime; Amazon, Google and Microsoft set theirs at 99.9% or higher.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Availability</th><th data-appearance="align-right">Downtime per day</th><th data-appearance="align-right">Downtime per year</th></tr></thead>
+<tbody>
+<tr><td>99%</td><td data-appearance="align-right">14.40 minutes</td><td data-appearance="align-right">3.65 days</td></tr>
+<tr><td>99.9%</td><td data-appearance="align-right">1.44 minutes</td><td data-appearance="align-right">8.77 hours</td></tr>
+<tr><td>99.99%</td><td data-appearance="align-right">8.64 seconds</td><td data-appearance="align-right">52.60 minutes</td></tr>
+<tr><td>99.999%</td><td data-appearance="align-right">864 milliseconds</td><td data-appearance="align-right">5.26 minutes</td></tr>
+<tr><td>99.9999%</td><td data-appearance="align-right">86.4 milliseconds</td><td data-appearance="align-right">31.56 seconds</td></tr>
+</tbody></table></div>
+
+<h2 id="c2-ex">The worked example: query rate and storage for a Twitter-like service</h2>
+<p class="sub">State assumptions, then derive each number in one line.</p>
+<p>Assumptions (invented for the exercise): 300 million monthly active users; 50% use the service daily; each posts 2 times a day on average; 10% of posts contain media; data is kept for 5 years.</p>
+<ul>
+<li><b>Daily active users (DAU)</b> = 300 million × 50% = 150 million.</li>
+<li><b>Post QPS</b> (queries per second) = 150 million × 2 ÷ 24 hours ÷ 3,600 seconds ≈ 3,500.</li>
+<li><b>Peak QPS</b> = 2 × QPS ≈ 7,000 (a simple assumption that peaks are double the average).</li>
+<li><b>Post size:</b> post ID 64 bytes, text 140 bytes, media 1 MB. Only media storage is estimated, since it dominates.</li>
+<li><b>Media per day</b> = 150 million × 2 × 10% × 1 MB = 30 TB.</li>
+<li><b>Five years of media</b> = 30 TB × 365 × 5 ≈ 55 PB.</li>
+</ul>
+
+<h2 id="c2-tips">It's the process, not the precision</h2>
+<p class="sub">Interviewers are testing how you reason.</p>
+<ul>
+<li><b>Round and approximate.</b> Nobody expects you to compute 99,987 ÷ 9.1 in your head; call it 100,000 ÷ 10.</li>
+<li><b>Write down your assumptions</b> so you can refer back to them.</li>
+<li><b>Label your units.</b> "5" is ambiguous; "5 MB" isn't.</li>
+<li><b>Practise the common ones:</b> QPS, peak QPS, storage, cache size, number of servers.</li>
+</ul>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>KB, MB, GB, TB, PB are 2<sup>10</sup>, 2<sup>20</sup>, 2<sup>30</sup>, 2<sup>40</sup>, 2<sup>50</sup> bytes: roughly thousand, million, billion, trillion, quadrillion.</li>
+<li>Memory reads take nanoseconds to microseconds; disk seeks and cross-continent round trips take milliseconds.</li>
+<li>Compress before sending over networks; avoid disk seeks.</li>
+<li>Each extra nine of availability cuts downtime tenfold: 99.9% allows about 8.8 hours a year, 99.99% about 53 minutes.</li>
+<li>QPS = daily actions ÷ 86,400 seconds; peak is a multiple of average; storage = items per day × size × retention.</li>
+<li>Round aggressively, write assumptions down, and always label units.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../a-framework-for-system-design-interviews/">Chapter 3: A framework for system design interviews</a>, gives you a four-step plan for the 45 minutes.</p>
+<footer class="chapter-source">A standalone summary of Chapter 2 of <i>System Design Interview: An Insider's Guide</i> by Alex Xu (2020), written in new words with redrawn diagrams. Figure 1 is a live calculator using the book's formulas; Figure 2 plots the book's latency table.</footer>

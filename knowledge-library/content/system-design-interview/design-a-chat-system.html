@@ -1,0 +1,128 @@
+<header class="reading-title">
+<p class="kick">PDF pages 178–199 · Chapter 12 of 16</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 12</span>Design a chat system</h1>
+<p class="lead">For chat, the server has to push messages to clients, so the first decision is the protocol: polling and long polling only simulate that, and WebSocket does it properly. Xu builds a Messenger-style system around stateful chat servers holding WebSocket connections, with stateless API servers for everything else, a key-value store for chat history, per-channel message IDs for ordering, ZooKeeper to assign chat servers, per-recipient inboxes for small groups, and heartbeats so the online indicator doesn't flicker.</p>
+<p class="meta">About 14 minutes to read · 7 figures, 3 interactive</p>
+</header>
+
+<figure class="plate" id="c12-proto">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Protocol"><button class="btn" data-pr="poll" aria-pressed="false">Polling (every 5 s)</button><button class="btn" data-pr="long" aria-pressed="true">Long polling (10 s timeout)</button><button class="btn" data-pr="ws" aria-pressed="false">WebSocket</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c12-psvg" role="img" aria-label="Thirty seconds of requests and responses between a client and a chat server for the selected protocol"></svg></div>
+<div class="stats" id="c12-pstats"></div>
+<p class="log" id="c12-plog" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> Thirty seconds in which three messages (m1, m2, m3, blue dots) arrive for one user. Polling keeps asking, mostly getting empty answers (orange), and a message waits until the next poll. Long polling holds each request open until a message arrives or the timeout expires. WebSocket upgrades one connection and keeps it open, so the server pushes each message the moment it arrives.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c12-scope">Scope</a>
+<a href="#c12-proto-h">Protocols</a>
+<a href="#c12-hl">High-level design</a>
+<a href="#c12-store">Storage and message IDs</a>
+<a href="#c12-sd">Service discovery</a>
+<a href="#c12-flows">Message flows</a>
+<a href="#c12-pres">Online presence</a>
+<a href="#c12-wrap">Wrap up</a>
+</nav>
+
+<h2 id="c12-scope">One-on-one and small groups, 50 million a day</h2>
+<p class="sub">Settle which kind of chat app first.</p>
+<p>Chat apps differ: one-on-one (Messenger, WeChat, WhatsApp), group-focused office chat (Slack), and gaming chat with big groups and low-latency voice (Discord). Designing group chat when the interviewer wanted one-on-one is a costly mistake, so ask. Here: both one-on-one and group chat; mobile and web; 50 million DAU; groups of at most 100 people; text only, under 100,000 characters per message; an online indicator; no end-to-end encryption for now; history kept forever. The target is a Messenger-like app with low-latency one-on-one chat, small groups, online presence, several devices logged in to the same account at once, and push notifications.</p>
+
+<h2 id="c12-proto-h">The server must be able to push: polling, long polling, WebSocket</h2>
+<p class="sub">Sending is easy over HTTP; receiving is the hard part.</p>
+<p>Clients never talk directly to each other; each connects to a chat service that receives messages, finds the recipients and relays to them, and holds messages for anyone offline until they return. Sending fits HTTP well: the client starts the request, and keep-alive keeps the connection open and saves TCP handshakes (Facebook originally sent messages over HTTP). Receiving is harder, because HTTP is client-initiated. Three techniques simulate server-initiated messages:</p>
+<ul>
+<li><b>Polling:</b> the client asks periodically whether anything is new. Depending on the frequency it can be expensive, spending server resources on a question whose answer is usually "no".</li>
+<li><b>Long polling:</b> the client holds the request open until messages arrive or a timeout passes, then immediately asks again. Drawbacks: the sender and receiver may be on different servers (HTTP servers are usually stateless, and with round-robin balancing the server that receives a message may not hold the recipient's connection); the server can't easily tell if a client has disconnected; and quiet users still reconnect after every timeout.</li>
+<li><b>WebSocket:</b> the most common solution. The client opens it; it starts as HTTP and is <b>upgraded</b> by a handshake into a persistent, two-way connection, so the server can send updates whenever it likes. It uses ports 80 and 443, so it generally works through firewalls.</li>
+</ul>
+<p>Since WebSocket is bidirectional, there's no strong reason not to use it for sending too, which simplifies both client and server. Because connections are persistent, efficient connection management on the server becomes critical.</p>
+
+<h2 id="c12-hl">Stateless services, a stateful chat service, and push notifications</h2>
+<p class="sub">Only the real-time parts need WebSocket.</p>
+<p>Sign-up, login and profiles work fine as ordinary HTTP request/response, so the system splits into three parts. <b>Stateless services</b> (login, sign-up, profiles) sit behind a load balancer that routes by path; many can be bought rather than built. The one to examine is <b>service discovery</b>, which gives the client the hostnames of chat servers it may connect to. The <b>stateful service</b> is the chat service: each client holds a persistent connection to one chat server and normally stays there while the server is up, so service discovery works with it to avoid overloading servers. The key <b>third-party integration</b> is push notifications, to tell users about new messages when the app isn't running (Chapter 10).</p>
+<p>At small scale everything fits on one server. Even at this scale, connections would fit in theory: 1 million concurrent users at roughly 10 KB of memory each is only about 10 GB. But proposing a single server for this scale is a red flag, above all because it's a single point of failure. Starting there is fine, as long as you say it's a starting point.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c12-hld" role="img" aria-label="Users hold WebSocket connections to chat servers and presence servers, and use HTTP through a load balancer to API servers; chat servers trigger notification servers; chat, presence and API servers use a key-value store" viewBox="0 0 780 360"></svg></div>
+<figcaption><b>Figure 2.</b> The adjusted high-level design. Chat servers send and receive messages; presence servers track online status; API servers handle login, sign-up and profiles; notification servers send push notifications; a key-value store keeps chat history, so a user coming online sees everything they missed.</figcaption>
+</figure>
+
+<h2 id="c12-store">Chat history in a key-value store, ordered by message ID</h2>
+<p class="sub">Generic data stays relational; chat history doesn't.</p>
+<p><b>Generic data</b> (profiles, settings, friend lists) goes in replicated, sharded relational databases. <b>Chat history</b> has its own pattern: enormous volume (Messenger and WhatsApp together handled 60 billion messages a day); mostly recent chats are read; yet search, mentions and jumping to a message need random access; and for one-on-one chat reads and writes are roughly 1:1. Xu recommends a <b>key-value store</b>: easy horizontal scaling, very low latency, better than relational databases at the long tail of data (big indexes make random access expensive), and proven in chat (Messenger used HBase, Discord uses Cassandra).</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>One-on-one message table</th><th>Group message table</th></tr></thead>
+<tbody>
+<tr><td><b>message_id</b> (primary key) bigint</td><td><b>channel_id</b> (partition key) bigint</td></tr>
+<tr><td>message_from bigint</td><td><b>message_id</b> bigint</td></tr>
+<tr><td>message_to bigint</td><td>user_id bigint</td></tr>
+<tr><td>content text</td><td>content text</td></tr>
+<tr><td>created_at timestamp</td><td>created_at timestamp</td></tr>
+</tbody></table></div>
+<p>The one-on-one table is keyed by <code>message_id</code>, which also fixes message order; <code>created_at</code> can't, since two messages can share a timestamp. The group table's key is <code>(channel_id, message_id)</code>, with <code>channel_id</code> (channel means group) as the partition key because every group query works within one channel.</p>
+<p><code>message_id</code> must be <b>unique</b> and <b>sortable by time</b>. MySQL's auto_increment isn't usually available in NoSQL stores. A global 64-bit generator like Snowflake (Chapter 7) works. Simplest of all is a <b>local</b> sequence: IDs unique only within one channel, which suffices because order only matters within a conversation.</p>
+
+<h2 id="c12-sd">Service discovery picks a chat server</h2>
+<p class="sub">ZooKeeper registers chat servers and chooses one per client.</p>
+<p>Service discovery recommends the best chat server for a client using criteria such as location and capacity. Apache ZooKeeper is a popular choice: it registers all available chat servers and picks one by predefined rules.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c12-sdq" role="img" aria-label="Login sequence: user A logs in through the load balancer to API servers; after authentication, service discovery chooses chat server 2; user A then opens a WebSocket to chat server 2" viewBox="0 0 760 270"></svg></div>
+<figcaption><b>Figure 3.</b> Connecting to a chat server. The login goes through the load balancer to the API servers; once the user is authenticated, service discovery picks a server (here, chat server 2) and the client opens its WebSocket there.</figcaption>
+</figure>
+
+<h2 id="c12-flows">Message flows: one-on-one, multiple devices, small groups</h2>
+<p class="sub">Every message gets an ID, a queue and a stored copy.</p>
+<figure class="panel" id="c12-flow">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Flow"><button class="btn" data-fl="on" aria-pressed="true">1-on-1, B online</button><button class="btn" data-fl="off" aria-pressed="false">1-on-1, B offline</button><button class="btn" data-fl="dev" aria-pressed="false">Multiple devices</button><button class="btn" data-fl="grp" aria-pressed="false">Small group</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c12-fsvg" role="img" aria-label="The selected message flow"></svg></div>
+<p class="log" id="c12-flog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Message flows. A one-on-one message is numbered, queued and stored, then relayed through the recipient's chat server or, if they're offline, sent as a push notification. Each device syncs by its own latest message ID. In a small group, the sender's message is copied into each member's inbox.</figcaption>
+</figure>
+<p><b>One-on-one:</b> (1) user A sends to chat server 1; (2) the server gets a message ID from the ID generator; (3) it sends the message to the message sync queue; (4) the message is stored in the key-value store; (5a) if B is online it goes to chat server 2, where B is connected, or (5b) if B is offline, the push notification servers notify B; (6) chat server 2 forwards it to B over B's WebSocket.</p>
+<p><b>Multiple devices:</b> each of A's devices (say a phone and a laptop) holds its own WebSocket and tracks <code>cur_max_message_id</code>, the latest message ID it has. New messages for a device are those addressed to the logged-in user with an ID above that value, so each device fetches its own from the key-value store.</p>
+<p><b>Small groups:</b> a message from A to a group with B and C is copied into each member's <b>message sync queue</b>, which acts as that member's inbox. Each client checks only its own inbox, and with few members the copies are cheap. WeChat does something similar and caps groups at 500. For very large groups, a copy per member is unacceptable. Each inbox naturally holds messages from many senders.</p>
+
+<h2 id="c12-pres">Online presence: heartbeats, not raw connection state</h2>
+<p class="sub">The green dot shouldn't flicker every time a train enters a tunnel.</p>
+<p>Presence servers manage status and talk to clients over WebSocket. On <b>login</b> (after the service-discovery flow), the user's online status and <code>last_active_at</code> are saved in the key-value store. On <b>logout</b>, the status becomes offline. <b>Disconnection</b> is subtler: marking users offline the moment a connection drops and online when it returns makes the indicator flicker, because connections drop and recover often (in a tunnel, for example). Instead, an online client sends a <b>heartbeat</b> periodically, and the user counts as online as long as one arrived within the last <i>x</i> seconds.</p>
+<figure class="panel" id="c12-hb">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Connection pattern"><button class="btn" data-hp="tunnel" aria-pressed="true">Through a tunnel</button><button class="btn" data-hp="gone" aria-pressed="false">Connection lost</button><button class="btn" data-hp="logout" aria-pressed="false">Logs out</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c12-hsvg" role="img" aria-label="Sixty seconds of connection state, heartbeats, and the presence shown by the naive approach and by heartbeats"></svg></div>
+<p class="log" id="c12-hlog" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> Naive presence versus heartbeats over one minute, with a heartbeat every 5 seconds and a 30-second timeout (the book's illustrative values). The naive indicator mirrors every dropout; the heartbeat indicator rides out short ones and only goes offline 30 seconds after the last heartbeat. An explicit logout takes effect at once either way.</figcaption>
+</figure>
+<p><b>Status fanout:</b> presence servers use publish-subscribe with one channel per friend pair. When A's status changes, it's published to channels A-B, A-C and A-D, which B, C and D subscribe to, over WebSocket.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c12-pub" role="img" aria-label="User A's status change goes to presence servers, which publish to channels A-B, A-C and A-D, subscribed by users B, C and D" viewBox="0 0 760 300"></svg></div>
+<figcaption><b>Figure 6.</b> Online status fanout through one channel per friend pair. This suits small circles (WeChat caps groups at 500). In a group of 100,000, each status change would generate 100,000 events, so large groups fetch presence only when a user opens the group or refreshes the friend list.</figcaption>
+</figure>
+
+<h2 id="c12-wrap">Wrap up</h2>
+<p class="sub">Further talking points.</p>
+<ul>
+<li><b>Media files:</b> photos and videos are far larger than text; discuss compression, cloud storage and thumbnails.</li>
+<li><b>End-to-end encryption:</b> as in WhatsApp, only sender and recipient can read messages.</li>
+<li><b>Client-side caching</b> of messages to cut data transfer.</li>
+<li><b>Faster load times:</b> Slack built a geographically distributed edge cache of users' data and channels.</li>
+<li><b>Error handling:</b> if a chat server (holding perhaps hundreds of thousands of connections) dies, service discovery gives its clients new servers; retries and queues handle resending messages.</li>
+</ul>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Polling wastes requests and delays messages; long polling has stickiness and disconnect-detection problems; WebSocket gives a persistent, two-way connection.</li>
+<li>Only chat (and presence) need stateful WebSocket servers; login, profiles and the rest stay stateless HTTP behind a load balancer.</li>
+<li>Chat history goes in a key-value store; message IDs must be unique and time-sortable, and a per-channel sequence is enough.</li>
+<li>Service discovery (ZooKeeper) assigns each client a chat server after login.</li>
+<li>One-on-one: ID → sync queue → key-value store → recipient's chat server, or a push notification if offline. Devices sync by <code>cur_max_message_id</code>. Small groups copy each message into members' inboxes.</li>
+<li>Presence uses heartbeats with a timeout so brief dropouts don't flicker, and pub/sub channels per friend pair to share changes.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../design-a-search-autocomplete-system/">Chapter 13: Design a search autocomplete system</a>.</p>
+<footer class="chapter-source">A standalone summary of Chapter 12 of <i>System Design Interview: An Insider's Guide</i> by Alex Xu (2020), written in new words with redrawn diagrams. Figures 1 and 5 are simulations with invented message and connection timings.</footer>

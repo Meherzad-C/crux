@@ -1,0 +1,128 @@
+{
+  "title": "System Design Interview: An Insider’s Guide",
+  "libraryOrder": 5,
+  "author": "Alex Xu",
+  "year": 2020,
+  "subject": "System design",
+  "description": "A guide to system design interviews, with worked examples covering scaling, storage, messaging, and distributed systems.",
+  "theme": {
+    "accent": [
+      "#bf4515",
+      "#ff8a57"
+    ],
+    "cover": [
+      "#0e5a61",
+      "#12393d"
+    ],
+    "heading": [
+      "#0e5a61",
+      "#e6f4f3"
+    ],
+    "support": [
+      "#36557a",
+      "#8fb3dd"
+    ],
+    "tint": [
+      "#dcefee",
+      "#173336"
+    ]
+  },
+  "chapters": [
+    {
+      "number": 1,
+      "slug": "scale-from-zero-to-millions-of-users",
+      "title": "Scale from zero to millions of users",
+      "interactive": true
+    },
+    {
+      "number": 2,
+      "slug": "back-of-the-envelope-estimation",
+      "title": "Back-of-the-envelope estimation",
+      "interactive": true
+    },
+    {
+      "number": 3,
+      "slug": "a-framework-for-system-design-interviews",
+      "title": "A framework for system design interviews",
+      "interactive": true
+    },
+    {
+      "number": 4,
+      "slug": "design-a-rate-limiter",
+      "title": "Design a rate limiter",
+      "interactive": true
+    },
+    {
+      "number": 5,
+      "slug": "design-consistent-hashing",
+      "title": "Design consistent hashing",
+      "interactive": true
+    },
+    {
+      "number": 6,
+      "slug": "design-a-key-value-store",
+      "title": "Design a key-value store",
+      "interactive": true
+    },
+    {
+      "number": 7,
+      "slug": "design-a-unique-id-generator-in-distributed-systems",
+      "title": "Design a unique ID generator in distributed systems",
+      "interactive": true
+    },
+    {
+      "number": 8,
+      "slug": "design-a-url-shortener",
+      "title": "Design a URL shortener",
+      "interactive": true
+    },
+    {
+      "number": 9,
+      "slug": "design-a-web-crawler",
+      "title": "Design a web crawler",
+      "interactive": true
+    },
+    {
+      "number": 10,
+      "slug": "design-a-notification-system",
+      "title": "Design a notification system",
+      "interactive": true
+    },
+    {
+      "number": 11,
+      "slug": "design-a-news-feed-system",
+      "title": "Design a news feed system",
+      "interactive": true
+    },
+    {
+      "number": 12,
+      "slug": "design-a-chat-system",
+      "title": "Design a chat system",
+      "interactive": true
+    },
+    {
+      "number": 13,
+      "slug": "design-a-search-autocomplete-system",
+      "title": "Design a search autocomplete system",
+      "interactive": true
+    },
+    {
+      "number": 14,
+      "slug": "design-youtube",
+      "title": "Design YouTube",
+      "interactive": true
+    },
+    {
+      "number": 15,
+      "slug": "design-google-drive",
+      "title": "Design Google Drive",
+      "interactive": true
+    },
+    {
+      "number": 16,
+      "slug": "the-learning-continues",
+      "title": "The learning continues",
+      "interactive": true
+    }
+  ]
+}

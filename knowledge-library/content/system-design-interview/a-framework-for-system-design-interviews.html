@@ -1,0 +1,93 @@
+<header class="reading-title">
+<p class="kick">PDF pages 42–50 · Chapter 3 of 16</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 3</span>A framework for system design interviews</h1>
+<p class="lead">Nobody expects you to design Google in an hour. The interview simulates two colleagues working through an ambiguous problem, and the process (asking good questions, collaborating, defending choices, taking feedback) matters more than the final diagram. Xu's four steps: understand the problem and fix the scope; propose a high-level design and get agreement; dive into the most important components; then wrap up with bottlenecks, failures and next steps. He also gives a rough time budget for 45 minutes.</p>
+<p class="meta">About 10 minutes to read · 3 figures, 2 interactive</p>
+</header>
+
+<figure class="plate" id="c3-time">
+<div class="ctl"><span>Session</span><span class="grp-b" role="group" aria-label="Session length"><button class="btn" data-len="45" aria-pressed="true">45 minutes</button><button class="btn" data-len="60" aria-pressed="false">60 minutes</button></span></div>
+<div class="ctl" id="c3-sliders"></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-bar" role="img" aria-label="A timeline of the interview split into the four steps, with the book's suggested ranges for each"></svg></div>
+<p class="log" id="c3-log" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> Plan your minutes. Each slider is limited to the book's rough range for that step (3–10, 10–15, 10–25 and 3–5 minutes in a 45-minute interview). The bar turns orange if your plan doesn't fit the session. Most of the time belongs to the high-level design and the deep dive.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c3-why">What's being assessed</a>
+<a href="#c3-s1">1. Scope</a>
+<a href="#c3-s2">2. High-level design</a>
+<a href="#c3-s3">3. Deep dive</a>
+<a href="#c3-s4">4. Wrap up</a>
+<a href="#c3-dos">Dos and don'ts</a>
+</nav>
+
+<h2 id="c3-why">The interviewer is looking for collaboration and judgment, not a perfect system</h2>
+<p class="sub">And watching for red flags like over-engineering.</p>
+<p>The questions are deliberately vague ("design well-known product X"), and real products took hundreds or thousands of engineers to build. What the interviewer wants is enough signal to assess you accurately; an inconclusive session is her worst outcome. Beyond technical design skill, a good interview shows how you <b>collaborate</b>, work <b>under pressure</b>, <b>resolve ambiguity</b> constructively and <b>ask good questions</b>, a skill many interviewers specifically look for.</p>
+<p>She's also watching for red flags. Xu calls <b>over-engineering</b> a real disease: engineers delighting in design purity while ignoring trade-offs and the compounding cost of complex systems, which many companies pay dearly for. Narrow-mindedness and stubbornness are others.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-steps" role="img" aria-label="The four steps: understand the problem and establish scope; propose a high-level design and get buy-in; design deep dive; wrap up" viewBox="0 0 760 200"></svg></div>
+<figcaption><b>Figure 2.</b> The four-step process and what each step should produce. Feedback loops back at every stage: agreement on scope before designing, agreement on the blueprint before diving in.</figcaption>
+</figure>
+
+<h2 id="c3-s1">Step 1: understand the problem and establish the design scope</h2>
+<p class="sub">Don't be Jimmy.</p>
+<p>Xu's cautionary tale is Jimmy, the classmate who always shouts the answer first. In a design interview, answering fast without understanding the requirements earns nothing and is a big red flag: it's not a trivia contest and there is no single right answer. Slow down, ask questions, and clarify requirements and assumptions; jumping straight to a solution usually means designing the wrong system. When you ask, the interviewer either answers or tells you to assume something. Write those assumptions down; you'll need them later.</p>
+<p>Useful starting questions: Which specific features are we building? How many users are there? How fast is the company expected to grow, and what scale is expected in 3 months, 6 months, a year? What's the technology stack, and which existing services could simplify the design?</p>
+<p>For "design a news feed", the book's sample exchange establishes: both mobile and web; the key features are making a post and seeing friends' feeds; the feed is in reverse chronological order (rather than weighted, for example by closeness of friends); up to 5,000 friends per user; 10 million daily active users; posts can include images and videos.</p>
+
+<h2 id="c3-s2">Step 2: propose a high-level design and get buy-in</h2>
+<p class="sub">Sketch a blueprint and treat the interviewer as a teammate.</p>
+<ul>
+<li><b>Draft an initial blueprint and ask for feedback.</b> Good interviewers like to get involved.</li>
+<li><b>Draw box diagrams</b> of the key components: clients, APIs, web servers, data stores, cache, CDN, message queue and so on.</li>
+<li><b>Check the scale</b> with back-of-the-envelope estimates (Chapter 2), thinking aloud, after asking whether that's wanted.</li>
+<li><b>Walk through a few concrete use cases</b> to frame the design and surface edge cases.</li>
+</ul>
+<p>Whether to include API endpoints and the database schema depends on the problem: too low-level for "design Google search", fair game for the back end of a multiplayer poker game. Ask. For the news feed, the high-level design splits into two flows:</p>
+<figure class="panel" id="c3-feed">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Flow"><button class="btn" data-fl="pub" aria-pressed="true">Feed publishing</button><button class="btn" data-fl="build" aria-pressed="false">News feed building</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-feed-svg" role="img" aria-label="High-level news feed design for the selected flow" viewBox="0 0 760 340"></svg></div>
+<figcaption><b>Figure 3.</b> The two high-level flows for a news feed. <b>Publishing</b>: a post is saved to the cache and database and pushed into friends' feeds. <b>Building</b>: a user's feed is read back, assembled from friends' posts in reverse chronological order. Chapter 11 develops both in detail.</figcaption>
+</figure>
+
+<h2 id="c3-s3">Step 3: design deep dive</h2>
+<p class="sub">Go deep where the interviewer's interest and the problem's difficulty meet.</p>
+<p>By now you should have agreed goals and scope, a sketched blueprint, feedback on it, and some ideas of what to focus on. Work with the interviewer to prioritise components. Some interviewers want to stay high-level; for senior candidates the discussion may be about performance, bottlenecks and resource estimates; most often you'll dig into specific components. For a URL shortener, the interesting part is the hash function that turns long URLs into short ones; for a chat system, reducing latency and tracking online/offline status.</p>
+<p>Manage your time: it's easy to get lost in details that show nothing about your ability to design scalable systems. Explaining Facebook's EdgeRank feed-ranking algorithm in depth, for instance, burns precious minutes. For the news feed, the deep dive covers feed publishing and feed retrieval in detail (Chapter 11).</p>
+
+<h2 id="c3-s4">Step 4: wrap up</h2>
+<p class="sub">End on critical thinking, not on "it's perfect".</p>
+<ul>
+<li><b>Identify bottlenecks and improvements.</b> Never claim your design is perfect; there's always something to improve, and saying so shows judgment.</li>
+<li><b>Recap the design,</b> especially if you proposed several options; a long session blurs memories.</li>
+<li><b>Discuss error cases:</b> server failure, network loss.</li>
+<li><b>Mention operations:</b> monitoring metrics and error logs, rolling out the system.</li>
+<li><b>The next scale curve:</b> if it handles 1 million users, what changes for 10 million?</li>
+<li><b>Other refinements</b> you'd make with more time.</li>
+</ul>
+
+<h2 id="c3-dos">Dos and don'ts</h2>
+<p class="sub">The chapter's checklist.</p>
+<div class="trio">
+<div><b>Do</b>Ask for clarification; don't assume your assumptions are right. Understand the requirements: a young startup's answer differs from an established company's. Say what you're thinking. Suggest multiple approaches. Once the blueprint is agreed, detail the most critical components first. Bounce ideas off the interviewer. Never give up.</div>
+<div><b>Don't</b>Be unprepared for typical questions. Jump into a solution before clarifying requirements. Go deep on one component before giving the high-level design. Hesitate to ask for hints when stuck. Think in silence. Assume you're done once you've drawn the design: you're done when the interviewer says so; ask for feedback early and often.</div>
+</div>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>The interview tests collaboration, handling ambiguity and asking good questions as much as design skill; avoid over-engineering.</li>
+<li>Step 1: clarify features, users, growth and existing stack; write assumptions down. Don't rush like Jimmy.</li>
+<li>Step 2: sketch a box-diagram blueprint, sanity-check the scale, walk through use cases, and get agreement.</li>
+<li>Step 3: dive into the components that matter most to this problem and this interviewer; watch the clock.</li>
+<li>Step 4: discuss bottlenecks, failures, operations and the next order of magnitude; recap.</li>
+<li>Rough 45-minute budget: 3–10 / 10–15 / 10–25 / 3–5 minutes.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../design-a-rate-limiter/">Chapter 4: Design a rate limiter</a>, applies the framework to the first full design problem.</p>
+<footer class="chapter-source">A standalone summary of Chapter 3 of <i>System Design Interview: An Insider's Guide</i> by Alex Xu (2020), written in new words with redrawn diagrams. Figure 1 is a planner built on the book's time ranges; Figure 3 is a toggle between the book's two news feed flows.</footer>

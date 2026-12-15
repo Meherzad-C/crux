@@ -1,0 +1,113 @@
+<header class="reading-title">
+<p class="kick">PDF pages 166–177 · Chapter 11 of 16</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 11</span>Design a news feed system</h1>
+<p class="lead">A news feed has two flows: publishing a post and building the feed a user scrolls. The hard choice is in between, in the fanout. Pushing each post into every friend's cached feed makes reads instant but turns celebrities into hot keys and wastes work on people who never log in. Pulling at read time avoids that but makes reads slow. Xu's answer is a hybrid: push for most users, pull for celebrities, with a feed cache that stores only IDs and is filled out from user and post caches when someone reads it.</p>
+<p class="meta">About 9 minutes to read · 4 figures, 2 interactive</p>
+</header>
+
+<figure class="plate" id="c11-fan">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Fanout model"><button class="btn" data-fm="push" aria-pressed="false">Fanout on write (push)</button><button class="btn" data-fm="pull" aria-pressed="false">Fanout on read (pull)</button><button class="btn" data-fm="hybrid" aria-pressed="true">Hybrid</button></span></div>
+<div class="ctl">
+<label for="c11-f">Poster's followers <input type="range" id="c11-f" min="0" max="5" value="2"><output id="c11-fv">5,000</output></label>
+<label for="c11-a">Active today <input type="range" id="c11-a" min="10" max="100" step="10" value="30"><output id="c11-av">30%</output></label>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c11-fsvg" role="img" aria-label="One post reaching ten sample followers' feeds, pushed at write time or pulled at read time"></svg></div>
+<div class="stats" id="c11-fstats"></div>
+<p class="log" id="c11-flog" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> One post and ten sample followers. Push writes the post ID into every follower's feed cache as soon as it's published; writes to inactive followers' feeds (red) are wasted. Pull writes nothing and assembles each feed when its owner opens the app. Hybrid pushes for ordinary users and switches to pull above a celebrity threshold, here 10,000 followers. Fanout time assumes 100,000 cache writes a second; a reader is assumed to follow 300 accounts.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c11-scope">Scope and APIs</a>
+<a href="#c11-hl">Two flows</a>
+<a href="#c11-fanout">Fanout models</a>
+<a href="#c11-fsvc">Inside the fanout service</a>
+<a href="#c11-read">Retrieval</a>
+<a href="#c11-cache">Cache layers</a>
+<a href="#c11-wrap">Wrap up</a>
+</nav>
+
+<h2 id="c11-scope">Post, and see your friends' posts</h2>
+<p class="sub">The same question as Facebook's feed, Instagram's feed or Twitter's timeline.</p>
+<p>A news feed is the constantly updating list of stories on a user's home page: status updates, photos, videos, links, app activity and likes from the people, pages and groups they follow. Scoping it: both mobile and web; a user can publish a post and see friends' posts; the feed is in reverse chronological order to keep things simple (rather than ranked, for example by closeness); up to 5,000 friends per user; 10 million daily active users; posts can contain images and videos.</p>
+<p>Clients talk to the servers over HTTP APIs, of which two matter most:</p>
+<div class="pre"><pre tabindex="0"><code>POST /v1/me/feed     content=Hello  auth_token=…   # publish a post
+GET  /v1/me/feed                    auth_token=…   # retrieve my news feed</code></pre></div>
+
+<h2 id="c11-hl">Two flows: publishing and building</h2>
+<p class="sub">Write the post once, then deliver it to friends.</p>
+<p><b>Publishing:</b> the post goes through a load balancer to web servers, which call the <b>post service</b> (persist the post in the database and cache), the <b>fanout service</b> (push the new content into friends' news feeds, kept in a cache for fast retrieval) and the <b>notification service</b> (tell friends new content exists and send push notifications). <b>Building:</b> the request goes through the load balancer and web servers to the <b>news feed service</b>, which reads the feed from the <b>news feed cache</b>, where the IDs needed to render it are stored.</p>
+<figure class="panel" id="c11-det">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Flow"><button class="btn" data-fl="pub" aria-pressed="true">Feed publishing</button><button class="btn" data-fl="get" aria-pressed="false">News feed retrieval</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c11-dsvg" role="img" aria-label="Detailed design of the selected flow"></svg></div>
+<p class="log" id="c11-dlog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> The detailed designs. Web servers authenticate requests and rate-limit posting to curb spam and abuse. Media files come from a CDN; the news feed service turns a list of IDs into a full feed using the user and post caches.</figcaption>
+</figure>
+
+<h2 id="c11-fanout">Fanout on write, fanout on read, or both</h2>
+<p class="sub">Fanout means delivering a post to all of the poster's friends.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th></th><th>Fanout on write (push)</th><th>Fanout on read (pull)</th></tr></thead>
+<tbody>
+<tr><td>When the feed is built</td><td>At publish time: the post ID goes into each friend's feed cache immediately</td><td>At read time: recent posts are pulled when the user loads the home page</td></tr>
+<tr><td>Strengths</td><td>Real time; reading the feed is fast because it's pre-computed</td><td>Nothing wasted on inactive users; no hot-key problem</td></tr>
+<tr><td>Weaknesses</td><td>A user with many friends makes fetching the friend list and writing all those feeds slow (the <b>hot-key problem</b>); pre-computing for people who rarely log in wastes resources</td><td>Reading the feed is slow because nothing is pre-computed</td></tr>
+</tbody></table></div>
+<p>The design uses a <b>hybrid</b>. Fast feed reads matter most, so most users get push; for celebrities and others with huge followings, followers pull their posts on demand to avoid overloading the system. Consistent hashing (Chapter 5) also helps by spreading requests and data more evenly, softening hot keys.</p>
+
+<h2 id="c11-fsvc">Inside the fanout service</h2>
+<p class="sub">Friends from a graph database, filtered, queued, written as IDs.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c11-fs" role="img" aria-label="Fanout service: 1 get friend IDs from the graph database, 2 get friend info from the user cache and filter, 3 send friend list and post ID to a message queue, 4 fanout workers read the queue, 5 workers write post and user IDs into the news feed cache" viewBox="0 0 760 300"></svg></div>
+<figcaption><b>Figure 3.</b> The fanout service's five steps, ending in the news feed cache: in effect a table of <code>&lt;post_id, user_id&gt;</code> pairs that new posts are appended to.</figcaption>
+</figure>
+<ol>
+<li>Fetch the poster's friend IDs from a <b>graph database</b>, which suits friend relationships and recommendations.</li>
+<li>Get the friends' info from the <b>user cache</b> and filter by settings: if you mute someone, their posts don't reach your feed though you're still friends; posters may also share only with selected friends.</li>
+<li>Send the friend list and the new post ID to a <b>message queue</b>.</li>
+<li><b>Fanout workers</b> take the data from the queue.</li>
+<li>They store <code>&lt;post_id, user_id&gt;</code> entries in the <b>news feed cache</b>.</li>
+</ol>
+<p>Storing whole user and post objects for every feed entry would take far too much memory, so the cache holds only IDs, and only up to a configurable number per feed. Few people scroll through thousands of posts, and most want only the latest, so the cache miss rate stays low.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>post_id</th><th>user_id</th></tr></thead>
+<tbody><tr><td>9013</td><td>77 (the poster)</td></tr><tr><td>8871</td><td>12</td></tr><tr><td>8802</td><td>45</td></tr><tr><td>…</td><td>…</td></tr></tbody></table></div>
+<p class="sub" data-appearance="space-before">One user's feed entries, newest first (example values): which post, and who posted it.</p>
+
+<h2 id="c11-read">Retrieval: from IDs to a hydrated feed</h2>
+<p class="sub">Look up the IDs, then fill them in.</p>
+<p>A user requests <code>/v1/me/feed</code>; the load balancer passes it to a web server, which calls the news feed service. The service gets the list of post IDs from the news feed cache. A feed needs more than IDs (usernames, profile pictures, post text, images), so the service fetches the full user and post objects from the <b>user cache</b> and <b>post cache</b> to build a fully <b>hydrated</b> feed, returned to the client as JSON. Images and videos are served from the CDN.</p>
+<div class="pre"><pre tabindex="0"><code>// from the news feed cache            // returned to the client
+[ 9013, 8871, 8802 ]          →        [ { "post_id": 9013,
+                                           "author": { "name": "Mira", "avatar": "https://cdn…/m.jpg" },
+                                           "text": "Hello",
+                                           "likes": 12 }, … ]</code></pre></div>
+
+<h2 id="c11-cache">Five cache layers</h2>
+<p class="sub">Cache is extremely important for a news feed.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c11-layers" role="img" aria-label="Cache tier in five layers: news feed, content (hot cache and normal), social graph (followers and following), action (liked, replied, others) and counters (likes, replies, others)"></svg></div>
+<figcaption><b>Figure 4.</b> The cache tier, split into five layers: the IDs of each feed; post content, with popular posts in a hot cache; the social graph; per-user actions on posts (liked, replied); and counters for likes, replies, followers and following.</figcaption>
+</figure>
+
+<h2 id="c11-wrap">Wrap up</h2>
+<p class="sub">No perfect design, only trade-offs that fit your constraints.</p>
+<p>If time remains, talk about scale. <b>Scaling the database:</b> vertical vs horizontal scaling, SQL vs NoSQL, primary-replica replication, read replicas, consistency models, sharding. <b>Other points:</b> keep the web tier stateless, cache as much as you can, support multiple data centres, loosely couple components with message queues, and monitor key metrics such as peak QPS and the latency of feed refreshes.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Two flows: publishing (post service, fanout service, notifications) and building (news feed service reading a feed cache).</li>
+<li>Push (fanout on write) makes reads fast but suffers hot keys and wasted work on inactive users; pull (fanout on read) is the reverse.</li>
+<li>Hybrid: push for most users, pull for celebrities; consistent hashing also spreads hot keys.</li>
+<li>Fanout: friends from a graph database, filtered by settings, sent via a message queue to workers that write <code>&lt;post_id, user_id&gt;</code> into the feed cache.</li>
+<li>Cache only IDs, with a size cap; hydrate them from user and post caches at read time; serve media from a CDN.</li>
+<li>Web servers authenticate and rate-limit posting; the cache tier has five layers: feed, content, social graph, action, counters.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../design-a-chat-system/">Chapter 12: Design a chat system</a>.</p>
+<footer class="chapter-source">A standalone summary of Chapter 11 of <i>System Design Interview: An Insider's Guide</i> by Alex Xu (2020), written in new words with redrawn diagrams. Figure 1 is a model with assumed rates; the hydration example is new.</footer>

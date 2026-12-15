@@ -1,0 +1,81 @@
+<header class="reading-title">
+<p class="kick">PDF pages 71–86 · Chapter 5 of 16</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 5</span>Design consistent hashing</h1>
+<p class="lead">Spreading keys across servers with <code>hash(key) % N</code> works until N changes; then almost every key moves, and a cache suffers a storm of misses. Consistent hashing places both servers and keys on a ring and assigns each key to the first server clockwise, so adding or removing a server moves only the keys in one arc. Virtual nodes, many points per server, even out the uneven partitions of the basic scheme. Dynamo, Cassandra, Discord, Akamai and Google's Maglev all use it.</p>
+<p class="meta">About 9 minutes to read · 4 figures, 1 interactive</p>
+</header>
+
+<figure class="plate" id="c5-ringfig">
+<div class="ctl"><button class="btn go" id="c5-add">Add a server</button><button class="btn" id="c5-rem">Remove a server</button><button class="btn" id="c5-reset">Reset to 4 servers</button></div>
+<div class="ctl"><span>Virtual nodes per server</span><span class="grp-b" role="group" aria-label="Virtual nodes" id="c5-vn"></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-ring" role="img" aria-label="A hash ring with servers (or their virtual nodes) and sample keys coloured by the server that owns them, plus a bar per server showing how many of 10,000 keys it holds"></svg></div>
+<div class="stats" id="c5-stats"></div>
+<p class="log" id="c5-log" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> A live hash ring with 10,000 keys (60 drawn). Each key belongs to the first server point clockwise from it. Add or remove a server and compare how many keys move against <code>hash % N</code>. With one point per server the shares are lopsided; with 100 or 200 virtual nodes per server they even out. (Simple 32-bit hash used for illustration; the book assumes SHA-1.)</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c5-problem">The rehashing problem</a>
+<a href="#c5-ring-h">The hash ring</a>
+<a href="#c5-issues">Two problems</a>
+<a href="#c5-vnodes">Virtual nodes</a>
+<a href="#c5-affected">Affected keys</a>
+<a href="#c5-wrap">Wrap up</a>
+</nav>
+
+<h2 id="c5-problem">With hash % N, changing N moves almost every key</h2>
+<p class="sub">Not just the keys of the server that left.</p>
+<p>To spread data over N cache servers, a common approach is <code>serverIndex = hash(key) % N</code>. It works while N is fixed and the data is evenly spread. The book's example uses 8 keys with fixed hash values on 4 servers; then server 1 goes offline and the modulus becomes 3:</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-rehash" role="img" aria-label="The book's eight keys placed by hash modulo 4 on four servers, then by hash modulo 3 on three servers after server 1 goes offline; six of the eight keys change server"></svg></div>
+<figcaption><b>Figure 2.</b> The book's eight keys and hashes. When server 1 leaves, the pool shrinks to 3 and every key is re-placed by <code>hash % 3</code>. Six of eight keys land on a different server (orange), although only two lived on server 1. Clients now look in the wrong places: a storm of cache misses.</figcaption>
+</figure>
+
+<h2 id="c5-ring-h">Put servers and keys on a ring and look clockwise</h2>
+<p class="sub">Only one arc's worth of keys moves when a server joins or leaves.</p>
+<p>Consistent hashing (from Karger and colleagues at MIT) remaps only about k/n keys on average when the table is resized (k keys, n slots), instead of nearly all of them. How it works:</p>
+<ol>
+<li><b>Hash space:</b> take a hash function with a fixed output range; SHA-1, for example, produces values from 0 to 2<sup>160</sup> − 1.</li>
+<li><b>Hash ring:</b> join the two ends of that range into a circle.</li>
+<li><b>Hash servers:</b> place each server on the ring by hashing its IP address or name.</li>
+<li><b>Hash keys:</b> place each key on the ring with the same function, with <i>no</i> modulo step.</li>
+<li><b>Lookup:</b> from a key's position, go clockwise until you meet a server; that server stores the key.</li>
+</ol>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-two" role="img" aria-label="Two rings. Left: four servers and four keys, each key stored on the next server clockwise. Right: server 4 is added between key 0 and server 0, so only key 0 moves; the arc from server 3 to server 4 is the affected range."></svg></div>
+<figcaption><b>Figure 3.</b> Left: keys go to the next server clockwise (key0 → s0, key1 → s1 and so on). Right: adding s4 only captures key0, which now meets s4 before s0. The affected range (orange arc) runs anticlockwise from the new server to the previous server, s3; only keys in that arc move. Removing s1 would likewise move only key1, to s2.</figcaption>
+</figure>
+
+<h2 id="c5-issues">The basic scheme gives uneven partitions and uneven keys</h2>
+<p class="sub">Two problems with one point per server.</p>
+<p>A <b>partition</b> is the stretch of ring between adjacent servers, which the clockwise server owns. First, partition sizes can't be kept equal as servers come and go: remove s1 and s2's partition becomes twice the size of its neighbours'. Second, keys can cluster: with unlucky server positions most keys can land on one server while others hold nothing. Set Figure 1 to 1 virtual node to see both.</p>
+
+<h2 id="c5-vnodes">Virtual nodes even out the load</h2>
+<p class="sub">Each server appears at many points on the ring.</p>
+<p>With <b>virtual nodes</b> (also called replicas), each real server is represented by several points: server 0 becomes s0_0, s0_1, s0_2 and so on. The book's illustration uses 3 per server; real systems use far more. Each server now owns many small partitions, and lookup still walks clockwise to the first virtual node, which maps back to its server.</p>
+<p>More virtual nodes means smaller variation between servers. The book cites an experiment where the standard deviation of load was about 10% of the mean with 100 virtual nodes and about 5% with 200. The trade-off is space to store the virtual-node map, so the count is tuned to the system's needs.</p>
+
+<h2 id="c5-affected">Finding the keys to move</h2>
+<p class="sub">Walk anticlockwise from the changed server to its predecessor.</p>
+<p>When a server is <b>added</b>, the affected range starts at the new server and runs anticlockwise to the next server: keys in it move to the newcomer (Figure 3, right). When a server is <b>removed</b>, the range runs anticlockwise from the removed server to the previous server, and those keys move to the removed server's clockwise successor (in the book's example, removing s1 moves the keys between s0 and s1 to s2).</p>
+
+<h2 id="c5-wrap">Wrap up</h2>
+<p class="sub">Why it's everywhere.</p>
+<p>The benefits: few keys are redistributed when servers change; horizontal scaling is easy because data is spread more evenly; and hotspots (the celebrity problem from Chapter 1) are mitigated because data spreads more evenly. Notable users: the partitioning in Amazon's Dynamo, data partitioning in Apache Cassandra, the Discord chat application, the Akamai CDN, and Google's Maglev network load balancer.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li><code>hash(key) % N</code> remaps nearly all keys when N changes, causing cache-miss storms.</li>
+<li>Consistent hashing puts servers and keys on one ring; a key belongs to the first server clockwise.</li>
+<li>Adding or removing a server only moves keys in one arc: about k/n of them.</li>
+<li>One point per server gives uneven partitions and key clusters; virtual nodes (hundreds per server) fix this at the cost of metadata.</li>
+<li>Affected keys lie anticlockwise from the changed server back to its predecessor.</li>
+<li>Used by Dynamo, Cassandra, Discord, Akamai and Maglev, and by Chapter 6's key-value store.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../design-a-key-value-store/">Chapter 6: Design a key-value store</a>, uses consistent hashing as the foundation of a distributed database.</p>
+<footer class="chapter-source">A standalone summary of Chapter 5 of <i>System Design Interview: An Insider's Guide</i> by Alex Xu (2020), written in new words with redrawn diagrams. Figure 1 is a simulation with an illustrative hash; Figure 2 uses the book's own key hashes.</footer>

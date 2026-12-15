@@ -1,0 +1,140 @@
+<header class="reading-title">
+<p class="kick">PDF pages 5–33 · Chapter 1 of 16</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 1</span>Scale from zero to millions of users</h1>
+<p class="lead">Every large system starts as one server. Xu grows it one bottleneck at a time: split off the database, put a load balancer in front of several web servers, replicate the database, add a cache and a CDN, make the web tier stateless so it can scale freely, spread across data centres, decouple work with a message queue, and finally shard the data. Each step removes a single point of failure or a performance limit, and together they form the toolkit the rest of the book draws on.</p>
+<p class="meta">About 16 minutes to read · 7 figures, 2 interactive</p>
+</header>
+
+<figure class="plate" id="c1-grow">
+<div class="ctl"><button class="btn" id="c1-prev">◂ Back</button><button class="btn go" id="c1-next">Next step ▸</button><span id="c1-stage" data-appearance="control-strong"></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-arch" role="img" aria-label="The system architecture at the current scaling step" viewBox="0 0 760 460"></svg></div>
+<p class="log" id="c1-log" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> The whole chapter in ten steps. Each press adds the component that removes the current bottleneck or single point of failure (new parts outlined in orange). The last step matches the book's final design: load-balanced stateless web servers, cache, CDN, message queue and workers, a sharded database plus NoSQL, and tooling, repeated in a second data centre.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c1-single">One server</a>
+<a href="#c1-db">Database and scaling</a>
+<a href="#c1-lb">Load balancer and replication</a>
+<a href="#c1-cache">Cache and CDN</a>
+<a href="#c1-stateless">Stateless web tier</a>
+<a href="#c1-dc">Data centres and queues</a>
+<a href="#c1-shard">Sharding</a>
+</nav>
+
+<h2 id="c1-single">Start with everything on one server</h2>
+<p class="sub">Follow a request from domain name to response.</p>
+<p>The simplest setup runs the web application, database and cache all on a single machine. It's worth tracing how a request reaches it, because every later design keeps the same shape:</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-req" role="img" aria-label="Request flow: the user asks DNS for the IP of api.mysite.com, receives 15.125.23.214, sends an HTTP request to the web server and gets HTML or JSON back" viewBox="0 0 720 250"></svg></div>
+<figcaption><b>Figure 2.</b> The request flow for a single server. The Domain Name System (DNS), usually a paid third-party service rather than something you host, turns the domain name into an IP address; the client then talks HTTP directly to that address.</figcaption>
+</figure>
+<p>Traffic comes from two kinds of client. A <b>web application</b> uses server-side languages (Java, Python and so on) for business logic and storage, and HTML and JavaScript in the browser for presentation. A <b>mobile app</b> talks to the server over HTTP, usually exchanging <b>JSON</b> (JavaScript Object Notation) because it's simple: a request like <code>GET /users/12</code> returns the user object with id 12 as a small JSON document.</p>
+
+<h2 id="c1-db">Give the database its own server, and know your scaling options</h2>
+<p class="sub">Separate tiers can be scaled separately.</p>
+<p>As users grow, one machine isn't enough. The first split puts web and mobile traffic (the <b>web tier</b>) on one server and the database (the <b>data tier</b>) on another, so each can grow independently.</p>
+<div class="trio">
+<div><b>Relational (SQL)</b>MySQL, Oracle, PostgreSQL. Data lives in tables and rows, and you can <b>join</b> across tables with SQL. Over 40 years of track record; Xu's default for most developers.</div>
+<div><b>Non-relational (NoSQL)</b>CouchDB, Neo4j, Cassandra, HBase, DynamoDB. Four families: key-value, graph, column and document stores. Joins generally aren't supported.</div>
+<div><b>When to choose NoSQL</b>You need super-low latency; your data is unstructured or has no relations; you only serialise and deserialise data (JSON, XML, YAML); or you must store a massive amount of data.</div>
+</div>
+<h3>Vertical vs horizontal scaling</h3>
+<p><b>Vertical scaling</b> ("scale up") means a bigger machine: more CPU, RAM, disk. It's simple and a fine choice while traffic is low, but there is a hard ceiling on how big one machine gets, and it gives no failover: if that server dies, so does the site. <b>Horizontal scaling</b> ("scale out") adds more machines to a pool, which is what large systems need. With users connecting straight to one web server, that server going offline or hitting its load limit means slow or failed requests. The fix is a load balancer.</p>
+
+<h2 id="c1-lb">A load balancer and database replication remove the single points of failure</h2>
+<p class="sub">Redundancy in the web tier, then in the data tier.</p>
+<p>A <b>load balancer</b> spreads incoming traffic across a set of web servers. Clients connect only to the load balancer's public IP; the web servers sit behind it on <b>private IPs</b>, addresses reachable only inside the same network, which is also better for security. With two web servers behind it: if server 1 goes offline, traffic goes to server 2 while a healthy replacement is added; if traffic outgrows two servers, you add more to the pool and the load balancer starts using them.</p>
+<p>The data tier still has one database. <b>Database replication</b> fixes that, usually in a master–slave arrangement (the book's terms; many systems now say primary and replica). The <b>master</b> takes all writes (insert, update, delete); <b>slaves</b> receive copies and serve reads. Most applications read far more than they write, so there are usually several slaves. The benefits:</p>
+<ul>
+<li><b>Performance:</b> reads spread across slaves, so more queries run in parallel.</li>
+<li><b>Reliability:</b> data survives a server destroyed by a typhoon or earthquake because copies live elsewhere.</li>
+<li><b>Availability:</b> the site keeps running if one database is offline.</li>
+</ul>
+<p>Failure handling: if the only slave fails, reads temporarily go to the master until a replacement arrives; with several slaves, reads move to the healthy ones. If the master fails, a slave is <b>promoted</b> to master and a new slave is added. In practice promotion is harder than it sounds, because the slave may be missing recent writes that need recovery scripts; multi-master and circular replication are alternatives the book leaves aside. With this design, a user gets the load balancer's IP from DNS, the request goes to either web server, reads come from a slave and every modification goes to the master.</p>
+
+<h2 id="c1-cache">A cache and a CDN cut response times</h2>
+<p class="sub">Keep hot data in memory and static files near the user.</p>
+<p>A <b>cache</b> is temporary, in-memory storage for expensive responses or frequently used data, much faster than the database. A separate <b>cache tier</b> improves performance, takes load off the database and can be scaled on its own. The book's pattern, which it calls a <b>read-through cache</b>:</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-cachefig" role="img" aria-label="Read-through caching: the web server checks the cache; on a hit it returns the data; on a miss it reads the database, stores the result in the cache, then returns it" viewBox="0 0 720 290"></svg></div>
+<figcaption><b>Figure 3.</b> Read-through caching. Hits are served from memory; only misses reach the database, and each miss fills the cache for the next request. Cache servers like Memcached expose simple get/set calls with an expiry time.</figcaption>
+</figure>
+<p>Things to decide when using a cache:</p>
+<ul>
+<li><b>When to cache:</b> data read often but changed rarely. Memory is volatile (a restart empties it), so don't keep the only copy of important data there.</li>
+<li><b>Expiration:</b> expired items are removed. Too short and you reload from the database constantly; too long and data goes stale.</li>
+<li><b>Consistency:</b> writes to the database and the cache aren't one transaction, so they can drift apart, and it gets harder across regions (Facebook's "Scaling Memcache" paper covers this).</li>
+<li><b>Failures:</b> one cache server is a <b>single point of failure</b> (SPOF), a part whose failure stops the whole system. Use several cache servers across data centres, and overprovision memory as a buffer.</li>
+<li><b>Eviction:</b> when the cache is full, adding items evicts others. <b>LRU</b> (least recently used) is most common; LFU (least frequently used) and FIFO suit other patterns.</li>
+</ul>
+<h3>Content delivery network</h3>
+<p>A <b>CDN</b> is a network of geographically spread servers that cache static content: images, video, CSS, JavaScript. (Caching dynamic HTML is possible but out of the book's scope.) The server nearest the user delivers the file, so distance matters: with CDN servers in San Francisco, visitors in Los Angeles load faster than visitors in Europe.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-cdn" role="img" aria-label="CDN workflow: user A requests image.png from the CDN, which fetches it from the origin with a TTL header, caches it and returns it; user B's later request is served from the CDN cache until the TTL expires" viewBox="0 0 740 300"></svg></div>
+<figcaption><b>Figure 4.</b> The CDN workflow. Image URLs point at the CDN provider's domain (for example a CloudFront or Akamai address). The first request fetches the file from the <b>origin</b> (your web server or storage like Amazon S3), which can set a TTL (time to live); later requests are served from the CDN until the TTL expires.</figcaption>
+</figure>
+<p>CDN considerations: <b>cost</b> (you pay for data transfer, so don't put rarely used assets there); a sensible <b>expiry</b> for time-sensitive content; a <b>fallback</b> so clients fetch from the origin during a CDN outage; and <b>invalidation</b>, either through the vendor's API or by <b>versioning</b> the URL (<code>image.png?v=2</code>). After adding both, static assets no longer touch the web servers and the cache lightens database load.</p>
+
+<h2 id="c1-stateless">Move session state out of the web servers</h2>
+<p class="sub">Then any server can handle any request, and autoscaling becomes easy.</p>
+<p>A <b>stateful</b> server remembers client data, such as login sessions, between requests; a <b>stateless</b> one keeps nothing.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-state" role="img" aria-label="Left: stateful servers, where each user's session lives on one server so their requests must always go there. Right: stateless servers that all read sessions from a shared data store, so any server can serve any user." viewBox="0 0 760 320"></svg></div>
+<figcaption><b>Figure 5.</b> Stateful vs stateless. With state on the servers, each user is pinned to one machine (via <b>sticky sessions</b> in the load balancer), which complicates adding, removing or losing servers. With state in a shared store, every request can go to any server.</figcaption>
+</figure>
+<p>The shared store can be a relational database, Memcached or Redis, or NoSQL; the book picks NoSQL because it scales easily. Once the web tier holds no state, <b>autoscaling</b>, adding or removing web servers automatically with traffic, is straightforward.</p>
+
+<h2 id="c1-dc">Add data centres, a message queue, and proper tooling</h2>
+<p class="sub">Geographic reach, decoupling, and visibility.</p>
+<p>As the site grows internationally, it needs several <b>data centres</b>. <b>GeoDNS</b> resolves a domain name to different IPs based on the user's location, so users go to the nearest data centre, for example x% to US-East and (100 − x)% to US-West. If one data centre has a major outage, all traffic goes to the healthy one. The challenges: <b>traffic redirection</b> (GeoDNS); <b>data synchronisation</b>, since a failed-over user may land where their data isn't, so replicate across data centres (the book cites Netflix's asynchronous multi-region replication); and <b>test and deployment</b> at every location, with automated tools keeping all data centres consistent.</p>
+<h3>Message queue</h3>
+<p>To scale components independently, decouple them. A <b>message queue</b> is a durable buffer, kept in memory, for asynchronous communication: <b>producers</b> (publishers) put messages on it and <b>consumers</b> (subscribers) take them off and act on them. Either side can be unavailable without blocking the other.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-mq" role="img" aria-label="Web servers publish photo-processing jobs to a message queue; a pool of photo-processing workers consumes them asynchronously" viewBox="0 0 760 170"></svg></div>
+<figcaption><b>Figure 6.</b> The book's example: cropping, sharpening and blurring photos takes time, so web servers publish jobs to a queue and workers process them asynchronously. Producers and consumers scale independently: add workers when the queue grows, remove them when it's mostly empty.</figcaption>
+</figure>
+<h3>Logging, metrics and automation</h3>
+<p>Optional for a few servers, essential for a large business. <b>Logging:</b> watch error logs, per server or aggregated in a central searchable service. <b>Metrics:</b> host-level (CPU, memory, disk I/O), aggregate (the whole database or cache tier) and business metrics (daily active users, retention, revenue). <b>Automation:</b> continuous integration checks every code check-in automatically, and automated build, test and deployment boost productivity.</p>
+
+<h2 id="c1-shard">Scale the data tier by sharding</h2>
+<p class="sub">Split one big database into many smaller ones with the same schema.</p>
+<p>Vertical scaling works further than you might think for databases: Amazon RDS offered a server with 24 TB of RAM, and in 2013 Stack Overflow served over 10 million monthly unique visitors from one master database. But it has hardware limits, increases the risk of a single point of failure, and big servers are very expensive.</p>
+<p><b>Sharding</b> (horizontal database scaling) splits a database into <b>shards</b> that share a schema but hold different rows. A hash function on a <b>sharding key</b> (or partition key) picks the shard; the book uses <code>user_id % 4</code>, so user 0 goes to shard 0, user 1 to shard 1, and so on. The key's most important property is spreading data evenly.</p>
+<figure class="panel" id="c1-shardfig">
+<div class="ctl"><label for="c1-ns">Shards <input type="range" id="c1-ns" min="2" max="8" value="4"><output id="c1-nsv">4</output></label>
+<label for="c1-uid">Look up user_id <input type="number" id="c1-uid" value="12" min="0" max="999999" data-appearance="input-7"></label></div>
+<div class="ctl"><button class="btn" id="c1-celeb" aria-pressed="false">Add a celebrity hotspot</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-shards" role="img" aria-label="Users 0 to 23 placed into shards by user_id modulo the number of shards"></svg></div>
+<div class="stats" id="c1-sstats"></div>
+<figcaption><b>Figure 7.</b> Sharding by <code>user_id % N</code>. Change the number of shards and watch how many of 1,000 users would have to move: almost all of them, which is why resharding hurts and why Chapter 5's consistent hashing exists. The hotspot button shows the celebrity problem: one shard swamped by reads.</figcaption>
+</figure>
+<p>Sharding brings new problems:</p>
+<ul>
+<li><b>Resharding:</b> needed when a shard fills up, or when uneven data exhausts some shards faster (<b>shard exhaustion</b>). Changing the hash function moves data around; consistent hashing (Chapter 5) reduces this.</li>
+<li><b>Celebrity (hotspot key) problem:</b> if Katy Perry, Justin Bieber and Lady Gaga all land on one shard, that shard drowns in reads. You may need a shard per celebrity, possibly split further.</li>
+<li><b>Joins and denormalisation:</b> joins across shards are hard, so data is often <b>denormalised</b> (duplicated) so queries hit one table.</li>
+</ul>
+<p>The final design shards the relational database and moves some non-relational functionality to a NoSQL store to reduce load. Beyond millions of users, the same iteration continues, typically by splitting the system into even smaller services.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Keep the web tier stateless; store sessions in a shared data store.</li>
+<li>Build redundancy at every tier: load-balanced web servers, replicated databases, several cache servers.</li>
+<li>Cache data as much as you can, with sensible expiry and eviction; host static assets on a CDN.</li>
+<li>Support multiple data centres with GeoDNS and cross-region replication.</li>
+<li>Decouple components with message queues so they scale independently.</li>
+<li>Shard the data tier with a well-chosen key, and expect resharding, hotspots and lost joins.</li>
+<li>Monitor everything and automate build, test and deployment.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../back-of-the-envelope-estimation/">Chapter 2: Back-of-the-envelope estimation</a>, gives you the numbers to size these systems: powers of two, latencies and availability.</p>
+<footer class="chapter-source">A standalone summary of Chapter 1 of <i>System Design Interview: An Insider's Guide</i> by Alex Xu (2020), written in new words with redrawn diagrams. Figure 1 is a step-through of the book's architecture progression; Figure 7 is a live calculator.</footer>

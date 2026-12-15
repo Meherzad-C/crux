@@ -105,6 +105,9 @@ files.set('assets/books.css', { text: themeRules.join('\n\n') + '\n' });
 files.set('assets/figures.css', { source: resolve(root, 'site', 'figures.css') });
 files.set('assets/interactive-figures.css', { source: resolve(root, 'site', 'interactive-figures.css') });
 files.set('assets/theme.js', { source: resolve(root, 'site', 'theme.js') });
+for (const name of ['book-and-clock-light.webp', 'book-and-clock-dark.webp']) {
+  files.set(`assets/about/${name}`, { source: resolve(libraryDir, 'assets', 'about', name) });
+}
 for (const name of ['bricolage.woff2', 'source-serif.woff2', 'source-serif-italic.woff2', 'bricolage-ofl.txt', 'source-serif-ofl.txt']) {
   files.set(`assets/fonts/${name}`, { source: resolve(libraryDir, 'assets', 'fonts', name) });
 }

@@ -1,0 +1,115 @@
+<header class="reading-title">
+<p class="kick">PDF pages 151–165 · Chapter 10 of 16</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 10</span>Design a notification system</h1>
+<p class="lead">Push notifications, SMS and email all reach users through third-party services (APNs, FCM, Twilio, SendGrid). Xu starts with one notification server, finds it a single point of failure that's hard to scale, and rebuilds it as horizontally scaled notification servers that validate, look up contact data and drop events onto one message queue per channel, with workers delivering to the providers. Reliability comes from a notification log, retries and de-duplication; templates, opt-out settings, rate limits, authentication, monitoring and event tracking complete it.</p>
+<p class="meta">About 10 minutes to read · 4 figures, 2 interactive</p>
+</header>
+
+<figure class="plate" id="c10-arch">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Design stage"><button class="btn" data-st="init" aria-pressed="false">Initial design</button><button class="btn" data-st="impr" aria-pressed="false">Improved design</button><button class="btn" data-st="final" aria-pressed="true">Final design</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-svg" role="img" aria-label="The notification system architecture at the selected stage" viewBox="0 0 810 410"></svg></div>
+<p class="log" id="c10-alog" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> The design in three stages. The initial single notification server is a single point of failure and a bottleneck. The improved design moves the cache and database out, scales notification servers horizontally, and puts a separate queue per channel in front of the workers, so an outage at one provider can't stall the others. The final design adds authentication, rate limiting, a notification log, retries, templates and analytics.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c10-scope">Scope</a>
+<a href="#c10-types">Notification types</a>
+<a href="#c10-contact">Contact info</a>
+<a href="#c10-flow">Sending flow</a>
+<a href="#c10-rel">Reliability</a>
+<a href="#c10-extra">Templates, settings, limits</a>
+<a href="#c10-wrap">Wrap up</a>
+</nav>
+
+<h2 id="c10-scope">Three channels, soft real time, 16 million a day</h2>
+<p class="sub">Push, SMS and email to iOS, Android and desktop.</p>
+<p>The scope: push notifications, SMS and email; a <b>soft real-time</b> system (deliver as soon as possible, but a slight delay under heavy load is acceptable); iOS, Android and laptop/desktop; triggered by client applications or scheduled on the server; users can opt out; volumes of 10 million push notifications, 1 million SMS messages and 5 million emails a day.</p>
+
+<h2 id="c10-types">Each channel goes through a third-party delivery service</h2>
+<p class="sub">You build the request; the provider reaches the device.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-push" role="img" aria-label="iOS push: the provider sends a device token and a JSON payload to Apple Push Notification service, which delivers to the iOS device" viewBox="0 0 760 150"></svg></div>
+<figcaption><b>Figure 2.</b> An iOS push notification. Your server (the <b>provider</b>) sends APNs a <b>device token</b> (the unique address of one app install) and a JSON <b>payload</b>; APNs delivers it to the device. Android works the same way through Firebase Cloud Messaging.</figcaption>
+</figure>
+<div class="pre"><pre tabindex="0"><code>{
+  "aps": {
+    "alert": { "title": "Order shipped", "body": "Your parcel arrives tomorrow" },
+    "badge": 1,
+    "sound": "default"
+  }
+}</code></pre></div>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Channel</th><th>Delivered via</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>iOS push</td><td>Apple Push Notification service (APNs)</td><td>Needs the device token and payload</td></tr>
+<tr><td>Android push</td><td>Firebase Cloud Messaging (FCM)</td><td>FCM is unavailable in China, where alternatives such as JPush or Pushy are used</td></tr>
+<tr><td>SMS</td><td>Commercial services such as Twilio or Nexmo</td><td></td></tr>
+<tr><td>Email</td><td>Commercial services such as SendGrid or Mailchimp</td><td>Better delivery rates and analytics than running your own mail servers</td></tr>
+</tbody></table></div>
+<p>Integrations need good <b>extensibility</b>: it should be easy to plug in or remove a provider, because one may be unavailable in a new market or disappear in future.</p>
+
+<h2 id="c10-contact">Collect contact info at install or sign-up</h2>
+<p class="sub">Tokens, phone numbers and email addresses.</p>
+<p>When a user installs the app or signs up, the API servers store their contact details. In the book's simplified schema, the <b>user</b> table holds email addresses and phone numbers, and a separate <b>device</b> table holds device tokens, because one user can have several devices and a push can go to all of them.</p>
+
+<h2 id="c10-flow">From one notification server to queues and workers</h2>
+<p class="sub">Decouple with a message queue per channel.</p>
+<p>In the initial design, <b>services 1 to N</b> (microservices, cron jobs or distributed systems: a billing service reminding customers of payments, a shop announcing tomorrow's delivery by SMS) call a single <b>notification server</b>, which builds payloads and calls the providers. Three problems: it's a <b>single point of failure</b>; it's <b>hard to scale</b>, since databases, caches and processing components can't scale independently; and it's a <b>performance bottleneck</b>, because building HTML and waiting for providers is slow and peaks can overload it.</p>
+<p>The improved design moves the database and cache out of the notification servers, adds more servers with automatic horizontal scaling, and introduces message queues. Notification servers provide APIs only to internal or verified clients (to prevent spam), validate emails and phone numbers, fetch the data needed to render a notification from the cache or database, and put events on queues for parallel processing. An API call might look like this:</p>
+<div class="pre"><pre tabindex="0"><code>POST https://api.example.com/v/email/send
+{
+  "to": [{ "user_id": 123456 }],
+  "from": { "email": "noreply@example.com" },
+  "subject": "Your weekly summary",
+  "content": [{ "type": "text/html", "value": "&lt;p&gt;Here is your summary…&lt;/p&gt;" }]
+}</code></pre></div>
+<p>The <b>cache</b> holds user info, device info and templates; the <b>database</b> holds users, notifications and settings. <b>Message queues</b> remove dependencies and buffer bursts; each notification type has its own queue, so an outage at one provider doesn't affect the others. <b>Workers</b> pull events and send them to the providers. The sequence: a service calls the API; notification servers fetch metadata (user info, device token, settings); the event goes to the right queue (an iOS push to the iOS queue); workers pull it and call the provider; the provider delivers to the device.</p>
+
+<h2 id="c10-rel">Reliability: never lose a notification; duplicates are possible</h2>
+<p class="sub">Persist, retry, and de-duplicate by event ID.</p>
+<p>Notifications can be delayed or reordered but must never be lost, so the system persists them in a <b>notification log</b> database and retries failures. Exactly-once delivery isn't achievable in a distributed system, and duplicates can occur. A simple <b>dedupe</b> check reduces them: when an event arrives, look up its event ID; if it's been seen, discard it, otherwise send it.</p>
+<figure class="panel" id="c10-sc">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Scenario" id="c10-scb"></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-trace" role="img" aria-label="The path of one notification through the checks for the selected scenario"></svg></div>
+<p class="log" id="c10-slog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> One notification's journey under different conditions. The notification server checks the user's settings and rate limit before queuing; the worker de-duplicates by event ID; failed deliveries go back on the queue to be retried a set number of times, after which developers are alerted.</figcaption>
+</figure>
+
+<h2 id="c10-extra">Templates, settings, rate limits, security, monitoring, tracking</h2>
+<p class="sub">What turns a sender into a notification system.</p>
+<ul>
+<li><b>Templates:</b> most notifications follow a few formats, so templates with parameters avoid building each from scratch, keep formatting consistent, reduce errors and save time. For example: "Back in stock: [ITEM NAME], only until [DATE]. Order now."</li>
+<li><b>Settings:</b> users get too many notifications, so give them fine-grained control. A settings table holds <code>user_id</code>, <code>channel</code> (push, email or SMS) and <code>opt_in</code>; check it before sending anything.</li>
+<li><b>Rate limiting:</b> cap how many notifications a user receives, or they may switch them off entirely.</li>
+<li><b>Retry mechanism:</b> failed sends go back on the queue; persistent failures alert developers.</li>
+<li><b>Security:</b> an appKey and appSecret pair secures the push APIs, so only authenticated, verified clients can send.</li>
+<li><b>Monitor queued notifications:</b> the total in the queues is the key metric; a growing backlog means workers can't keep up, so add workers.</li>
+<li><b>Event tracking:</b> open rate, click rate and engagement feed an analytics service.</li>
+</ul>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-events" role="img" aria-label="Notification lifecycle events: start, pending, sent, delivered, then click or unsubscribe, with error branching from pending or sent" viewBox="0 0 760 230"></svg></div>
+<figcaption><b>Figure 4.</b> Lifecycle events worth tracking for analytics: a notification starts, waits in a queue (pending), is sent and delivered, and may then be clicked or lead to an unsubscribe; errors can occur along the way.</figcaption>
+</figure>
+
+<h2 id="c10-wrap">Wrap up</h2>
+<p class="sub">What the final design guarantees.</p>
+<p>The design supports push, SMS and email, decoupled by message queues. Deep-dive additions: <b>reliability</b> through a robust retry mechanism; <b>security</b> with appKey/appSecret; <b>tracking and monitoring</b> at every stage; <b>respecting user settings</b> by checking opt-ins first; and <b>rate limiting</b> to cap frequency.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Push goes through APNs (iOS) and FCM (Android); SMS and email go through commercial providers. Keep providers pluggable.</li>
+<li>Store contact info at sign-up: emails and phones per user, device tokens per device.</li>
+<li>Scale out notification servers, move cache and database out, and use one message queue per channel with workers behind it.</li>
+<li>Never lose notifications: persist to a log and retry. Exactly-once is impossible; de-duplicate by event ID.</li>
+<li>Check opt-in settings and per-user rate limits before sending; authenticate senders with appKey/appSecret.</li>
+<li>Use templates, monitor queue depth, and track lifecycle events for analytics.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../design-a-news-feed-system/">Chapter 11: Design a news feed system</a>.</p>
+<footer class="chapter-source">A standalone summary of Chapter 10 of <i>System Design Interview: An Insider's Guide</i> by Alex Xu (2020), written in new words with redrawn diagrams. Figure 3 is a scenario explorer; the payload, API and template examples are new.</footer>

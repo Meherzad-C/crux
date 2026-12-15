@@ -1,0 +1,137 @@
+<header class="reading-title">
+<p class="kick">PDF pages 200–219 · Chapter 13 of 16</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 13</span>Design a search autocomplete system</h1>
+<p class="lead">Every keystroke asks the system for the five most popular queries starting with what's been typed so far, and the answer has to arrive within about 100 milliseconds. A database query can't keep up. Xu builds a trie that caches the top queries at every node, so a lookup is effectively constant time. He then splits the system into a query path (load balancer, API servers, trie cache) and an offline path that aggregates search logs and rebuilds the trie weekly. Sharding by first letter is balanced against how many queries actually start with each letter.</p>
+<p class="meta">About 12 minutes to read · 5 figures, 3 interactive</p>
+</header>
+
+<figure class="plate" id="c13-trie">
+<div class="ctl"><label for="c13-q">Type a prefix <input id="c13-q" type="text" maxlength="5" autocomplete="off" spellcheck="false" value="tr" data-appearance="input-7 mono-input"></label>
+<span class="grp-b" role="group" aria-label="Lookup method"><button class="btn" data-tm="walk" aria-pressed="false">Traverse the subtree</button><button class="btn" data-tm="cache" aria-pressed="true">Top k cached at each node</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c13-tsvg" role="img" aria-label="A trie of six search queries with the typed prefix's path highlighted"></svg></div>
+<div class="stats" id="c13-tstats"></div>
+<p class="log" id="c13-tlog" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> A trie holding six queries (bold borders mark complete queries, with their search counts) and the top two suggestions for whatever you type. Traversing the subtree under the prefix node has to visit every descendant and sort the candidates. Caching each node's top k turns the lookup into a walk down the prefix (at most a capped length) plus one read. Counts for "tree", "true" and "try" are the book's; the rest are invented.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c13-scope">Scope</a>
+<a href="#c13-hl">High-level design</a>
+<a href="#c13-trie-h">Trie</a>
+<a href="#c13-gather">Data gathering</a>
+<a href="#c13-query">Query service</a>
+<a href="#c13-ops">Trie operations</a>
+<a href="#c13-shard">Scaling storage</a>
+<a href="#c13-wrap">Wrap up</a>
+</nav>
+
+<h2 id="c13-scope">Five suggestions by popularity, under 100 ms</h2>
+<p class="sub">Also called typeahead, search-as-you-type, or "top k most searched queries".</p>
+<p>The scope: match only at the start of a query; return 5 suggestions ranked by historical query frequency; no spell check or autocorrect; English, lowercase letters only (multiple languages if time allows); 10 million DAU. The system must be <b>fast</b> (Facebook's typeahead targets 100 ms, or typing stutters), <b>relevant</b>, <b>sorted</b> by popularity or another ranking, <b>scalable</b> and <b>highly available</b>.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Estimate</th><th>Working</th><th data-appearance="align-right">Result</th></tr></thead>
+<tbody>
+<tr><td>Query length</td><td>4 words × 5 characters, ASCII (1 byte each)</td><td data-appearance="align-right">20 bytes</td></tr>
+<tr><td>Requests per search</td><td>one per character typed (d, di, din, dinn…)</td><td data-appearance="align-right">~20</td></tr>
+<tr><td>QPS</td><td>10 M users × 10 searches × 20 characters ÷ 86,400 s</td><td data-appearance="align-right">~24,000</td></tr>
+<tr><td>Peak QPS</td><td>2 × average</td><td data-appearance="align-right">~48,000</td></tr>
+<tr><td>New data per day</td><td>10 M × 10 × 20 bytes × 20% new queries</td><td data-appearance="align-right">0.4 GB</td></tr>
+</tbody></table></div>
+
+<h2 id="c13-hl">Start simple: a frequency table and a SQL query</h2>
+<p class="sub">A data gathering service and a query service.</p>
+<p>The <b>data gathering service</b> collects queries and aggregates them; at first, imagine it updating a frequency table (query, frequency) in real time: each search for "twitter" adds one to its count. The <b>query service</b> returns the five most frequent queries for a prefix:</p>
+<div class="pre"><pre tabindex="0"><code>SELECT * FROM frequency_table
+WHERE query LIKE 'tw%'
+ORDER BY frequency DESC
+LIMIT 5;</code></pre></div>
+<p>That's fine for a small data set, but at scale the database becomes the bottleneck. The deep dive replaces it.</p>
+
+<h2 id="c13-trie-h">A trie that caches the answer at every node</h2>
+<p class="sub">Trade space for time, because response time is everything here.</p>
+<p>A <b>trie</b> (prefix tree, pronounced "try", from re<i>trie</i>val) stores strings compactly. The root is the empty string; each node holds one character and can have 26 children; each node represents a prefix or a whole query. To rank, terminal nodes also store their frequency. With <i>p</i> the prefix length and <i>c</i> the number of descendants, the basic algorithm (1) finds the prefix node in O(<i>p</i>), (2) traverses its subtree to collect valid queries in O(<i>c</i>), and (3) sorts them for the top <i>k</i> in O(<i>c</i> log <i>c</i>). For "tr" with <i>k</i> = 2 it finds tree: 10, true: 35 and try: 29, and returns true and try. In the worst case that traverses the whole trie.</p>
+<p>Two optimisations fix it. <b>Limit the prefix length:</b> people rarely type long queries, so cap <i>p</i> at, say, 50, making the first step O(1). <b>Cache the top k at every node:</b> 5–10 suggestions are enough, so each node stores its top 5 (the book's "be" node holds best: 35, bet: 29, bee: 20, be: 15, beer: 10). That costs a lot of space, but now both steps are O(1).</p>
+
+<h2 id="c13-gather">Data gathering: aggregate logs, rebuild weekly</h2>
+<p class="sub">Updating the trie on every search is neither practical nor necessary.</p>
+<p>With billions of queries a day, updating the trie on each one would slow the query service badly, and top suggestions rarely change much once the trie is built. Real-time products like Twitter need fresh suggestions; many search keywords barely change from day to day. Either way, the data comes from analytics or logging services.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c13-gsvg" role="img" aria-label="Data gathering pipeline: analytics logs to aggregators to aggregated data to workers to the trie database, with the trie cache taking a weekly snapshot" viewBox="0 0 700 240"></svg></div>
+<figcaption><b>Figure 2.</b> The redesigned data gathering service. Raw logs are aggregated into weekly counts; workers build the trie from them and store it in the trie database; the trie cache loads a weekly snapshot for fast reads.</figcaption>
+</figure>
+<ul>
+<li><b>Analytics logs:</b> raw, append-only, unindexed records of queries and their times.</li>
+<li><b>Aggregators:</b> logs are huge and in the wrong shape, so aggregate them: over short intervals for real-time products, or as rarely as weekly. Check in the interview whether real-time results matter; here, the trie is rebuilt weekly.</li>
+<li><b>Aggregated data:</b> one row per query per week: the query, the week's start time, and its frequency that week.</li>
+<li><b>Workers:</b> servers that run asynchronous jobs at intervals, building the trie and storing it in the trie DB.</li>
+<li><b>Trie cache:</b> a distributed in-memory cache of the trie, refreshed from a weekly snapshot of the DB.</li>
+<li><b>Trie DB:</b> persistent storage, either a <b>document store</b> (MongoDB, say) holding a serialised snapshot of each week's trie, or a <b>key-value store</b>, mapping each prefix to a key and each node's data to its value:</li>
+</ul>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Key (prefix)</th><th>Value (cached top queries)</th></tr></thead>
+<tbody>
+<tr><td><code>t</code></td><td>true: 35, try: 29</td></tr>
+<tr><td><code>tr</code></td><td>true: 35, try: 29</td></tr>
+<tr><td><code>tre</code></td><td>tree: 10</td></tr>
+<tr><td><code>w</code></td><td>win: 50, wish: 25</td></tr>
+</tbody></table></div>
+
+<h2 id="c13-query">The query service reads from the trie cache</h2>
+<p class="sub">And keeps work off the server wherever it can.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c13-qsvg" role="img" aria-label="Query service: user to load balancer to API servers, through a filter layer to the trie cache, which is refilled from the trie database on a miss" viewBox="0 0 760 250"></svg></div>
+<figcaption><b>Figure 3.</b> The improved query service. API servers build suggestions from the trie cache, through a filter layer that strips unwanted suggestions. On a cache miss (a cache server out of memory or offline), data is reloaded from the trie DB so later requests for that prefix hit the cache.</figcaption>
+</figure>
+<ul>
+<li><b>AJAX requests</b> fetch suggestions without reloading the page.</li>
+<li><b>Browser caching:</b> suggestions change slowly, so cache them in the browser. Google caches results for an hour with <code>cache-control: private, max-age=3600</code>: "private" means for this user only, never a shared cache.</li>
+<li><b>Data sampling:</b> logging every query costs a lot of processing and storage, so log only 1 in every N requests.</li>
+</ul>
+
+<h2 id="c13-ops">Trie operations: create, update, delete</h2>
+<p class="sub">Updates ripple upwards; deletes go through a filter.</p>
+<p><b>Create:</b> workers build the trie from aggregated data. <b>Update:</b> either replace the whole trie with the new weekly one, or update nodes in place, which is slow and acceptable only for a small trie, because every ancestor up to the root caches its descendants' top queries and must change too.</p>
+<figure class="panel" id="c13-up">
+<div class="ctl"><span class="grp-b" role="group" aria-label="State"><button class="btn" data-us="0" aria-pressed="true">Before</button><button class="btn" data-us="1" aria-pressed="false">After "beer" rises to 30</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c13-usvg" role="img" aria-label="Updating the frequency of beer from 10 to 30 changes the cached lists in nodes beer, bee, be and b"></svg></div>
+<figcaption><b>Figure 4.</b> Updating one query in place. When "beer" goes from 10 to 30 searches, its own node and every ancestor's cached list change (shown in orange), and in "be" it jumps from last to second.</figcaption>
+</figure>
+<p><b>Delete:</b> hateful, violent, sexually explicit or dangerous suggestions must go. A <b>filter layer</b> in front of the trie cache removes them under flexible rules immediately, while they're deleted from the database asynchronously so the next weekly build is clean.</p>
+
+<h2 id="c13-shard">Scaling the storage: shard by prefix, balanced by data</h2>
+<p class="sub">Far more queries start with "c" than with "x".</p>
+<p>When the trie no longer fits on one server, the naive approach shards by first letter: a–m and n–z for two servers, a–i, j–r and s–z for three, up to 26. Beyond that, shard on the second or third letter (a might become aa–ag, ah–an, ao–au and av–az). But letters are unevenly popular, so the shards are unbalanced. The fix is to study the historical distribution and let a <b>shard map manager</b> keep a lookup table of which prefixes live where: if "s" alone gets about as many queries as u–z together, give each its own shard.</p>
+<figure class="panel" id="c13-sh">
+<div class="ctl"><label for="c13-n">Shards <input type="range" id="c13-n" min="2" max="6" value="3"><output id="c13-nv">3</output></label>
+<span class="grp-b" role="group" aria-label="Sharding"><button class="btn" data-sm="naive" aria-pressed="true">Equal letter ranges</button><button class="btn" data-sm="smart" aria-pressed="false">Balanced by history</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c13-ssvg" role="img" aria-label="Share of queries by first letter, grouped into shards"></svg></div>
+<div class="stats" id="c13-sstats"></div>
+<figcaption><b>Figure 5.</b> Query share by first letter (an illustrative distribution) split into shards. Equal letter ranges leave some shards with far more than their share; ranges chosen from historical data, as a shard map manager would, keep the largest shard close to the ideal.</figcaption>
+</figure>
+
+<h2 id="c13-wrap">Wrap up</h2>
+<p class="sub">Likely follow-up questions.</p>
+<ul>
+<li><b>Multiple languages:</b> store Unicode characters in trie nodes.</li>
+<li><b>Different top queries per country:</b> build a trie per country and serve it from CDNs.</li>
+<li><b>Trending queries:</b> a breaking news story makes a query suddenly popular, but the weekly build hasn't run and would take too long anyway. Real-time autocomplete is beyond the book; ideas include shrinking the working set by sharding, weighting recent queries more in the ranking, and stream processing (Hadoop MapReduce, Spark Streaming, Storm, Kafka).</li>
+</ul>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>~24,000 QPS (one request per keystroke), ~48,000 peak, 100 ms budget.</li>
+<li>A trie with a capped prefix length and the top k cached at every node makes lookups O(1), at a big cost in space.</li>
+<li>Don't update on every search: aggregate analytics logs, rebuild the trie weekly with workers, store it in a document or key-value store, and serve it from a trie cache.</li>
+<li>The query path is load balancer → API servers → filter layer → trie cache; add AJAX, browser caching and log sampling.</li>
+<li>In-place updates must touch every ancestor; deletions go through a filter layer first, then the database.</li>
+<li>Shard by prefix using historical distribution (a shard map manager), not equal letter ranges.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../design-youtube/">Chapter 14: Design YouTube</a>.</p>
+<footer class="chapter-source">A standalone summary of Chapter 13 of <i>System Design Interview: An Insider's Guide</i> by Alex Xu (2020), written in new words with redrawn diagrams. Figure 1 uses the book's six queries with some invented counts; Figure 5's letter distribution is illustrative.</footer>

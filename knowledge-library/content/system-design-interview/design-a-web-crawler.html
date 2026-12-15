@@ -1,0 +1,124 @@
+<header class="reading-title">
+<p class="kick">PDF pages 132–150 · Chapter 9 of 16</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 9</span>Design a web crawler</h1>
+<p class="lead">A crawler's core loop is tiny (download pages, extract links, queue the new ones) but at a billion pages a month the web fights back with sheer size, duplicates, traps, slow servers and sites that don't want to be hammered. Xu's design adds "seen" checks for content and URLs, a URL frontier that enforces politeness and priority, a cached DNS resolver, robots.txt handling, distribution across servers, and plug-in modules for new content types.</p>
+<p class="meta">About 14 minutes to read · 4 figures, 2 interactive</p>
+</header>
+
+<figure class="plate" id="c9-flow">
+<div class="ctl"><button class="btn" id="c9-prev">◂ Back</button><button class="btn go" id="c9-next">Next step ▸</button><span id="c9-step" data-appearance="control-strong"></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-arch" role="img" aria-label="The crawler's components with the current workflow step highlighted" viewBox="0 0 760 350"></svg></div>
+<p class="log" id="c9-log" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> The crawler's high-level design and its 11-step workflow. Pages flow from the frontier through download, parsing and a duplicate-content check; links flow back through extraction, filtering and a duplicate-URL check into the frontier. Step through to see each hand-off.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c9-scope">Scope</a>
+<a href="#c9-hl">Components</a>
+<a href="#c9-bfs">BFS and its problems</a>
+<a href="#c9-frontier">URL frontier</a>
+<a href="#c9-dl">Downloader</a>
+<a href="#c9-robust">Robustness and traps</a>
+<a href="#c9-wrap">Wrap up</a>
+</nav>
+
+<h2 id="c9-scope">A billion HTML pages a month, kept for five years</h2>
+<p class="sub">Scalable, robust, polite and extensible.</p>
+<p>A crawler (also called a robot or spider) starts from a few pages and follows their links to discover new and updated content. Uses include <b>search engine indexing</b> (Googlebot), <b>web archiving</b> (the US Library of Congress and the EU web archive), <b>web mining</b> (financial firms downloading annual reports) and <b>web monitoring</b> (finding copyright and trademark infringement). The basic algorithm: given a set of URLs, download the pages; extract URLs from them; add new URLs to the list; repeat.</p>
+<p>The interview settles the scope: purpose is search-engine indexing; 1 billion pages a month; HTML only; newly added and edited pages count; store pages for up to 5 years; ignore duplicate content. A good crawler is <b>scalable</b> (massively parallel), <b>robust</b> (the web is full of bad HTML, unresponsive servers, crashes and malicious links), <b>polite</b> (not too many requests to one site in a short time) and <b>extensible</b> (new content types without a redesign).</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Estimate</th><th>Working</th><th data-appearance="align-right">Result</th></tr></thead>
+<tbody>
+<tr><td>Pages per second</td><td>1 billion ÷ 30 days ÷ 24 h ÷ 3,600 s</td><td data-appearance="align-right">~400</td></tr>
+<tr><td>Peak</td><td>2 × average</td><td data-appearance="align-right">800</td></tr>
+<tr><td>Storage per month</td><td>1 billion × 500 KB average page</td><td data-appearance="align-right">500 TB</td></tr>
+<tr><td>Five years</td><td>500 TB × 12 × 5</td><td data-appearance="align-right">30 PB</td></tr>
+</tbody></table></div>
+
+<h2 id="c9-hl">Eleven components, one loop</h2>
+<p class="sub">The design draws on published crawlers such as Mercator.</p>
+<ul>
+<li><b>Seed URLs:</b> the starting points. For one university, its domain; for the whole web, divide the URL space, for example by country (popular sites differ by locality) or by topic (shopping, sports, healthcare). It's open-ended; think out loud.</li>
+<li><b>URL frontier:</b> stores the URLs still to download; at first think of it as a FIFO queue (the deep dive refines it). Crawl state is split into "to be downloaded" and "already downloaded".</li>
+<li><b>HTML downloader:</b> fetches pages for URLs from the frontier.</li>
+<li><b>DNS resolver:</b> turns URLs into IP addresses (www.wikipedia.org was 198.35.26.96 in March 2019).</li>
+<li><b>Content parser:</b> parses and validates pages, since malformed ones cause problems and waste storage; a separate component so it doesn't slow the crawl servers.</li>
+<li><b>Content seen?:</b> about 29% of pages are duplicates. Comparing documents character by character is too slow at this scale; compare hashes of the pages instead.</li>
+<li><b>Content storage:</b> mostly on disk (too big for memory), with popular content in memory for lower latency.</li>
+<li><b>URL extractor:</b> pulls links out of pages, turning relative paths into absolute URLs (for example by prefixing <code>https://en.wikipedia.org</code>).</li>
+<li><b>URL filter:</b> drops unwanted content types, file extensions, error links and blacklisted sites.</li>
+<li><b>URL seen?:</b> tracks URLs already visited or already in the frontier, avoiding repeated work, extra server load and infinite loops; usually a Bloom filter or hash table.</li>
+<li><b>URL storage:</b> URLs already visited.</li>
+</ul>
+
+<h2 id="c9-bfs">Breadth-first search, but plain BFS is impolite and priority-blind</h2>
+<p class="sub">The web is a directed graph of pages and links.</p>
+<p>Crawling traverses a directed graph: pages are nodes, hyperlinks edges. Depth-first search can go extremely deep, so crawlers use <b>breadth-first search</b> with a FIFO queue. Two problems remain: most links on a page point back to the same host (all of Wikipedia's links are internal), so parallel downloads flood that host, which is impolite; and plain BFS ignores priority, though pages differ hugely in quality and importance (PageRank, traffic, update frequency).</p>
+
+<h2 id="c9-frontier">The URL frontier enforces politeness, priority and freshness</h2>
+<p class="sub">Front queues for priority, back queues for politeness.</p>
+<p><b>Politeness:</b> download one page at a time from a host, perhaps with a delay between downloads; thousands of requests per second to one site looks like a denial-of-service attack. Implement it with a mapping from hostname to download (worker) thread: each worker has its own FIFO queue holding URLs from one host only. A <b>queue router</b> sends each URL to its host's queue using a <b>mapping table</b> (host → queue); a <b>queue selector</b> assigns each worker its queue.</p>
+<p><b>Priority:</b> a random forum post about Apple products matters less than Apple's home page, though both mention "Apple". A <b>prioritizer</b> computes each URL's priority (PageRank, traffic, update frequency) and puts it in one of several queues f1…fn; a selector picks queues at random, biased towards high priority.</p>
+<figure class="panel" id="c9-fr">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Scheduling"><button class="btn" data-fm="fifo" aria-pressed="false">Plain FIFO (BFS)</button><button class="btn" data-fm="frontier" aria-pressed="true">URL frontier</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-grid" role="img" aria-label="Which URL each of three download workers fetches at each tick"></svg></div>
+<div class="stats" id="c9-fstats"></div>
+<p class="log" id="c9-flog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Twelve discovered URLs, mostly from Wikipedia, crawled by three workers. Plain FIFO hits Wikipedia with three simultaneous requests (orange) and reaches Apple's home page only on the fourth tick. The frontier gives each worker one host's queue, so no host ever gets more than one request at a time, and puts high-priority pages (bold) first. It takes longer overall because Wikipedia's queue is long, which is exactly the politeness trade-off.</figcaption>
+</figure>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-front" role="img" aria-label="URL frontier: a prioritizer feeds front queues by priority; a biased selector feeds a router that, using a mapping table, puts each URL in its host's back queue; each worker thread drains one back queue" viewBox="0 0 760 400"></svg></div>
+<figcaption><b>Figure 3.</b> The full URL frontier. Front queues handle prioritisation; back queues, one per host, handle politeness, so each worker downloads from exactly one host at a time.</figcaption>
+</figure>
+<p><b>Freshness:</b> pages are constantly added, deleted and edited, but recrawling everything is too expensive. Recrawl based on each page's update history, and recrawl important pages first and more often. <b>Storage:</b> a real frontier can hold hundreds of millions of URLs. Memory alone isn't durable or scalable; disk alone is a bottleneck. The hybrid: keep most URLs on disk, with in-memory buffers for enqueue and dequeue that are written to disk periodically.</p>
+
+<h2 id="c9-dl">The HTML downloader: robots.txt and four optimisations</h2>
+<p class="sub">Ask permission, then go fast.</p>
+<p><b>robots.txt</b>, the Robots Exclusion Protocol, is how sites tell crawlers which pages they may download. Check it before crawling a site and follow its rules; cache it and refresh periodically rather than downloading it every time. The book shows an excerpt of Amazon's, which disallows paths such as <code>/creatorhub/*</code> for Googlebot. The format is simple:</p>
+<div class="pre"><pre tabindex="0"><code>User-agent: Googlebot
+Disallow: /checkout/
+Disallow: /account/*/history</code></pre></div>
+<ol>
+<li><b>Distributed crawl:</b> many servers, each running many threads, each responsible for a partition of the URL space.</li>
+<li><b>Cache the DNS resolver:</b> DNS lookups take 10–200 ms and many DNS interfaces are synchronous, so one lookup can block other threads. Keep a domain-to-IP cache, refreshed periodically by cron jobs.</li>
+<li><b>Locality:</b> put crawl servers (and caches, queues, storage) geographically close to the sites they crawl.</li>
+<li><b>Short timeout:</b> give up on hosts that respond slowly or not at all, and crawl other pages.</li>
+</ol>
+
+<h2 id="c9-robust">Robustness, extensibility, and problematic content</h2>
+<p class="sub">Expect failures and traps.</p>
+<p><b>Robustness:</b> consistent hashing (Chapter 5) spreads load across downloaders and lets servers join or leave; save crawl state and data so a disrupted crawl can resume; handle exceptions gracefully without crashing; validate data.</p>
+<p><b>Extensibility:</b> new capabilities plug in as modules.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-ext" role="img" aria-label="After the content seen check, pages go to the link extractor as before, and also to plug-in modules: a PNG downloader and a web monitor" viewBox="0 0 760 250"></svg></div>
+<figcaption><b>Figure 4.</b> Extending the crawler. A PNG downloader module adds image crawling, and a web monitor module checks for copyright and trademark infringement, without changing the core loop.</figcaption>
+</figure>
+<p><b>Problematic content:</b> (1) <b>redundant content</b>: nearly 30% of pages are duplicates; hashes or checksums detect them. (2) <b>Spider traps</b>: pages that lead a crawler into an infinite loop, such as an endlessly deep path like <code>/foo/bar/foo/bar/…</code>. A maximum URL length helps, but there's no universal fix; sites with traps reveal themselves through unusually many discovered pages, and a person can verify them and exclude them or add custom filters. (3) <b>Data noise</b>: advertisements, code snippets and spam URLs add little value and should be excluded where possible.</p>
+
+<h2 id="c9-wrap">Wrap up</h2>
+<p class="sub">Further talking points.</p>
+<ul>
+<li><b>Server-side (dynamic) rendering:</b> many sites generate links with JavaScript or AJAX; render pages before parsing to see those links.</li>
+<li><b>Filter unwanted pages:</b> an anti-spam component saves storage and crawl resources.</li>
+<li><b>Database replication and sharding</b> for the data layer.</li>
+<li><b>Horizontal scaling:</b> hundreds or thousands of download servers, kept stateless.</li>
+<li><b>Availability, consistency, reliability</b> (Chapter 1) and <b>analytics</b> for fine-tuning.</li>
+</ul>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Loop: frontier → download (with DNS) → parse → content seen? → extract links → filter → URL seen? → frontier.</li>
+<li>1 billion pages a month ≈ 400 per second (800 peak), 500 TB a month, 30 PB over five years.</li>
+<li>Plain BFS floods single hosts and ignores importance; the URL frontier fixes both.</li>
+<li>Politeness: one queue and one worker per host, with delays. Priority: front queues weighted by PageRank, traffic, update frequency.</li>
+<li>Respect and cache robots.txt; cache DNS; distribute and localise crawl servers; use short timeouts.</li>
+<li>Detect duplicates with hashes, cap URL length against spider traps, skip noise, and plug in modules for new content types.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../design-a-notification-system/">Chapter 10: Design a notification system</a>.</p>
+<footer class="chapter-source">A standalone summary of Chapter 9 of <i>System Design Interview: An Insider's Guide</i> by Alex Xu (2020), written in new words with redrawn diagrams. Figure 1 steps through the book's workflow; Figure 2 is a simulation with invented URLs; the robots.txt sample is new.</footer>
