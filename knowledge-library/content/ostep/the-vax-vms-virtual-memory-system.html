@@ -1,0 +1,82 @@
+<header class="reading-title">
+<p class="kick">Part I · Virtualization · Chapter 23 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 23</span>The VAX/VMS virtual memory system</h1>
+<p class="lead">A complete, real virtual memory system ties the memory chapters together. VAX/VMS from DEC, whose architects included Dave Cutler (later of Windows NT), had to run well on everything from cheap to high-end VAXen, and had to work around hardware quirks: tiny 512-byte pages and no reference bit. Its answers have become standard practice: a segmented, paged address space with the kernel mapped into every process, page tables that can themselves be paged, <b>segmented FIFO</b> with second-chance lists, <b>clustering</b>, <b>demand zeroing</b> and <b>copy-on-write</b>.</p>
+<p class="meta">About 12 minutes to read · 5 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c23-as" role="img" aria-label="The VAX/VMS address space: from address 0, an invalid page 0, then user code and a downward-growing user heap in P0; above 2 to the 30, an upward-growing user stack in P1; above 2 to the 31, system space S with trap tables, kernel data, kernel code and kernel heap; the top quarter unused"></svg></div>
+<figcaption><b>Figure 1.</b> A real address space. The lower half is per-process <b>process space</b>: P0 holds code and a heap growing down; P1 holds the stack growing up. The upper half is <b>system space</b> (S), of which only half is used. It holds protected OS code and data, and is the same in every process. Page 0 is deliberately invalid.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c23-hw-s">Hardware and address space</a>
+<a href="#c23-pt-s">Taming page-table size</a>
+<a href="#c23-real-s">A real address space</a>
+<a href="#c23-repl-s">Page replacement</a>
+<a href="#c23-lazy-s">Lazy tricks</a>
+</nav>
+
+<h2 id="c23-hw-s">The VAX-11 and the curse of generality</h2>
+<p class="sub">One OS for a whole family of machines.</p>
+<p>The crux: <b>how can an OS avoid the "curse of generality"</b>, supporting a broad range of systems and applications without serving each one poorly? VMS also shows software covering for hardware flaws. The VAX-11 gave each process a 32-bit virtual address space with <b>512-byte pages</b>: a 23-bit VPN and a 9-bit offset. The top two bits of the VPN select a segment, so it's the paging-segmentation hybrid from Chapter 20.</p>
+
+<h2 id="c23-pt-s">Taming page-table size</h2>
+<p class="sub">Small pages mean huge linear tables, so segment them and page them.</p>
+<p>Pages that small make linear page tables enormous, so a first goal was not to drown memory in page tables. Two techniques. First, each process gets separate page tables for P0 and P1, each with a base and bounds register. The unused space between heap and stack needs no entries. Second, those user page tables live in <b>kernel virtual memory</b> (segment S), so under severe pressure the kernel can swap pages of page tables to disk.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c23-nest" role="img" aria-label="Translating a P0 virtual address: the P0 base register points into kernel virtual memory, so the hardware first uses the system page table in physical memory to find the physical page holding the needed P0 page-table entry, then reads that entry to find the data's physical frame; the TLB usually short-circuits all of this" viewBox="0 0 700 250"></svg></div>
+<figcaption><b>Figure 2.</b> Translation when page tables live in kernel virtual memory. Finding a P0 or P1 entry may first need the <b>system page table</b>, which is in physical memory, to locate the page holding that entry. Only then is the data's frame known. The VAX's hardware-managed TLB usually avoids this whole walk.</figcaption>
+</figure>
+
+<h2 id="c23-real-s">A real address space</h2>
+<p class="sub">An invalid page 0, the kernel in every process, and protection levels.</p>
+<p><b>Page 0 is inaccessible</b>, to catch null-pointer bugs. Dereferencing NULL generates virtual address 0. The TLB misses, the page table says VPN 0 is invalid, and the OS takes over. On UNIX it sends a signal, and if the process doesn't catch it, the process dies. Hence the seg fault on a null pointer.</p>
+<p>More important, the <b>kernel is mapped into every address space</b>. On a context switch the OS changes the P0 and P1 registers but leaves S alone. That makes the kernel's life easy. Given a pointer from a system call like write(), it can copy from it directly. Kernel code is compiled normally, without worrying where data comes from. And paging the page tables is possible. If the kernel lived only in physical memory, paging its tables would be hard; if it had a separate address space, moving data in and out would be painful. The kernel looks almost like a protected library. Protection comes from per-page bits saying what CPU privilege level is needed, so user code touching kernel pages traps and is likely killed.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c23-pte" role="img" aria-label="A VAX page-table entry: a valid bit, a 4-bit protection field, a modify (dirty) bit, a 5-bit field reserved for the OS, and a 21-bit page frame number; there is no reference bit"></svg></div>
+<figcaption><b>Figure 3.</b> The VAX PTE: valid, 4 protection bits, modify (dirty), 5 bits reserved for the OS, and the PFN. There's no reference bit, so VMS's replacement policy must manage without hardware usage information.</figcaption>
+</figure>
+
+<h2 id="c23-repl-s">Page replacement: segmented FIFO</h2>
+<p class="sub">Fair to processes, cheap to run, nearly as good as LRU.</p>
+<p>Two problems: no reference bit, and <b>memory hogs</b>. Global LRU doesn't share memory fairly among processes. VMS's answer is <b>segmented FIFO</b>. Each process has a <b>resident set size</b> (RSS), the most pages it can keep, held in a per-process FIFO list. Exceeding the RSS evicts the first-in page. That needs no hardware help, but pure FIFO performs poorly. So evicted pages get a second chance. A clean page goes to the end of a global <b>clean-page free list</b>, a dirty one to the end of a global <b>dirty-page list</b>. Another process needing a frame takes one from the head of the clean list. But if the original process touches its page again before it's reused, it <b>reclaims</b> it with no disk I/O. The bigger these second-chance lists, the closer segmented FIFO comes to LRU.</p>
+<figure class="panel">
+<div class="ctl"><label>Second-chance slots <input type="range" id="c23-k" min="0" max="4" value="1"> <output id="c23-kv">1</output></label>
+<button class="btn" id="c23-step">Step ▶</button><button class="btn" id="c23-all">Show all</button><button class="btn" id="c23-reset">Reset</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c23-sfifo" role="img" aria-label="Segmented FIFO for one process with a resident set of 3 pages: each access is a hit, a reclaim from the clean or dirty second-chance list, or a disk read; with the current list contents and a comparison with pure FIFO and LRU using the same total memory"></svg></div>
+<p class="log" id="c23-log" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Segmented FIFO for one process with an RSS of 3, plus a few global second-chance slots. Pages 1 and 3 are written, so they're dirty and go to the dirty list when evicted. With 0 slots it's plain FIFO. With more slots, reclaims replace disk reads and the count approaches LRU on the same total memory.</figcaption>
+</figure>
+<p>Tiny pages also make swap I/O inefficient, since disks prefer big transfers. VMS's key fix is <b>clustering</b>: gather large batches from the dirty list and write them to disk at once, which also makes them clean. Nearly every modern system clusters, because pages can go anywhere in swap. And the missing reference bit can be <b>emulated</b>, as Babaoglu and Joy showed. Mark pages inaccessible (remembering their true protection in the OS-reserved PTE bits). The first access traps, the OS restores the protection, and so learns the page was used. Mark too aggressively and the overhead is high; too passively and every page looks used.</p>
+
+<h2 id="c23-lazy-s">Lazy optimizations: demand zeroing and copy-on-write</h2>
+<p class="sub">Put work off, and often skip it entirely.</p>
+<p>The authors' tip: <b>be lazy</b>. Deferring work can cut latency now, and sometimes avoids the work altogether, as when a buffered write is never needed because the file is deleted. The same goes for class projects, the authors joke, up to a point: they don't get cancelled.</p>
+<p><b>Demand zeroing</b>. A new heap page must be zeroed before a process sees it, for security, or it could read what another process left there. A naive OS finds a frame, zeroes it and maps it immediately, which is wasted effort if the page is never used. VMS just adds an inaccessible PTE marked, in the OS-reserved bits, as demand-zero. Only on the first access does the trap handler find a frame, zero it and map it.</p>
+<p><b>Copy-on-write</b> (COW), dating back to TENEX. To copy a page between address spaces, map it into both <i>read-only</i>. Readers share it at no cost. The first writer traps, and the OS lazily copies the page for it. Shared libraries can be mapped COW into many processes. And UNIX's <code>fork()</code> becomes cheap: copying a large address space only to have <code>exec()</code> overwrite it moments later would be enormous waste.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c23-cow" role="img" aria-label="Copy-on-write after fork: parent and child page tables both point to the same physical frame marked read-only; when the child writes, it traps, the OS copies the frame, and the child's entry now points to its own writable copy"></svg></div>
+<figcaption><b>Figure 5.</b> Copy-on-write after fork(). Until someone writes, both processes share one read-only frame. A write traps, and only then does the OS make a private copy for the writer.</figcaption>
+</figure>
+<p>That completes a top-to-bottom tour of a whole VM system. Levy and Lipman's short paper is the source and well worth reading. Modern systems such as Linux still rest on these classic ideas.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>VAX-11: 32-bit addresses, 512-byte pages, segments P0 (code and heap), P1 (stack) and S (kernel).</li>
+<li>Per-segment page tables, placed in kernel virtual memory so they can be paged out; the TLB hides the nested lookup.</li>
+<li>Page 0 is invalid to catch null pointers; the kernel is mapped, protected, into every address space.</li>
+<li>Segmented FIFO: a per-process resident set plus global clean and dirty second-chance lists, approaching LRU without a reference bit.</li>
+<li>Clustering batches swap writes; reference bits can be emulated with protection traps.</li>
+<li>Laziness pays: demand zeroing and copy-on-write (the reason fork() is fast).</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../concurrency-an-introduction/">Chapter 26: Concurrency: an introduction</a>: threads, races and critical sections.</p>
+<footer class="chapter-source">A standalone summary of Chapter 23 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 4 is interactive.</footer>

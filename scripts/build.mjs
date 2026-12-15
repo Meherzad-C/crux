@@ -103,12 +103,14 @@ files.set('index.html', { text: page({ title: 'Crux — Understand more. Read le
 files.set('assets/reader.css', { source: resolve(root, 'site', 'reader.css') });
 files.set('assets/books.css', { text: themeRules.join('\n\n') + '\n' });
 files.set('assets/figures.css', { source: resolve(root, 'site', 'figures.css') });
+files.set('assets/interactive-figures.css', { source: resolve(root, 'site', 'interactive-figures.css') });
 files.set('assets/theme.js', { source: resolve(root, 'site', 'theme.js') });
 for (const name of ['bricolage.woff2', 'source-serif.woff2', 'source-serif-italic.woff2', 'bricolage-ofl.txt', 'source-serif-ofl.txt']) {
   files.set(`assets/fonts/${name}`, { source: resolve(libraryDir, 'assets', 'fonts', name) });
 }
 // Python's Windows MIME database can serve .mjs as text/plain. Browsers accept .js as a module.
 files.set('assets/diagram.js', { source: resolve(root, 'site', 'diagram.mjs') });
+files.set('assets/figure-tools.js', { source: resolve(root, 'site', 'figure-tools.mjs') });
 
 // A stale chapter or an unrelated file in the output must not be served with a new build.
 const outputEntries = await readdir(outputDir, { recursive: true, withFileTypes: true }).catch((error) => {

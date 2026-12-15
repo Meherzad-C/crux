@@ -1,0 +1,109 @@
+<header class="reading-title">
+<p class="kick">Part I · Virtualization · Chapter 4 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 4</span>The abstraction: the process</h1>
+<p class="lead">A program is a lifeless file of instructions on disk; a <b>process</b> is that program running. The OS creates the illusion of an endless supply of CPUs by <b>time sharing</b>: run one process for a while, stop it, run another. This chapter defines what a process consists of, what an OS must let you do with one, how a program becomes a process, and the states a process moves through, using the process list the OS keeps to track them all.</p>
+<p class="meta">About 11 minutes to read · 3 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-states" role="img" aria-label="Process lifecycle: a new process is created, becomes ready, is scheduled to running and descheduled back to ready, blocks on I/O and returns to ready when the I/O completes, and finally exits into the zombie state until its parent collects it" viewBox="0 0 720 290"></svg></div>
+<figcaption><b>Figure 1.</b> A process's life. The core three states are ready, running and blocked. The OS moves processes between ready and running at will: <i>scheduling</i> and <i>descheduling</i>. A running process that starts I/O blocks until the I/O completes and then becomes ready again. Real systems add an initial state while the process is being built and a final <b>zombie</b> state, which holds its exit status until the parent collects it.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c4-virt-s">Virtualization</a>
+<a href="#c4-what-s">What a process is</a>
+<a href="#c4-api-s">Process API</a>
+<a href="#c4-create-s">Process creation</a>
+<a href="#c4-statesec-s">Process states</a>
+<a href="#c4-ds-s">Data structures</a>
+</nav>
+
+<h2 id="c4-virt-s">Virtualization, by way of a peach</h2>
+<p class="sub">The dialogue that opens Part I.</p>
+<p>Part I opens with the Professor's peach. There is one physical peach but many people who want to eat it. Give each of them a <i>virtual</i> peach that looks like the real thing; since most eaters are napping or busy most of the time, the real peach can be quietly handed around. Replace "peach" with "CPU" and you have the idea of this part: the OS takes one physical processor (or a few) and makes it look like many virtual CPUs, each program believing it has its own. The Student worries the peaches will come back; the Professor admits he doesn't even like peaches.</p>
+
+<h2 id="c4-what-s">A process is a running program</h2>
+<p class="sub">Time sharing, mechanisms and policies, and the machine state of a process.</p>
+<p>A typical machine appears to run dozens or hundreds of programs at once (browser, mail, music, and more) without the user ever asking whether a CPU is free. The crux: <b>how can the OS provide the illusion of nearly endless CPUs when there are only a few?</b> The answer is <b>time sharing</b>: run one process, stop it, run another. The price is that each runs more slowly when the CPU is shared. Its counterpart is <b>space sharing</b>, where a resource is divided up, as disk blocks are among files.</p>
+<p>Doing this well takes two kinds of OS code. <b>Mechanisms</b> are the low-level methods that answer <i>how</i>: for example, the <b>context switch</b> that stops one program and starts another on a CPU. <b>Policies</b> are the algorithms that answer <i>which</i>: for example, which process to run next, decided by a <b>scheduling policy</b> using history, knowledge of the workload and performance goals. The authors' tip is to keep the two separate, so that policy can change without rethinking the mechanism.</p>
+<p>To describe a process at any instant, list its <b>machine state</b>, everything the program can read or change while running:</p>
+<div class="trio">
+<div><b>Memory</b>Its instructions and data live in memory; the memory it can address is its <b>address space</b>.</div>
+<div><b>Registers</b>Including special ones: the <b>program counter</b> (PC, or instruction pointer) says which instruction runs next; the <b>stack pointer</b> and <b>frame pointer</b> manage the stack of parameters, local variables and return addresses.</div>
+<div><b>I/O state</b>Such as the list of files the process has open.</div>
+</div>
+
+<h2 id="c4-api-s">What any process API must offer</h2>
+<p class="sub">Create, destroy, wait, control, status.</p>
+<p>Every modern OS provides, in some form:</p>
+<ul>
+<li><b>Create</b>: start a new process, whether by typing a command into the shell or double-clicking an icon.</li>
+<li><b>Destroy</b>: forcibly stop a runaway process (most exit by themselves).</li>
+<li><b>Wait</b>: wait for a process to finish.</li>
+<li><b>Miscellaneous control</b>: for example suspend a process and later resume it.</li>
+<li><b>Status</b>: how long it has run, what state it is in.</li>
+</ul>
+<p>Chapter 5 looks at UNIX's real versions of these.</p>
+
+<h2 id="c4-create-s">From program to process</h2>
+<p class="sub">Load code and data, set up stack and heap, open standard I/O, jump to main.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-load" role="img" aria-label="The program on disk, consisting of code and static data, is loaded into the process's address space in memory, which also gets a heap and a stack; the CPU then starts running it" viewBox="0 0 700 300"></svg></div>
+<figcaption><b>Figure 2.</b> Loading. The executable's code and static data are read from disk into the new process's address space. The OS adds a stack, with main's arguments already in place, and a small heap, then starts the CPU at the program's entry point.</figcaption>
+</figure>
+<ol>
+<li><b>Load</b> the code and static data (such as initialised variables) from the executable on disk into the process's address space. Early systems did this <b>eagerly</b>, all at once; modern ones load <b>lazily</b>, fetching pieces only when they're used, which depends on the paging and swapping machinery of later chapters.</li>
+<li><b>Create the stack</b> for local variables, parameters and return addresses, and fill in <code>main()</code>'s arguments, <code>argc</code> and <code>argv</code>.</li>
+<li><b>Create a heap</b> for dynamically allocated data (<code>malloc()</code> and <code>free()</code>, linked lists, hash tables, trees). It starts small, and the OS may grow it as the program asks for more.</li>
+<li><b>Set up I/O</b>: in UNIX every process starts with three open file descriptors, for standard input, output and error.</li>
+<li><b>Start the program</b> at its entry point, <code>main()</code>, transferring control of the CPU to it through a mechanism covered in Chapter 6.</li>
+</ol>
+
+<h2 id="c4-statesec-s">Process states</h2>
+<p class="sub">Running, ready, blocked, and the decisions in between.</p>
+<p>In the simplified view a process is <b>running</b> (executing instructions on a processor), <b>ready</b> (able to run, but the OS has chosen not to run it right now) or <b>blocked</b> (waiting for some event, typically I/O, and unable to run until it happens). Moving a process from ready to running is <b>scheduling</b> it; the reverse is <b>descheduling</b>. A blocked process stays blocked until its event occurs and then becomes ready, and maybe running right away if the OS so decides.</p>
+<p>The book traces two cases. With two processes that only use the CPU, one runs to completion while the other waits ready, then the second runs. With I/O it gets more interesting. Process 0 runs, starts an I/O and blocks; the OS runs process 1 meanwhile, keeping the CPU busy; when the I/O completes, process 0 becomes ready but waits until process 1 finishes. Two decisions are hidden there: switch away on I/O (clearly good for utilisation), and <i>don't</i> switch back immediately when the I/O completes (debatable). Those are decisions for the <b>scheduler</b>, the subject of Chapter 7. Try both:</p>
+<figure class="panel">
+<div class="ctl">
+<span class="grp-b" role="group" aria-label="When a process starts I/O"><button class="btn" data-c4s="io" aria-pressed="true">Switch on I/O</button><button class="btn" data-c4s="end" aria-pressed="false">Switch only at end</button></span>
+<span class="grp-b" role="group" aria-label="When the I/O completes"><button class="btn" data-c4d="later" aria-pressed="true">Resume it later</button><button class="btn" data-c4d="now" aria-pressed="false">Run it at once</button></span>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-trace" role="img" aria-label="A tick-by-tick trace of two processes' states and whether the CPU and the disk are busy, under the chosen switching policies"></svg></div>
+<p class="log" id="c4-tlog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> The book's trace, recomputed under different policies. Process 0 runs 2 instructions, issues an I/O (taking 3 ticks), then runs 2 more; process 1 runs 5 instructions. "Switch on I/O" with "resume it later" reproduces the book's 10-tick trace. Switching only at the end leaves the CPU idle during the I/O.</figcaption>
+</figure>
+
+<h2 id="c4-ds-s">The OS's data structures</h2>
+<p class="sub">The process list and each process's control block.</p>
+<p>The OS is a program too, with its own data structures. The key one here is the <b>process list</b>, tracking every process: which are ready, which one is running, and which are blocked and on what, so that when an I/O completes the right process is woken. The per-process record is often called a <b>process control block</b> (PCB). The book shows what the small teaching kernel xv6 keeps:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Field (xv6)</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td>memory start and size</td><td>Where the process's memory is and how big it is</td></tr>
+<tr><td>kernel stack</td><td>Stack the kernel uses while working on this process's behalf</td></tr>
+<tr><td>state</td><td>One of UNUSED, EMBRYO (being created), SLEEPING (blocked), RUNNABLE (ready), RUNNING, ZOMBIE</td></tr>
+<tr><td>pid, parent</td><td>Its identifier, and which process created it</td></tr>
+<tr><td>channel, killed flag</td><td>What it is sleeping on; whether it has been killed</td></tr>
+<tr><td>open files, current directory</td><td>Its I/O state</td></tr>
+<tr><td><b>register context</b></td><td>The saved registers (instruction pointer, stack pointer and others) of a stopped process, restored to resume it: the heart of a context switch</td></tr>
+<tr><td>trap frame</td><td>State saved for the current interrupt</td></tr>
+</tbody></table></div>
+<p>Note the extra states. The <b>zombie</b> state, as the authors joke, is like real zombies but easier to kill. It lets a parent read the exited child's return code (in UNIX, 0 usually means success) before calling <code>wait()</code>, which tells the OS it may clean up.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>A process is a running program; the OS time-shares the CPU to give the illusion of many CPUs.</li>
+<li>Mechanisms answer "how" (context switch); policies answer "which" (scheduling). Keep them separate.</li>
+<li>A process's machine state: address space, registers (PC, stack pointer), open files.</li>
+<li>Creation: load code and data (lazily nowadays), set up stack and heap, open stdin/stdout/stderr, jump to main.</li>
+<li>States: running, ready, blocked (plus initial and zombie). I/O blocks; completion makes it ready.</li>
+<li>The OS tracks processes in a process list of PCBs, including each one's saved register context.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../interlude-process-api/">Chapter 5: Process API</a>: UNIX's fork(), exec() and wait(), and how a shell uses them.</p>
+<footer class="chapter-source">A standalone summary of Chapter 4 (with the dialogue on virtualization, Chapter 3) of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 3 is a simulation in the spirit of the book's process-run homework.</footer>

@@ -1,0 +1,85 @@
+<header class="reading-title">
+<p class="kick">Part I · Virtualization · Chapter 10 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 10</span>Multiprocessor scheduling (advanced)</h1>
+<p class="lead">Multicore chips are everywhere now, because making one core faster costs too much power. More CPUs don't speed up a single-threaded program, but they do give the OS a new scheduling problem. The difficulty comes from hardware <b>caches</b>: keeping them <b>coherent</b>, locking shared data, and keeping each process near its warm cache (<b>affinity</b>). The two broad designs, one shared queue or one queue per CPU, trade simplicity and balance against scalability and affinity.</p>
+<p class="meta">About 11 minutes to read · 4 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-coh" role="img" aria-label="Two CPUs each with a private cache share one main memory over a bus. CPU 1's cache holds the new value D-prime for address A while memory still holds the old value D; a program moved to CPU 2 reads the stale D unless the caches snoop the bus" viewBox="0 0 700 300"></svg></div>
+<figcaption><b>Figure 1.</b> The cache-coherence problem. A program on CPU 1 updates address A to D′, but only in CPU 1's cache, since writing back to memory is slow and deferred. Moved to CPU 2, it reads A from memory and gets the stale D. Hardware fixes this with protocols such as <b>bus snooping</b>: each cache watches the bus and invalidates or updates its copy when another CPU writes.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c10-cache-s">Caches</a>
+<a href="#c10-sync-s">Synchronization and affinity</a>
+<a href="#c10-sq-s">One queue (SQMS)</a>
+<a href="#c10-mq-s">Many queues (MQMS)</a>
+<a href="#c10-try-s">Try them</a>
+<a href="#c10-linux-s">Linux</a>
+</nav>
+
+<p>The authors flag this as an <b>advanced chapter</b>: it belongs with CPU scheduling but makes more sense after Part II on concurrency. Threads, covered there, are how one application spreads its work over several CPUs. The crux: <b>how should the OS schedule jobs on multiple CPUs, what new problems arise, and do the old techniques still work?</b></p>
+
+<h2 id="c10-cache-s">Background: caches, and what goes wrong with several</h2>
+<p class="sub">Locality makes caches work; sharing makes them tricky.</p>
+<p>A <b>cache</b> is a small, fast memory holding copies of popular data from the large, slow main memory. The first load of an item might take tens or hundreds of nanoseconds; the CPU keeps a copy, so a second load takes a few. Caches work because of <b>locality</b>. With <b>temporal locality</b>, data used now is likely used again soon (loop variables, loop instructions). With <b>spatial locality</b>, data near something just used is likely next (walking an array, executing straight-line code).</p>
+<p>With several CPUs sharing one memory, each with its own cache, you get the <b>coherence</b> problem in Figure 1. There's a vast literature on it; the short version is that hardware preserves the illusion of one shared memory by monitoring accesses. Write-back caches, which delay writes to memory, make this harder, but the idea stands.</p>
+
+<h2 id="c10-sync-s">Synchronization and cache affinity</h2>
+<p class="sub">Coherence isn't enough: shared structures still need locks.</p>
+<p>Even with coherent caches, code that <i>updates</i> shared data on several CPUs needs <b>mutual exclusion</b>, usually locks. (Lock-free data structures exist but are complex and used only occasionally.) The book's example removes the head of a shared linked list in three steps: read the head pointer, advance the head, free the old node. Interleave two CPUs and both can read the same head:</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-race" role="img" aria-label="Two threads on two CPUs both read the same list head into their private temporary, both advance the head, and both free the same node: a double free and the same value returned twice" viewBox="0 0 680 330"></svg></div>
+<figcaption><b>Figure 2.</b> Without a lock, both threads grab the same head node, so the same value is returned twice and the node is freed twice. Wrapping the routine in a mutex's lock and unlock fixes it, but as CPUs multiply, contention for that one lock makes the shared structure slow.</figcaption>
+</figure>
+<p>The last ingredient is <b>cache affinity</b>. A process that runs on a CPU builds up state in that CPU's caches and TLB. Run it on the same CPU next time and some of that state is still warm. Run it elsewhere and it still works correctly, thanks to coherence, but it must reload everything. So a multiprocessor scheduler should try to keep a process on the same CPU.</p>
+
+<h2 id="c10-sq-s">Single-queue multiprocessor scheduling</h2>
+<p class="sub">Reuse the single-CPU scheduler, and pay in locks and affinity.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-qs" role="img" aria-label="Left: four CPUs all taking jobs from one shared, locked queue. Right: each of two CPUs has its own queue, with an occasional work-stealing migration between them"></svg></div>
+<figcaption><b>Figure 3.</b> The two designs. SQMS: every CPU picks from one locked global queue. MQMS: each CPU has its own queue and schedules it independently; jobs move only when the scheduler deliberately migrates them.</figcaption>
+</figure>
+<p><b>SQMS</b> puts all jobs in one queue. It's simple: any single-CPU policy just picks the best <i>two</i> jobs instead of one if there are two CPUs. Two drawbacks follow:</p>
+<ul>
+<li><b>Scalability</b>: every scheduling decision takes the queue's lock, and as CPUs are added, more and more time goes to lock contention instead of work.</li>
+<li><b>Affinity</b>: with five jobs on four CPUs, each CPU just takes the next job in the queue, so every job bounces from CPU to CPU, the opposite of what caches want. SQMS schedulers add affinity mechanisms. For example, keep A–D on their own CPUs and let only E migrate, perhaps rotating which job migrates so that the cost is shared out fairly. That works, but it's complex.</li>
+</ul>
+
+<h2 id="c10-mq-s">Multi-queue multiprocessor scheduling</h2>
+<p class="sub">Scales and keeps affinity, but loads can drift apart.</p>
+<p><b>MQMS</b> gives each CPU its own queue, each running some policy such as round robin. A new job is placed on one queue by a heuristic, randomly or onto the shortest, and then scheduled independently, with no shared lock or shared cache lines. It is more <b>scalable</b> (more CPUs means more queues), and it provides <b>affinity</b> naturally, since jobs stay put.</p>
+<p>Its fundamental problem is <b>load imbalance</b>. With A and C on CPU 0 and B and D on CPU 1, let C finish: A now gets twice the CPU of B and D. Let A finish too and CPU 0 sits idle while B and D share CPU 1. The answer is <b>migration</b>. If one CPU is idle, moving one job fixes things. With A alone versus B and D, no single move balances it, so the scheduler must keep migrating: let B join A for a while, then move it back, and so on.</p>
+<p>A common way to decide is <b>work stealing</b>. A queue that's running low occasionally peeks at another queue, and if that queue is notably fuller, steals a job or more. Peek too often and the overhead destroys the scalability MQMS was for; peek too rarely and imbalance persists. Picking the threshold is, the authors say, a black art.</p>
+
+<h2 id="c10-try-s">Try them</h2>
+<p class="sub">Four schedules, measured.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Scheduler"><button class="btn" data-c10m="sq" aria-pressed="true">SQMS</button><button class="btn" data-c10m="sqa" aria-pressed="false">SQMS + affinity</button><button class="btn" data-c10m="mq" aria-pressed="false">MQMS (C finishes)</button><button class="btn" data-c10m="mqs" aria-pressed="false">MQMS + stealing</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-grid" role="img" aria-label="Grid of CPUs by time slices showing which job runs where, with counts of migrations, idle slices and each job's share"></svg></div>
+<p class="log" id="c10-log" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Each row is a CPU and each column a time slice. The SQMS modes run five jobs on four CPUs; the MQMS modes run four jobs on two CPUs, and job C finishes after slice 4. Compare migrations (lost cache affinity) with how evenly the CPU is shared.</figcaption>
+</figure>
+
+<h2 id="c10-linux-s">What Linux did</h2>
+<p class="sub">Three schedulers, both designs.</p>
+<p>Linux never settled on one approach; three schedulers arose. The <b>O(1)</b> scheduler uses multiple queues and priorities that change over time, like MLFQ, and focuses on interactivity. The <b>Completely Fair Scheduler</b> (CFS) also uses multiple queues but is deterministic proportional share, like stride. <b>BFS</b> uses a single queue and is proportional share too, based on a scheme called Earliest Eligible Virtual Deadline First. So both designs can succeed. Meehean's dissertation compares them. The authors' closing advice: building a general-purpose scheduler is daunting, since small code changes cause large behaviour changes, so attempt it only if you know exactly what you're doing, or are paid very well.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Caches rely on temporal and spatial locality; with several CPUs, hardware must keep them coherent (e.g., bus snooping).</li>
+<li>Coherence doesn't remove the need for locks on shared structures, and locks get slower as CPUs are added.</li>
+<li>Cache affinity: rerunning a process on the same CPU reuses warm cache state.</li>
+<li>SQMS: simple and naturally balanced, but poor scalability and affinity.</li>
+<li>MQMS: scalable with built-in affinity, but suffers load imbalance; fix it with migration such as work stealing, tuned carefully.</li>
+<li>Linux has shipped both designs: O(1) and CFS (multi-queue) and BFS (single queue).</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../the-abstraction-address-spaces/">Chapter 13: Address spaces</a>: memory virtualization begins.</p>
+<footer class="chapter-source">A standalone summary of Chapter 10 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 4 is interactive.</footer>

@@ -1,0 +1,103 @@
+<header class="reading-title">
+<p class="kick">Part II · Graph algorithms · Chapter 19 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 19</span>Paths and circuits</h1>
+<p class="lead">Two kinds of path sound almost the same and are worlds apart computationally. An <b>Eulerian path</b> uses every edge exactly once: a glance at the node degrees tells you whether one exists, and Hierholzer's algorithm builds it in linear time. A <b>Hamiltonian path</b> visits every node exactly once, and deciding whether one exists is NP-hard. The chapter ends with two applications, De Bruijn sequences (an Euler problem) and knight's tours (a Hamilton problem tamed by a heuristic).</p>
+<p class="meta">About 12 minutes to read · 4 figures, 3 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl"><span class="grp-b"><button class="btn" id="c19-back">◂ Back</button><button class="btn go" id="c19-step">Step ▸</button><button class="btn" id="c19-reset">Reset</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c19-hier" role="img" aria-label="Hierholzer's algorithm on a seven-node graph: a first circuit, then subcircuits spliced in, until every edge is used and numbered in circuit order" viewBox="0 0 680 280"></svg></div>
+<p class="log" id="c19-log" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> Hierholzer's algorithm on the book's graph, where every node has even degree. It starts with the circuit 1 → 2 → 3 → 1, then splices in the subcircuit 2 → 5 → 6 → 2, then 6 → 3 → 4 → 7 → 6. Each colour is one round; the final numbers give the order of all 10 edges in a single Eulerian circuit.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c19-euler">Eulerian paths</a>
+<a href="#c19-exist">When one exists</a>
+<a href="#c19-hier-s">Hierholzer's algorithm</a>
+<a href="#c19-ham">Hamiltonian paths</a>
+<a href="#c19-db-s">De Bruijn sequences</a>
+<a href="#c19-knight">Knight's tours</a>
+</nav>
+
+<h2 id="c19-euler">Eulerian paths and circuits</h2>
+<p class="sub">Every edge exactly once.</p>
+<p>An <b>Eulerian path</b> traverses each edge of a graph exactly once (nodes may repeat). If it ends where it started, it's an <b>Eulerian circuit</b>. Euler studied these in 1736 to settle the Königsberg bridge puzzle (can you cross each of the city's seven bridges exactly once?), which is generally counted as the birth of graph theory.</p>
+
+<h2 id="c19-exist">When does one exist? Count odd degrees</h2>
+<p class="sub">A simple rule decides it.</p>
+<p>All edges must lie in one connected component. Beyond that, for an <b>undirected</b> graph:</p>
+<ul>
+<li>If <b>every</b> node has even degree, there is an Eulerian circuit, and every Eulerian path is a circuit.</li>
+<li>If <b>exactly two</b> nodes have odd degree, there is an Eulerian path, but not a circuit, and it must start at one odd node and end at the other.</li>
+<li>Otherwise there's none.</li>
+</ul>
+<p>The intuition: every time the path passes through a node it uses two of that node's edges, one in and one out, so only the start and end can have an unpaired edge. (And since degrees sum to 2m, the number of odd nodes is always even: 0, 2, 4, …)</p>
+<p>For a <b>directed</b> graph the rule uses in- and outdegrees. There is a circuit if every node has indegree = outdegree. There is a path if one node has outdegree one larger than its indegree (the start), one node has indegree one larger (the end), and all others are balanced.</p>
+<figure class="panel">
+<div class="ctl"><span data-appearance="control-label">Extra edges:</span><span class="grp-b"><button class="btn" data-c19e="1-3" aria-pressed="false">1–3</button><button class="btn" data-c19e="1-5" aria-pressed="false">1–5</button><button class="btn" data-c19e="2-4" aria-pressed="false">2–4</button><button class="btn" data-c19e="3-4" aria-pressed="false">3–4</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c19-deg" role="img" aria-label="A five-node graph with each node's degree, odd-degree nodes highlighted, and an Eulerian path numbered if one exists" viewBox="0 0 680 280"></svg></div>
+<p class="log" id="c19-dlog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> The degree rule. As drawn, nodes 2 and 5 have odd degree (red), so there is an Eulerian path between them (edges numbered in order) but no circuit. Toggle extra edges and watch the verdict change: four odd nodes gives nothing, and with all four extra edges every degree is even, giving a circuit.</figcaption>
+</figure>
+
+<h2 id="c19-hier-s">Hierholzer's algorithm: splice in subcircuits</h2>
+<p class="sub">Linear time once you know a circuit exists.</p>
+<p><b>Hierholzer's algorithm</b> (published in 1873, after its author's death) builds an Eulerian circuit in rounds. Start anywhere and walk along unused edges until you return to the start; in a graph where all degrees are even you can't get stuck anywhere else. That gives a circuit, but maybe not one using all the edges. Then find a node on the current circuit that still has an unused edge, walk a new subcircuit from it the same way, and splice it into the circuit at that node. Repeat until every edge is used.</p>
+<p>For a graph that has an Eulerian <i>path</i> but not a circuit, add a temporary edge between the two odd nodes, find a circuit, and delete that edge from it, which leaves a path. In practice the algorithm is usually coded as a DFS that appends each node to the answer when it runs out of unused edges. The result comes out in reverse, and the whole thing is O(n + m).</p>
+<div class="pre"><pre tabindex="0"><code><span class="k">void</span> euler(<span class="k">int</span> v) {                         <span class="c">// undirected; used[] marks edge ids</span>
+    <span class="k">while</span> (!adj[v].empty()) {
+        <span class="k">auto</span> [u, id] = adj[v].back(); adj[v].pop_back();
+        <span class="k">if</span> (used[id]) <span class="k">continue</span>;
+        used[id] = <span class="k">true</span>;
+        euler(u);
+    }
+    circuit.push_back(v);                       <span class="c">// reverse at the end</span>
+}</code></pre></div>
+
+<h2 id="c19-ham">Hamiltonian paths: every node once, and hard</h2>
+<p class="sub">No efficient test is known; brute force or bitmask DP.</p>
+<p>A <b>Hamiltonian path</b> visits every node exactly once; a <b>Hamiltonian circuit</b> also returns to its start. Despite the resemblance to Euler's problem, no efficient method is known even to decide whether one exists: the problem is NP-hard. Some sufficient conditions are known, and all of them say "enough edges guarantees one". A <b>complete</b> graph obviously has one. <b>Dirac's theorem</b> says that if every node has degree at least n/2, a Hamiltonian path exists. <b>Ore's theorem</b> says the same holds if every pair of non-adjacent nodes has degrees summing to at least n.</p>
+<p>Since deciding is hard, constructing is too. Backtracking over node orders costs O(n!). The bitmask DP of Chapter 10 does much better: let possible(S, x) say whether some path visits exactly the node set S and ends at x. It's true if x ∈ S and some neighbour y of x has possible(S \ {x}, y). This takes O(2<sup>n</sup>·n²), fine for n up to about 20.</p>
+
+<h2 id="c19-db-s">De Bruijn sequences: an Euler path in disguise</h2>
+<p class="sub">Every length-n string exactly once, in the shortest possible string.</p>
+<p>A <b>De Bruijn sequence</b> over an alphabet of k characters contains every string of length n exactly once as a substring, and has the minimum possible length, k<sup>n</sup> + n − 1. For k = 2 and n = 3, 0001011100 works: its windows of three are 000, 001, 010, 101, 011, 111, 110 and 100, all eight 3-bit strings.</p>
+<p>The construction is a graph. Make a node for each string of n − 1 characters, and an edge for each character c from node s to node (s minus its first character, plus c). Each edge then stands for one length-n string (the node plus the edge's character), and every node has equal in- and outdegree k. So an Eulerian circuit exists, and walking it while writing down the start node followed by each edge's character spells a De Bruijn sequence. There are n − 1 characters from the start node plus k<sup>n</sup> from the edges.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c19-db" role="img" aria-label="The De Bruijn graph for binary strings of length three: nodes 00, 01, 10 and 11, with an edge labelled by each appended bit; following an Eulerian path from 00 spells 0001011100"></svg></div>
+<figcaption><b>Figure 3.</b> The book's De Bruijn graph for k = 2, n = 3. Each node is a 2-bit string; an edge appends one bit and drops the first (so 01 --1--> 11). The numbers give an Eulerian path from 00 that uses all 8 edges, spelling 00 followed by 0, 1, 0, 1, 1, 1, 0, 0 = 0001011100.</figcaption>
+</figure>
+
+<h2 id="c19-knight">Knight's tours and Warnsdorf's rule</h2>
+<p class="sub">A Hamiltonian path that a simple heuristic finds almost instantly.</p>
+<p>A <b>knight's tour</b> moves a chess knight so that it visits every square of an n×n board exactly once; it is <b>closed</b> if the knight can then jump back to its start, and <b>open</b> otherwise. It's a Hamiltonian path in the graph whose nodes are squares and whose edges are knight moves. Plain backtracking finds tours only on small boards. <b>Warnsdorf's rule</b> (1823) makes the search fly: always move to the square that has the <i>fewest</i> onward moves available. Squares that are hard to reach get visited while they still can be, before they become dead ends. It finds tours on large boards almost without backtracking. (Polynomial-time constructions also exist, but they are more complicated.)</p>
+<figure class="panel">
+<div class="ctl">
+<span class="grp-b" role="group" aria-label="Board size"><button class="btn" data-c19n="5" aria-pressed="true">5 × 5</button><button class="btn" data-c19n="6" aria-pressed="false">6 × 6</button><button class="btn" data-c19n="8" aria-pressed="false">8 × 8</button></span>
+<span class="grp-b"><button class="btn go" id="c19-kstep">Move ▸</button><button class="btn" id="c19-kall">Finish tour</button><button class="btn" id="c19-kreset">Restart</button></span>
+<span data-appearance="control-hint">Click a square to start there.</span>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c19-kt" role="img" aria-label="A chessboard showing the knight's tour so far, numbered in move order, with the candidate next squares labelled by how many onward moves each has"></svg></div>
+<p class="log" id="c19-klog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Warnsdorf's rule in action. Blue numbers on the candidate squares count their onward moves; the knight takes the smallest (red). On a 5×5 board it completes all 25 squares from the corner, as in the book's example. Some starting squares on odd boards admit no tour, and the rule then gets stuck.</figcaption>
+</figure>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Eulerian = every edge once; Hamiltonian = every node once. The first is easy, the second NP-hard.</li>
+<li>Undirected: Euler circuit iff all degrees are even; Euler path iff exactly two degrees are odd (they're the ends). Edges must be connected.</li>
+<li>Directed: balanced in/outdegrees for a circuit; one +1 out and one +1 in for a path.</li>
+<li>Hierholzer: walk circuits and splice them in (or the DFS that appends on exit), O(n + m).</li>
+<li>Hamiltonian: Dirac (degree ≥ n/2) and Ore guarantee one; otherwise bitmask DP, O(2<sup>n</sup>n²).</li>
+<li>De Bruijn sequences are Euler circuits on (n−1)-character nodes; knight's tours are Hamiltonian, found with Warnsdorf's "fewest onward moves" rule.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../flows-and-cuts/">Chapter 20: Flows and cuts</a>, maximum flow, minimum cut and the problems they solve, which closes Part II.</p>
+<footer class="chapter-source">A standalone summary of Chapter 19 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams and original code examples. Figures 1, 2 and 4 are interactive.</footer>

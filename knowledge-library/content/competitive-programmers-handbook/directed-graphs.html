@@ -1,0 +1,92 @@
+<header class="reading-title">
+<p class="kick">Part II · Graph algorithms · Chapter 16 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 16</span>Directed graphs</h1>
+<p class="lead">Two special kinds of directed graph allow algorithms that general graphs don't. In an <b>acyclic</b> graph (a DAG) the nodes can be put in an order where every edge points forward, so dynamic programming over paths becomes easy. In a <b>successor</b> graph every node has exactly one outgoing edge, so you can jump k steps ahead in O(log k) and find cycles with two pointers and O(1) memory.</p>
+<p class="meta">About 14 minutes to read · 5 figures, 3 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl">
+<span class="grp-b"><button class="btn" id="c16-cyc" aria-pressed="false">Reverse edge 5 → 3</button></span>
+<span class="grp-b"><button class="btn" id="c16-back">◂ Back</button><button class="btn go" id="c16-step">Step ▸</button><button class="btn" id="c16-reset">Reset</button></span>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c16-topo" role="img" aria-label="A directed graph being searched for a topological sort: unvisited, in-progress and finished nodes are shown in different styles, with the list of finished nodes underneath"></svg></div>
+<p class="log" id="c16-log" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> Topological sorting by DFS. A node is white (not visited), red (in progress, on the current path) or blue (finished). Each node joins the list when it finishes; the reversed list is a topological order, here 1, 4, 5, 2, 3, 6. Reverse the edge 5 → 3 into 3 → 5 and the search eventually steps onto a red node: that means a cycle (2 → 3 → 5 → 2), so no order exists.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c16-topo-s">Topological sorting</a>
+<a href="#c16-dp">DP on acyclic graphs</a>
+<a href="#c16-succ">Successor graphs</a>
+<a href="#c16-jump">Jumping k steps</a>
+<a href="#c16-floyd-s">Cycle detection</a>
+</nav>
+
+<h2 id="c16-topo-s">Topological sorting</h2>
+<p class="sub">An order where every edge points forward, found with one DFS.</p>
+<p>A <b>topological sort</b> orders the nodes of a directed graph so that whenever there's a path from a to b, a comes before b. Think of tasks with "must come before" constraints. A directed graph has a topological sort exactly when it has no cycle: in a cycle, no node can come before all the others. A DAG (directed acyclic graph) always has one, and usually several.</p>
+<p>DFS both finds the order and detects cycles. Each node is in one of three states: <b>0</b>, not yet visited; <b>1</b>, under processing (the search is inside it); <b>2</b>, finished (all its successors are done). Start a search from every node still in state 0. When a node finishes, append it to a list. If the search ever reaches a node in state 1, it has walked around a cycle, and no topological sort exists. Otherwise, the list <i>reversed</i> is a topological sort. A node finishes only after everything reachable from it has finished, so everything it points to ends up later in the reversed list. In the book's example the list fills as [6, 3, 2, 1, 5, 4]. (Figure 1 uses a slightly different graph whose reversed list is 1, 4, 5, 2, 3, 6.)</p>
+
+<h2 id="c16-dp">Dynamic programming on acyclic graphs</h2>
+<p class="sub">Process nodes in topological order and every predecessor is ready.</p>
+<p>In a DAG, questions about paths from a start to an end node can be answered by DP: how many paths are there, what is the shortest or longest, the fewest or most edges, which nodes lie on every path? The reason is that a topological order is a valid order of evaluation, because every node's predecessors come before it.</p>
+<p><b>Counting paths.</b> Let paths(x) be the number of paths from node 1 to x. Then paths(1) = 1, and paths(x) is the sum of paths(a) over every node a with an edge a → x. Fill the values in topological order. In the example, paths(3) = paths(2) + paths(5) = 2 + 1 = 3, and there are 3 paths from 1 to 6: 1 → 2 → 3 → 6, 1 → 4 → 5 → 2 → 3 → 6 and 1 → 4 → 5 → 3 → 6.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c16-paths" role="img" aria-label="The graph laid out in topological order 1, 4, 5, 2, 3, 6 from left to right, every edge pointing right, with the number of paths from node 1 written under each node: 1, 1, 1, 2, 3, 3" viewBox="0 0 680 262"></svg></div>
+<figcaption><b>Figure 2.</b> The same graph laid out in topological order: every edge points right. Each node's path count (below it) is the sum of the counts of the nodes with edges into it. For example, node 3 receives 2 from node 2 and 1 from node 5, giving 3.</figcaption>
+</figure>
+<p><b>Counting shortest paths.</b> Dijkstra's algorithm produces a DAG as a by-product. Keep only the edges a → b with dist[a] + w = dist[b], the edges some shortest path actually uses. That subgraph is acyclic (with positive weights), and running the counting DP on it gives the <i>number</i> of shortest paths to each node.</p>
+<p><b>Every DP is a DAG.</b> Laaksonen points out that any dynamic programming problem can be seen this way: the states are nodes and the dependencies are edges. For coins {1, 3, 4} and target 6, make nodes 0…6 with an edge x → x + c for each coin. The shortest path from 0 to 6 is the fewest coins, and the number of paths is the number of ordered ways, exactly Chapter 7's two questions.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c16-coin" role="img" aria-label="Nodes 0 to 6 with an edge from x to x plus 1, x plus 3 and x plus 4; the shortest path 0 to 3 to 6 is highlighted"></svg></div>
+<figcaption><b>Figure 3.</b> Chapter 7's coin problem as a graph. Each edge is one coin. The shortest path from 0 to 6, 0 → 3 → 6 (red), is the two-coin answer 3 + 3. Counting all paths from 0 to 6 counts the ordered ways to pay 6.</figcaption>
+</figure>
+
+<h2 id="c16-succ">Successor graphs: exactly one way out of every node</h2>
+<p class="sub">Also called functional graphs.</p>
+<p>In a <b>successor graph</b> every node has outdegree exactly 1, so following edges is like applying a function succ(x) over and over. That's why these are also called <b>functional graphs</b>. Each component consists of one cycle with trees of paths leading into it. For the book's function on nodes 1–9 (succ = 3, 5, 7, 6, 2, 2, 1, 6, 3), there are two components: one around the cycle 1 → 3 → 7 → 1 and one around 2 ↔ 5.</p>
+
+<h2 id="c16-jump">Jumping k steps in O(log k)</h2>
+<p class="sub">Precompute power-of-two jumps; split k into its binary digits.</p>
+<p>Let succ(x, k) be the node reached from x after k steps. Walking takes O(k). Instead, precompute succ(x, k) for every k that is a power of two up to the largest k you'll need, u. Each row comes from the previous one, since two half-jumps make a full one: succ(x, 2j) = succ(succ(x, j), j). That's O(n log u) preprocessing. Then write k in binary and apply one precomputed jump per 1 bit: 11 = 8 + 2 + 1, so succ(x, 11) = succ(succ(succ(x, 8), 2), 1). Each query costs O(log k). The technique is often called <b>binary lifting</b>, and Chapter 18 uses it on trees.</p>
+<figure class="panel">
+<div class="ctl"><label>x = <input type="number" id="c16-x" value="4" min="1" max="9" aria-label="Start node x"></label><label>k = <input type="number" id="c16-k" value="11" min="0" max="31" aria-label="Number of steps k"></label><span class="grp-b"><button class="btn" id="c16-ex1">succ(4, 6)</button><button class="btn" id="c16-ex2">succ(4, 11)</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c16-lift" role="img" aria-label="The successor graph of nodes 1 to 9, and the table of 1, 2, 4, 8 and 16-step jumps, with the jumps used for the query highlighted"></svg></div>
+<p class="log" id="c16-llog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> The book's successor graph and its jump table. Row 2<sup>j</sup> gives where each node lands after 2<sup>j</sup> steps. A query uses one row per 1 bit of k (red cells). The book's examples: succ(4, 6) = 2 and succ(4, 11) = 5, each found with at most five table lookups.</figcaption>
+</figure>
+
+<h2 id="c16-floyd-s">Finding the cycle with O(1) memory</h2>
+<p class="sub">Floyd's tortoise and hare.</p>
+<p>Walk from a start node x in a successor graph and you eventually enter a cycle. Which node is the first one on the cycle, and how long is the cycle? Recording every visited node answers it in O(n) time and O(n) memory. <b>Floyd's algorithm</b> (the book notes the attribution to Floyd is uncertain) needs only two pointers:</p>
+<ol>
+<li><b>Meet.</b> Pointer a moves one step per turn and pointer b moves two. Once both are on the cycle, b gains one step per turn, so they meet. When they meet, a has walked some k steps and b 2k, so the cycle length divides k.</li>
+<li><b>Find the entrance.</b> Move a back to x and advance both pointers one step at a time. They meet exactly at the first node of the cycle.</li>
+<li><b>Measure.</b> From there, walk one pointer around until it returns, counting steps: that's the cycle length.</li>
+</ol>
+<figure class="panel">
+<div class="ctl"><span class="grp-b"><button class="btn" id="c16-fback">◂ Back</button><button class="btn go" id="c16-fstep">Step ▸</button><button class="btn" id="c16-freset">Reset</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c16-floyd" role="img" aria-label="A path 1 to 2 to 3 leading into the cycle 4, 5, 6, with the positions of the slow pointer a and the fast pointer b" viewBox="0 0 680 260"></svg></div>
+<p class="log" id="c16-flog" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> The book's example: from node 1 the walk enters the cycle at node 4, and the cycle has three nodes (4, 5, 6). Step through the three phases. a is the slow pointer, b the fast one. Only two variables are ever stored, however long the path.</figcaption>
+</figure>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>A topological sort exists exactly when the directed graph has no cycle.</li>
+<li>DFS with states 0/1/2: reaching a state-1 node means a cycle; otherwise reverse the finishing order.</li>
+<li>In a DAG, DP in topological order answers path counts, shortest and longest paths.</li>
+<li>Restrict to edges with dist[a] + w = dist[b] to count shortest paths; every DP is a DAG of states.</li>
+<li>Successor graphs: precompute 2<sup>j</sup>-step jumps, answer succ(x, k) by the bits of k in O(log k).</li>
+<li>Floyd: slow and fast pointers meet; restart one at x to find the cycle's entrance; walk round to get its length. O(1) memory.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../strong-connectivity/">Chapter 17: Strong connectivity</a>, which breaks a directed graph into strongly connected components and uses them to solve 2SAT.</p>
+<footer class="chapter-source">A standalone summary of Chapter 16 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams. Figures 1, 4 and 5 are interactive; Figure 4 reproduces the book's succ values.</footer>

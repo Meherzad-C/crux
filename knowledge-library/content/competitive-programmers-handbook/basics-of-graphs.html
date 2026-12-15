@@ -1,0 +1,108 @@
+<header class="reading-title">
+<p class="kick">Part II · Graph algorithms · Chapter 11 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 11</span>Basics of graphs</h1>
+<p class="lead">A surprising number of problems become easy once you see the graph hiding in them: cities and roads, people and friendships, states of a puzzle and the moves between them. This chapter sets up the vocabulary of Part II (paths, cycles, components, trees, directions, weights, degrees, colourings) and the three ways a program can store a graph: adjacency lists, an adjacency matrix and an edge list.</p>
+<p class="meta">About 10 minutes to read · 4 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c11-hero" role="img" aria-label="A weighted graph with five nodes; the path 1, 3, 4, 5 of length 11 is highlighted as the shortest from node 1 to node 5, beating the path 1, 2, 5 of length 12" viewBox="0 0 680 300"></svg></div>
+<figcaption><b>Figure 1.</b> A graph is nodes joined by edges; here each edge also has a weight, its length. Path 1 → 2 → 5 uses fewer edges but has length 5 + 7 = 12. Path 1 → 3 → 4 → 5 (red) is longer in edges but shorter in total, 1 + 3 + 7 = 11. Finding such paths quickly is the subject of Chapter 13.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c11-terms">Terminology</a>
+<a href="#c11-dir">Directions and weights</a>
+<a href="#c11-deg">Degrees</a>
+<a href="#c11-col">Colourings</a>
+<a href="#c11-rep">Representations</a>
+<a href="#c11-hidden">Hidden graphs</a>
+</nav>
+
+<p><b>About Part II.</b> Chapters 11–20 are about graphs. They start with how to walk through one (depth-first and breadth-first search), go on to shortest paths, trees and spanning trees, and cover directed graphs, strongly connected components, queries on trees, Euler and Hamilton paths, and finally maximum flows and minimum cuts. Laaksonen's focus is on what comes up in contests. Graphs are often hidden: a grid maze, a set of tasks with "must happen before" rules, or a puzzle's states connected by legal moves are all graphs.</p>
+
+<h2 id="c11-terms">Paths, cycles, components, trees</h2>
+<p class="sub">The words every later chapter assumes.</p>
+<p>A <b>graph</b> has <b>nodes</b> (also called vertices) and <b>edges</b> joining pairs of them. Throughout the book n is the number of nodes, m the number of edges, and nodes are numbered 1…n.</p>
+<ul>
+<li>A <b>path</b> from a to b follows edges from node to node; its <b>length</b> is its number of edges. A path is <b>simple</b> if it never repeats a node. A <b>cycle</b> is a path that ends where it started, such as 1 → 3 → 4 → 1 in Figure 1.</li>
+<li>A graph is <b>connected</b> if every node can reach every other. Otherwise it falls into <b>components</b>, maximal connected pieces. A lone node with no edges is a component by itself.</li>
+<li>A <b>tree</b> is a connected graph with exactly n − 1 edges. Equivalently, it is connected and has no cycle, so there is exactly one path between any two nodes. Add any edge to a tree and you create a cycle; remove one and it falls apart.</li>
+</ul>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c11-kinds" role="img" aria-label="Three small graphs: one with three components, a tree on five nodes, and a directed graph where node 5 cannot reach node 3" viewBox="0 0 760 222"></svg></div>
+<figcaption><b>Figure 2.</b> Three kinds of graph. Left: three components, {1, 2, 3}, {4, 5, 6, 7} and {8}. Middle: a tree, with 5 nodes and 4 edges and a single path between any pair. Right: a directed graph, where 3 → 1 → 2 → 5 is a path but nothing leads back from 5 to 3.</figcaption>
+</figure>
+
+<h2 id="c11-dir">Directions and weights</h2>
+<p class="sub">One-way streets and edge lengths.</p>
+<p>In a <b>directed</b> graph each edge can be traversed only one way, like a one-way street, so reaching b from a says nothing about reaching a from b. In a <b>weighted</b> graph every edge carries a number, usually read as its length or cost. The length of a path then becomes the sum of its edge weights rather than its edge count. That's why Figure 1's three-edge path beats the two-edge one.</p>
+
+<h2 id="c11-deg">Neighbours and degrees</h2>
+<p class="sub">The handshake lemma: degrees add up to twice the edges.</p>
+<p>Two nodes joined by an edge are <b>neighbours</b> (or <b>adjacent</b>). A node's <b>degree</b> is how many neighbours it has. Adding up all degrees always gives exactly 2m, because each edge contributes one to the degree of each of its two ends. So the sum of degrees is always even, and the number of odd-degree nodes is always even too, a fact Chapter 19 relies on for Euler paths.</p>
+<p>A graph is <b>regular</b> if every node has the same degree d, and <b>complete</b> if every node has degree n − 1, meaning every possible edge is present (n(n−1)/2 of them). In a directed graph each node has an <b>indegree</b> (edges arriving) and an <b>outdegree</b> (edges leaving).</p>
+<p>A graph is <b>simple</b> if it has no <b>loop</b> (an edge from a node to itself) and no two edges join the same pair of nodes. Graphs are usually assumed simple unless the problem says otherwise.</p>
+
+<h2 id="c11-col">Colourings and bipartite graphs</h2>
+<p class="sub">Two colours suffice exactly when there's no odd cycle.</p>
+<p>A <b>colouring</b> assigns each node a colour so that neighbours never share one. A graph is <b>bipartite</b> if two colours are enough. Equivalently, its nodes split into two groups with every edge running between the groups (think job applicants and jobs, or boys and girls at a dance). Laaksonen states the clean characterisation: a graph is bipartite exactly when it has no cycle of odd length. Walking around a cycle, the colours must alternate, which works only if you come back after an even number of steps. Chapter 12 turns this into an algorithm that checks a graph in linear time.</p>
+
+<figure class="panel">
+<div class="ctl"><span class="grp-b"><button class="btn" id="c11-odd" aria-pressed="false">Add edge 2–4</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c11-bip" role="img" aria-label="A six-node graph coloured with two colours by a search from node 1; adding the edge from 2 to 4 creates a cycle of three nodes and a conflict" viewBox="0 0 680 290"></svg></div>
+<p class="log" id="c11-blog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Two-colouring by search. Starting from node 1, each neighbour gets the opposite colour of the node that reached it. The graph is bipartite as drawn. Add the edge 2–4 and the cycle 2 → 3 → 4 → 2 has three edges: the colours can't alternate around it, so one edge (red) joins two nodes of the same colour.</figcaption>
+</figure>
+
+<h2 id="c11-rep">Storing a graph: lists, matrix, or edge list</h2>
+<p class="sub">Choose by graph size and by what the algorithm asks most often.</p>
+<div class="trio">
+<div><b>Adjacency lists</b>For each node, a list of the nodes it has edges to: <code>vector&lt;int&gt; adj[N];</code>, or <code>vector&lt;pair&lt;int,int&gt;&gt;</code> to store (neighbour, weight). Memory O(n + m). Looping over a node's neighbours is direct. This is the default for almost every algorithm.</div>
+<div><b>Adjacency matrix</b>An n×n array where <code>adj[a][b]</code> is 1 (or the weight) if there's an edge from a to b, else 0. "Is there an edge a→b?" is O(1), but memory is n², mostly zeros, so it's only for small graphs. Floyd–Warshall (Chapter 13) uses it.</div>
+<div><b>Edge list</b>One vector of all edges, (a, b) or (a, b, w) as a <code>tuple</code>. Useless for "what are the neighbours of x?", ideal when an algorithm just scans every edge, as Bellman–Ford (Chapter 13) and Kruskal (Chapter 15) do.</div>
+</div>
+<p>For an undirected graph, store each edge in both directions in the adjacency lists and set both <code>adj[a][b]</code> and <code>adj[b][a]</code> in the matrix. Here is the book's small example in all three forms:</p>
+
+<figure class="panel">
+<div class="ctl"><span class="grp-b"><button class="btn" id="c11-dirb" aria-pressed="true">Directed</button><button class="btn" id="c11-wb" aria-pressed="true">Weighted</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c11-rg" role="img" aria-label="A four-node graph with edges 1 to 2 weight 5, 2 to 3 weight 7, 2 to 4 weight 6, 3 to 4 weight 5 and 4 to 1 weight 2" viewBox="0 0 680 240"></svg></div>
+<div id="c11-reps" data-appearance="representation-grid"></div>
+<figcaption><b>Figure 4.</b> One graph, three data structures. Toggle "Directed" off and every edge appears twice in the lists and the matrix becomes symmetric, while the edge list stays the same. Toggle "Weighted" off and the weights become plain 1s.</figcaption>
+</figure>
+<p>With adjacency lists, visiting every neighbour of s is just <code>for (auto u : adj[s])</code>. That one loop is the inner step of nearly every algorithm in the next nine chapters. Contest input usually lists n, m and then m lines "a b" (or "a b w"), which read straight into the lists:</p>
+<div class="pre"><pre tabindex="0"><code><span class="k">int</span> n, m; cin &gt;&gt; n &gt;&gt; m;
+vector&lt;vector&lt;pair&lt;<span class="k">int</span>,<span class="k">int</span>&gt;&gt;&gt; g(n + 1);          <span class="c">// nodes 1..n</span>
+<span class="k">for</span> (<span class="k">int</span> i = 0; i &lt; m; i++) {
+    <span class="k">int</span> a, b, w; cin &gt;&gt; a &gt;&gt; b &gt;&gt; w;
+    g[a].push_back({b, w});
+    g[b].push_back({a, w});                          <span class="c">// omit for a directed graph</span>
+}</code></pre></div>
+
+<h2 id="c11-hidden">Spotting the graph in a problem</h2>
+<p class="sub">Many graphs are never drawn; you build them in your head.</p>
+<p>The hard part is often recognising that a problem is a graph problem at all. A few shapes recur:</p>
+<ul>
+<li><b>Grids.</b> A maze or map of characters is a graph whose nodes are the free squares, with edges between squares that share a side. You rarely build lists for it; the neighbours of (y, x) are computed on the fly as (y±1, x) and (y, x±1).</li>
+<li><b>State spaces.</b> In a puzzle, each configuration is a node and each legal move an edge. "Fewest moves to solve it" becomes "shortest path from the start state", which Chapter 12's breadth-first search answers when every move costs the same.</li>
+<li><b>Relations.</b> "Task a must happen before task b", "person a owes money to person b" and "word a can follow word b" are directed edges. Asking whether all tasks can be ordered becomes asking whether the graph has a cycle (Chapter 16).</li>
+<li><b>Sizes give hints too.</b> With n up to 10<sup>5</sup> and m up to 2·10<sup>5</sup>, only adjacency lists fit in memory, and the intended algorithm is probably O(n + m) or O((n + m) log n). With n ≤ 400, an O(n³) matrix algorithm is on the table.</li>
+</ul>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>n nodes, m edges; a path's length is its edge count, or the sum of its weights in a weighted graph.</li>
+<li>Connected means every pair of nodes is joined by a path; the connected pieces are components.</li>
+<li>A tree is connected with n − 1 edges: a unique path between any two nodes.</li>
+<li>Degrees sum to 2m; directed graphs have in- and outdegrees.</li>
+<li>Bipartite (two-colourable) means no odd cycle.</li>
+<li>Adjacency lists are the default (O(n + m)); a matrix is for small dense graphs; an edge list for scan-all-edges algorithms.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../graph-traversal/">Chapter 12: Graph traversal</a>, depth-first and breadth-first search, the two ways to visit every node.</p>
+<footer class="chapter-source">A standalone summary of Chapter 11 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams. Figures 3 and 4 are interactive.</footer>

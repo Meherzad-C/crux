@@ -1,0 +1,89 @@
+<header class="reading-title">
+<p class="kick">Part II · Concurrency · Chapter 27 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 27</span>Interlude: thread API</h1>
+<p class="lead">A short reference to POSIX threads, the calls the coming chapters build on. <code>pthread_create</code> starts a thread running a function. <code>pthread_join</code> waits for it and collects its result. <b>Mutexes</b> (<code>pthread_mutex_lock</code> and <code>unlock</code>) provide mutual exclusion. <b>Condition variables</b> (<code>pthread_cond_wait</code> and <code>signal</code>) let one thread sleep until another says something changed. The calls are simple; the hard part, the authors stress, is the logic of using them correctly.</p>
+<p class="meta">About 9 minutes to read · 4 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c27-create" role="img" aria-label="pthread_create takes four arguments: a pointer to a thread handle that it fills in, an attributes object or NULL, a start routine that takes and returns a void pointer, and the argument to pass it; the result is a new thread with its own stack running the start routine on that argument"></svg></div>
+<figcaption><b>Figure 1.</b> The four arguments of <code>pthread_create</code>. Void pointers let any argument go in and any result come out; the thread casts them to the types it expects. Multiple values are packed into a struct.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c27-cr-s">Creation</a>
+<a href="#c27-join-s">Completion</a>
+<a href="#c27-lock-s">Locks</a>
+<a href="#c27-cv-s">Condition variables</a>
+<a href="#c27-tips-s">Compiling, and guidelines</a>
+</nav>
+
+<p>The crux: <b>what interfaces should the OS present for creating and controlling threads, designed for both ease of use and utility?</b> This chapter is a reference. The next chapters introduce locks and condition variables more slowly, with many examples.</p>
+
+<h2 id="c27-cr-s">Thread creation</h2>
+<p class="sub">Handle, attributes, function, argument.</p>
+<p>The first argument is a pointer to a <code>pthread_t</code>, which the call fills in so you can refer to the thread later. The second sets attributes such as stack size or scheduling priority (initialised with <code>pthread_attr_init</code>); usually NULL, meaning defaults. The third is a <b>function pointer</b>: the routine the thread starts in, taking and returning <code>void *</code>. If it took an int, or returned one, the declaration's types would change accordingly. The fourth is the argument passed to that routine. To pass two values, define a struct, pass its address, and have the thread cast it back and unpack. Once created, the thread is a live entity with its own call stack, in the same address space as all the others.</p>
+
+<h2 id="c27-join-s">Thread completion</h2>
+<p class="sub">Join waits, and can collect a return value.</p>
+<p><code>pthread_join(thread, &amp;value)</code> waits for that thread to finish. The second argument is a pointer to where the return value should go; pass NULL if you don't care. A single value such as an int can be passed and returned directly, cast through the void pointer, without a struct.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c27-join" role="img" aria-label="Sequence: main calls create with an argument struct; the new thread runs, computes and returns a pointer to a result allocated on the heap; main, waiting in join, receives that pointer and reads the result" viewBox="0 0 680 300"></svg></div>
+<figcaption><b>Figure 2.</b> Create, then join. The result must outlive the thread, so it lives on the heap (or is a plain value), never on the thread's stack.</figcaption>
+</figure>
+<p>Be careful how values come back. <b>Never return a pointer to something on the thread's own stack</b>: that stack is gone once the thread returns, and the pointer dangles. gcc will often warn you, which is one more reason to read compiler warnings. And note that create followed immediately by join is an odd way to run a function; there's a simpler mechanism for that, called a procedure call. Not every program joins at all. A web server might start workers and hand them requests indefinitely. Parallel programs, though, join to make sure all the work is done before moving on.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c27-dangle" role="img" aria-label="Left: while the thread runs, its stack frame holds a local result variable and the returned pointer points at it. Right: after the thread exits its stack frame is gone, and the pointer main received points at freed, reused memory"></svg></div>
+<figcaption><b>Figure 3.</b> The dangling stack pointer. What main reads afterwards may look right, or may be garbage. That's what makes the bug nasty.</figcaption>
+</figure>
+
+<h2 id="c27-lock-s">Locks</h2>
+<p class="sub">Mutual exclusion with a mutex.</p>
+<p>Wrap a critical section between <code>pthread_mutex_lock(&amp;m)</code> and <code>pthread_mutex_unlock(&amp;m)</code>. If no one holds the lock, the caller takes it and enters. Otherwise the call doesn't return until the lock is released and acquired. Many threads may wait; only the holder should unlock. The naive version has two flaws:</p>
+<ul>
+<li><b>Initialise every lock</b>, either statically with <code>PTHREAD_MUTEX_INITIALIZER</code> or at run time with <code>pthread_mutex_init(&amp;m, NULL)</code>, checking the result. Call <code>pthread_mutex_destroy</code> when done.</li>
+<li><b>Check return codes</b>. Lock and unlock can fail, and a silent failure could let two threads into the critical section. In simple programs, use wrappers that assert success; real programs must handle the failure properly.</li>
+</ul>
+<p>Two variants exist. <code>pthread_mutex_trylock</code> fails immediately if the lock is held. <code>pthread_mutex_timedlock</code> gives up after a timeout, and with a zero timeout it behaves like trylock. Both are generally best avoided, but they're useful for escaping potential deadlocks (Chapter 32).</p>
+
+<h2 id="c27-cv-s">Condition variables</h2>
+<p class="sub">Wait releases the lock while sleeping; re-check in a while loop.</p>
+<p>When one thread must wait for another to do something, use a <b>condition variable</b>, always paired with a lock that's held when calling wait or signal. The waiter locks, checks a variable such as <code>ready</code>, and while it's 0 calls <code>pthread_cond_wait(&amp;c, &amp;m)</code>, then unlocks. The signaller locks, sets <code>ready = 1</code>, calls <code>pthread_cond_signal(&amp;c)</code>, and unlocks.</p>
+<ul>
+<li>Hold the lock when modifying <code>ready</code> and when signalling, so no race creeps in.</li>
+<li>Wait takes the lock as an argument because it <b>releases the lock while sleeping</b>; otherwise the signaller could never get in. It <b>reacquires the lock</b> before returning, so the waiter holds the lock everywhere between its lock and unlock.</li>
+<li>Re-check the condition in a <b>while loop</b>, not an if. Some implementations wake threads spuriously, so treat waking as a hint that something may have changed, not a guarantee.</li>
+</ul>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Scenario"><button class="btn" data-c27s="0" aria-pressed="true">Waiter first</button><button class="btn" data-c27s="1" aria-pressed="false">Signaller first</button><button class="btn" data-c27s="2" aria-pressed="false">Spurious wake, if</button><button class="btn" data-c27s="3" aria-pressed="false">Spurious wake, while</button></span>
+<button class="btn" id="c27-back">◀ Back</button><button class="btn" id="c27-step">Step ▶</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c27-cv" role="img" aria-label="Step-by-step state of a waiting thread and a signalling thread: who holds the lock, the value of ready, whether the waiter is running or asleep on the condition variable, and what each thread just did"></svg></div>
+<p class="log" id="c27-log" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> The wait/signal pattern, step by step. Note the moment wait gives up the lock and the moment it takes it back. The last two scenarios show why the condition is re-checked in a loop: an "if" lets a spuriously woken waiter carry on with <code>ready</code> still 0.</figcaption>
+</figure>
+<p>Don't replace condition variables with a plain flag that the waiter spins on. Spinning wastes CPU, and it's error-prone: a study the authors cite found about half of such ad hoc synchronizations were buggy. Use condition variables even when you think you can get away without them.</p>
+
+<h2 id="c27-tips-s">Compiling, and guidelines</h2>
+<p class="sub">Include pthread.h, link with -pthread, and keep it simple.</p>
+<p>Include <code>pthread.h</code> and compile with <code>-pthread</code>. Whether the program then works is, as always, another matter. Running <code>man -k pthread</code> lists over a hundred calls, but the few above are enough. The authors' guidelines:</p>
+<div class="two">
+<div class="card"><h4>Design</h4><p><b>Keep it simple</b>: tricky interactions breed bugs. <b>Minimise thread interactions</b>, and build each from tried-and-true patterns. <b>Always use condition variables to signal</b>, never a bare flag.</p></div>
+<div class="card"><h4>Mechanics</h4><p><b>Initialise</b> locks and condition variables. <b>Check return codes</b>, or risk bizarre behaviour and lost hair. Be careful passing arguments and returning values: references to stack variables are usually wrong. <b>Each thread has its own stack</b>, so shared data must live on the heap or in globals. <b>Read the man pages</b>.</p></div>
+</div>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>pthread_create(handle, attrs, start routine, arg); void pointers carry any argument and result.</li>
+<li>pthread_join waits and returns the thread's result; never return pointers into a thread's stack.</li>
+<li>Protect critical sections with pthread_mutex_lock and unlock; initialise locks and check return codes.</li>
+<li>Condition variables: wait releases and reacquires the lock; signal with the lock held; re-check in a while loop.</li>
+<li>Never synchronize with spin-on-a-flag. Keep thread interactions few and simple.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../locks/">Chapter 28: Locks</a>: how to build a lock from hardware and OS support.</p>
+<footer class="chapter-source">A standalone summary of Chapter 27 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 4 is interactive.</footer>

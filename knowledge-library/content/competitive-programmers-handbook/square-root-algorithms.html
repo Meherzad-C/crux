@@ -1,0 +1,88 @@
+<header class="reading-title">
+<p class="kick">Part III · Advanced topics · Chapter 27 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 27</span>Square root algorithms</h1>
+<p class="lead">Laaksonen calls √n "a poor man's logarithm": slower than log n, much faster than n, and often far easier to reach. The recurring idea is balance. Cut an array into √n blocks of √n elements; pick between two algorithms depending on whether a case is small or large; process operations in batches of √n; or reorder offline queries so that endpoints barely move (Mo's algorithm). Each turns a quadratic algorithm into O(n√n).</p>
+<p class="meta">About 12 minutes to read · 3 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl">
+<label>a <input type="range" id="c27-a" min="0" max="15" value="3" aria-label="Range start a"><output id="c27-av"></output></label>
+<label>b <input type="range" id="c27-b" min="0" max="15" value="13" aria-label="Range end b"><output id="c27-bv"></output></label>
+<span class="grp-b"><button class="btn" id="c27-up">array[a] + 1</button><button class="btn" id="c27-dn">array[a] − 1</button><button class="btn" id="c27-book">Book's update</button></span>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c27-blk" role="img" aria-label="An array of sixteen numbers in four blocks of four, each with its sum stored above; a range query adds the single elements at the edges and the whole blocks in between"></svg></div>
+<p class="log" id="c27-log" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> A square root structure on the book's 16-element array: four blocks of four, each storing its sum (21, 17, 20, 13). A range sum adds at most two partial blocks element by element (blue) and whole blocks in between (red sums), so it touches O(√n) values. An update changes one element and one block sum, O(1). "Book's update" changes 7 to 5 at position 5, and that block's sum drops from 17 to 15.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c27-blocks">Blocks of √n</a>
+<a href="#c27-case">Case processing</a>
+<a href="#c27-batch">Batch processing</a>
+<a href="#c27-part">Integer partitions</a>
+<a href="#c27-mo-s">Mo's algorithm</a>
+</nav>
+
+<h2 id="c27-blocks">Splitting an array into √n blocks</h2>
+<p class="sub">O(1) updates, O(√n) range sums.</p>
+<p>Chapter 9 handled "change one element, sum a range" with Fenwick and segment trees in O(log n). A simpler structure trades a little speed for very little code. Split the array into blocks of size √n and store each block's sum. An update changes one element and adjusts one block sum: O(1). A range sum walks the stray elements at the two ends one at a time and adds whole block sums in between. There are O(√n) of each, so the query is O(√n).</p>
+<p>The block size √n is just the balance point: √n blocks of √n elements each. Nothing forces that exact value. If an algorithm often scans the block list but rarely looks inside blocks, use fewer, larger blocks (k blocks of n/k elements with k &lt; √n), and vice versa. The best split depends on the problem and the input.</p>
+
+<h2 id="c27-case">Case processing: two algorithms, one threshold</h2>
+<p class="sub">Small cases by brute force, large ones by a linear sweep.</p>
+<p>Suppose two algorithms each solve the problem in O(n²) in the worst case, but their worst cases are different. Then use each where the other is bad. The book's example: in a grid of n cells, each holding a letter, find two cells with the same letter at minimum distance |x<sub>1</sub>−x<sub>2</sub>| + |y<sub>1</sub>−y<sub>2</sub>|. Handle each letter c separately, where c occurs k times:</p>
+<ul>
+<li><b>Algorithm 1</b> compares all pairs of c's cells: O(k²). Bad if one letter fills the grid (k = n).</li>
+<li><b>Algorithm 2</b> runs one breadth-first search from all of c's cells at once (Chapter 12's multi-source BFS): O(n). Bad if there are n different letters, since that means n searches.</li>
+</ul>
+<p>Combine them: if k ≤ √n use algorithm 1, otherwise algorithm 2. Each cell in a small letter is compared with at most √n others, so the small letters cost O(n√n) in total. At most √n letters can have more than √n cells, so the large letters cost √n searches of O(n), also O(n√n).</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c27-grid" role="img" aria-label="The book's four by four letter grid; the two E cells at distance 2 are highlighted as the closest equal pair"></svg></div>
+<figcaption><b>Figure 2.</b> The book's grid. The closest equal letters are the two Es, at distance 2. A letter that occurs at most √n = 4 times is handled by checking its pairs; a letter occurring more often would get a multi-source BFS instead.</figcaption>
+</figure>
+
+<h2 id="c27-batch">Batch processing: rebuild every √n operations</h2>
+<p class="sub">An expensive refresh plus a cheap list of recent changes.</p>
+<p>Another grid problem: all cells but one start white. Perform n − 1 operations, each of which first reports the distance from a given white cell to the nearest black cell and then paints that cell black. Two partial methods:</p>
+<ul>
+<li><b>Algorithm 1:</b> a multi-source BFS from all black cells gives every cell's distance to the nearest black cell: O(n) to build, O(1) per lookup, but it goes stale as soon as a new cell turns black.</li>
+<li><b>Algorithm 2:</b> keep a list of newly blackened cells and check them all for each query: O(k) for a list of length k.</li>
+</ul>
+<p>Combine them in <b>batches</b> of √n operations. At the start of each batch, run algorithm 1 and clear the list. Within the batch, answer each query as the minimum of the BFS distance and the distances to cells in the list. That's √n rebuilds of O(n) plus n queries over lists of at most √n cells: O(n√n) in total.</p>
+
+<h2 id="c27-part">Integer partitions: few distinct parts</h2>
+<p class="sub">Numbers summing to n include at most O(√n) different values.</p>
+<p>If positive integers add up to n, at most O(√n) of them are distinct. To pack in as many distinct values as possible you'd use 1, 2, …, k, whose sum k(k+1)/2 must not exceed n, so k = O(√n). Two applications:</p>
+<ul>
+<li><b>Knapsack with total weight n.</b> Which subset sums are possible? With weights {1, 3, 3}: 0, 1, 3, 4, 6, 7. Chapter 7's DP is O(n²) when there are up to n weights. But there are only O(√n) distinct weights, and all copies of one weight can be handled in a single O(n) sweep (marking new sums reachable using up to the available count of that weight), giving O(n√n).</li>
+<li><b>Building a string from a dictionary.</b> Count the ways to write s (length n) as a concatenation of words from D (total length m); ABAB from {A, B, AB} has 4 ways. The DP count(k) = number of ways to build s[0…k] needs, for each k, every word that could end there. Since D has only O(√m) distinct word lengths, hash every word into a set, and for each k and each length p check whether the hash of s[k−p+1…k] is in the set (Chapter 26). That's O(n√m).</li>
+</ul>
+
+<h2 id="c27-mo-s">Mo's algorithm: reorder offline range queries</h2>
+<p class="sub">Sort queries so the window's ends move O(n√n) steps in total.</p>
+<p><b>Mo's algorithm</b> (named after Chinese competitive programmer Mo Tao, though the idea appeared earlier in the literature) answers queries about ranges [a, b] of a <i>static</i> array, in any order you like. It keeps one active range together with its answer, and moves to the next query by adding and removing elements one at a time at the ends. Each add or remove costs f(n), whatever the problem needs.</p>
+<p>The order is the whole trick. Split positions into blocks of size k ≈ √n, and sort the queries by the block of their left end, then by their right end. Within one block the right end only moves forward, O(n) per block and O(n√n) over all blocks. The left end moves at most O(√n) per query, also O(n√n) in total. With n queries the whole run is O(n√n·f(n)).</p>
+<p>The book's example counts <b>distinct values</b> in each range. Keep count[x], the number of copies of x in the active range. Adding an element increments its count and, if the count becomes 1, increases the answer; removing does the reverse. Each step is O(1), so the total is O(n√n).</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b"><button class="btn go" id="c27-mo-new">New random queries</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c27-mo" role="img" aria-label="Twenty-four random range queries plotted by left and right endpoint, connected in the order they are processed: in input order on the left and in Mo's order on the right, with the total endpoint movement for each"></svg></div>
+<p class="log" id="c27-molog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Each dot is a query [a, b] on an array of 64 elements, plotted with a across and b upwards; the line visits them in processing order. On the left, the input order jumps all over the square. On the right, Mo's order sweeps each vertical strip (block of left ends) bottom to top. Since the endpoints move by the length of the path, the totals show the saving.</figcaption>
+</figure>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>√n blocks with stored summaries: O(1) point updates, O(√n) range queries; tune the block size to the workload.</li>
+<li>Case processing: brute force for small cases (k ≤ √n), a linear algorithm for the few large ones.</li>
+<li>Batch processing: rebuild every √n operations, and scan a short list of recent changes in between.</li>
+<li>A sum of n has at most O(√n) distinct parts: group equal weights, or loop over distinct lengths.</li>
+<li>Mo's algorithm: sort offline queries by (left block, right end); the window moves O(n√n) steps.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../segment-trees-revisited/">Chapter 28: Segment trees revisited</a>: lazy propagation, polynomial updates, dynamic and persistent trees, and trees that store data structures.</p>
+<footer class="chapter-source">A standalone summary of Chapter 27 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams. Figures 1 and 3 are interactive; Figure 1 uses the book's array.</footer>

@@ -1,0 +1,88 @@
+<header class="reading-title">
+<p class="kick">Part I · Basic techniques · Chapter 8 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 8</span>Amortized analysis</h1>
+<p class="lead">Counting nested loops usually tells you an algorithm's complexity, but sometimes it overestimates badly. An inner loop may run many times on one step and not at all on most others. <b>Amortized analysis</b> stops looking at single steps and counts the total work over the whole run. Laaksonen shows three linear-time techniques that look quadratic at first glance: two pointers, the nearest-smaller-element stack, and the sliding-window minimum.</p>
+<p class="meta">About 10 minutes to read · 4 figures, 3 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-hero" role="img" aria-label="Three turns of the two-pointer search for a subarray summing to 8 in 1 3 2 5 1 1 2 3: windows 1 3 2 with sum 6, then 3 2 with sum 5, then 2 5 1 with sum 8; the right pointer only ever moves right"></svg></div>
+<figcaption><b>Figure 1.</b> Amortized thinking in one picture. On each turn the left end advances one step and the right end advances as far as it can, sometimes zero steps, sometimes several. No single turn is bounded, but the right end only moves rightwards, so across the whole run it moves at most n times. Total work: O(n).</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c8-why">The accounting view</a>
+<a href="#c8-two">Two pointers</a>
+<a href="#c8-2sum">2SUM</a>
+<a href="#c8-nse-s">Nearest smaller elements</a>
+<a href="#c8-win-s">Sliding window minimum</a>
+</nav>
+
+<h2 id="c8-why">The accounting view: pay for work in advance</h2>
+<p class="sub">Charge each expensive step to the cheap steps that made it possible.</p>
+<p>A useful way to think about amortized bounds is as a budget. Give every element a fixed allowance of, say, two coins when it is first touched. One coin pays for the cheap work done right away (reading it, pushing it); the other is saved for the single expensive thing that can ever happen to it later (being popped, or being passed by a pointer). When a step suddenly does a lot of work, it is spending coins that were saved earlier, one per element involved, never borrowing. Since only 2n coins ever exist, the total work is O(n), however unevenly it is spread.</p>
+<p>You have already met this argument once: the vector in Chapter 4 occasionally copies its whole contents, but each copy can be paid for by the appends that filled the array since the last copy, so <code>push_back</code> costs O(1) on average. The three techniques below fit the same pattern. Look for a quantity that only ever moves one way (a pointer position, or the number of elements that have ever been pushed) and that bounds the expensive steps.</p>
+<div class="note warn"><b>When it doesn't apply.</b> Amortized bounds describe totals, not individual steps. If a problem needs every single operation to be fast (an online system answering queries with a deadline each), an amortized O(1) is not a promise that any particular operation will be. In contests only the total running time matters, so the distinction rarely bites.</div>
+
+<h2 id="c8-two">Two pointers: both ends only move forward</h2>
+<p class="sub">Find a subarray with a given sum in linear time.</p>
+<p>In the <b>two pointers method</b> two indices walk through the array, and each moves in one direction only. That one-way rule is what makes the analysis work.</p>
+<p>First problem: given an array of <i>positive</i> integers and a target x, find a subarray (a contiguous run) summing to exactly x. In [1, 3, 2, 5, 1, 1, 2, 3] with x = 8, the run 2, 5, 1 works. Keep a window [left, right]. On each turn, advance the right end as long as the window's sum stays at most x; if the sum is exactly x, you're done; otherwise drop the leftmost element and move the left end one step.</p>
+<p>Positivity is what makes this correct: growing the window only increases its sum and shrinking only decreases it, so once adding the next element would overshoot, no longer window with the same left end can work. As for speed, a single turn may move the right end many steps, but over the whole run it travels at most n positions, as does the left end. That's O(n) in total, even though the code is a loop inside a loop.</p>
+<p>Notice how much rests on positivity. With negative numbers allowed, adding an element can <i>decrease</i> the sum, so "stop extending once it overshoots" is no longer safe and the method gives wrong answers. The usual fix for that version of the problem is a different idea: keep the prefix sums (the running totals from the start), and for each position look up whether "current prefix sum − x" has appeared earlier, using a set or hash map. That's O(n log n) or O(n) on average, and the prefix-sum tool returns in Chapter 9.</p>
+
+<h2 id="c8-2sum">2SUM: pointers from both ends</h2>
+<p class="sub">Sort, then squeeze inwards.</p>
+<p>The <b>2SUM problem</b>: find two values in an array that add up to x. Sort the array. Put the left pointer at the smallest value and the right pointer at the largest. On each turn, move the right pointer left while the pair's sum exceeds x; if it equals x you have a solution; then move the left pointer one step right. With [1, 4, 5, 6, 7, 9, 9, 10] and x = 12: 1 + 10 = 11 is too small; then the right pointer slides down past 10, 9 and 9 to 7, giving 4 + 7 = 11; then 5 + 7 = 12. Found.</p>
+<p>Each pointer moves at most n steps, so after the O(n log n) sort the search is O(n). (Binary-searching for x − a for every a is another O(n log n) route.) The harder <b>3SUM</b>, three values adding to x, falls to the same idea in O(n²): fix the first value, then run 2SUM on the rest. For a long time that was believed optimal, but in 2014 a slightly faster algorithm was found.</p>
+
+<figure class="panel">
+<div class="ctl">
+<span class="grp-b" role="group" aria-label="Problem"><button class="btn" data-c8p="sub" aria-pressed="true">Subarray sum</button><button class="btn" data-c8p="two" aria-pressed="false">2SUM (sorted)</button></span>
+<label>x = <input type="range" id="c8-x" min="1" max="20" value="8" aria-label="Target sum x"><output id="c8-xv"></output></label>
+<span class="grp-b"><button class="btn go" id="c8-step">Next turn ▸</button><button class="btn" id="c8-reset">Reset</button></span>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-tp" role="img" aria-label="Array with the left and right pointers marked, the current sum, and how many steps each pointer has moved"></svg></div>
+<p class="log" id="c8-tlog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Both two-pointer algorithms on the book's arrays. Each press is one turn: the left pointer steps once, and the right pointer moves as far as the rule allows. The move counters never exceed the array length, whatever x you pick: that's the amortized bound.</figcaption>
+</figure>
+
+<h2 id="c8-nse-s">Nearest smaller elements: a stack of candidates</h2>
+<p class="sub">Each element is pushed once and popped at most once.</p>
+<p>Amortized arguments are especially common for data-structure operations that bunch up unevenly. Problem: for every element, find the <b>nearest smaller element</b>, the closest element to its left with a smaller value, or report that none exists.</p>
+<p>Scan left to right, keeping a stack of elements. At each element, pop from the stack while the top is not smaller than the current element. Whatever remains on top (if anything) is the answer. Then push the current element. Why can popped elements be thrown away for good? An element that's at least as large as the current one, and further left, can never be the nearest smaller element for anything to the right: the current element is both closer and no larger. So the stack always holds an increasing sequence of useful candidates.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b"><button class="btn" id="c8-nback">◂ Back</button><button class="btn go" id="c8-nstep">Next element ▸</button><button class="btn" id="c8-nreset">Reset</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-nse" role="img" aria-label="The array 1 3 4 2 5 3 4 2 being scanned, the stack of candidates, and each element's nearest smaller element"></svg></div>
+<p class="log" id="c8-nlog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> The book's array 1 3 4 2 5 3 4 2. When 2 arrives, the 4 and 3 above it are popped, since they can never be anyone's answer again. One element may trigger many pops, but each element is pushed once and popped at most once, so the counters stay at most n each and the whole scan is O(n).</figcaption>
+</figure>
+
+<h2 id="c8-win-s">Sliding window minimum: an increasing queue</h2>
+<p class="sub">The same trick with expiry at the front.</p>
+<p>A <b>sliding window</b> is a fixed-size subarray moving one step at a time from left to right. The task: report the minimum of every window position. Keep a <b>deque</b> (double-ended queue, from Chapter 4) of elements in increasing order; its front is always the current window's minimum. When a new element enters, pop from the back every element not smaller than it, for the same reason as before (the newcomer is smaller and will stay in the window longer). If the front element has slid out of the window, pop it from the front. Then append the newcomer.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b"><button class="btn" id="c8-wback">◂ Back</button><button class="btn go" id="c8-wstep">Slide ▸</button><button class="btn" id="c8-wreset">Reset</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-win" role="img" aria-label="The array 2 1 4 5 3 4 1 2 with a window of size 4, the increasing queue of candidates, and the minimum of each window"></svg></div>
+<p class="log" id="c8-wlog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Window size 4 on the book's array 2 1 4 5 3 4 1 2. The queue (bottom row) is always increasing, and its front is the minimum. The 1 at position 1 is evicted from the front once the window passes it; the 1 at position 6 clears out everything behind it.</figcaption>
+</figure>
+<p>Every element enters the queue once and leaves at most once, so the whole computation is O(n), regardless of the window size. A naive scan of each window would cost O(nk).</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Amortized analysis bounds the total work over a run instead of the worst single step.</li>
+<li>If a pointer only moves forward, its total movement is at most n, however the moves are spread out.</li>
+<li>Subarray with sum x (positive values): grow right while sum ≤ x, then step left. O(n).</li>
+<li>2SUM: sort, then move pointers inwards from both ends. O(n log n); 3SUM in O(n²).</li>
+<li>Nearest smaller element: a stack, popping everything not smaller than the newcomer. O(n).</li>
+<li>Sliding window minimum: an increasing deque; pop the back for newcomers, pop the front on expiry. O(n).</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../range-queries/">Chapter 9: Range queries</a>, sums and minimums over arbitrary subarrays answered in O(1) or O(log n), with Fenwick and segment trees.</p>
+<footer class="chapter-source">A standalone summary of Chapter 8 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams. Figures 2–4 are step-through simulations.</footer>

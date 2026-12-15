@@ -1,0 +1,100 @@
+<header class="reading-title">
+<p class="kick">Part III · Persistence · Chapter 38 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 38</span>Redundant Arrays of Inexpensive Disks (RAIDs)</h1>
+<p class="lead">We want disks that are faster, larger and more reliable. A <b>RAID</b> combines many disks into one that looks, to the file system, like a single big disk, transparently. Inside, it maps each logical block to physical disks. <b>Striping</b> (RAID-0) gives speed and capacity with no redundancy. <b>Mirroring</b> (RAID-1) survives a failure at half the capacity. <b>Parity</b> (RAID-4 and RAID-5) survives a failure using one disk's worth of space, at the cost of slow small writes. Choosing among them is about trade-offs.</p>
+<p class="meta">About 15 minutes to read · 5 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c38-lay" role="img" aria-label="Four RAID layouts: RAID-0 stripes blocks round-robin across four disks; RAID-1 (as RAID-10) keeps each block on a mirrored pair; RAID-4 adds a dedicated parity disk; RAID-5 rotates the parity block across all five disks"></svg></div>
+<figcaption><b>Figure 1.</b> The book's layouts, one block per chunk. A row is a <b>stripe</b>. RAID-1 here is "RAID-10": mirrored pairs with striping on top. RAID-5 moves each stripe's parity to a different disk, so no single disk takes all the parity traffic.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c38-if-s">Interface and internals</a>
+<a href="#c38-fm-s">Fault model and evaluation</a>
+<a href="#c38-r0-s">RAID-0: striping</a>
+<a href="#c38-r1-s">RAID-1: mirroring</a>
+<a href="#c38-r4-s">RAID-4: parity</a>
+<a href="#c38-r5-s">RAID-5: rotating parity</a>
+<a href="#c38-cmp-s">Comparison</a>
+</nav>
+
+<h2 id="c38-if-s">Interface and RAID internals</h2>
+<p class="sub">A big disk on the outside, a small computer on the inside.</p>
+<p>The crux: <b>how can we build a large, fast, reliable storage system, and what are the trade-offs?</b> Patterson, Katz and their student Gibson at Berkeley introduced RAID in the late 1980s, when many researchers were converging on the same idea. To a file system, a RAID is a linear array of blocks. Each <b>logical</b> I/O becomes one or more <b>physical</b> I/Os; for a mirrored RAID, every logical write becomes two. A hardware RAID has its own microcontroller running firmware, DRAM to buffer blocks, sometimes non-volatile memory for safe write buffering, and parity logic.</p>
+<p>The authors' tip: <b>transparency enables deployment</b>. An administrator could swap a SCSI disk for a SCSI RAID and change nothing else, not the OS and not the applications, and that is much of why RAID succeeded.</p>
+
+<h2 id="c38-fm-s">Fault model, and how to evaluate a RAID</h2>
+<p class="sub">Fail-stop disks; capacity, reliability, performance.</p>
+<p>Assume the <b>fail-stop</b> model: a disk is either working or failed, permanently, and a failure is detected immediately. Silent corruption and <b>latent sector errors</b> (single unreadable blocks) come later, in Chapter 44. Judge each design on <b>capacity</b> (with N disks of B blocks: N·B without redundancy, N·B/2 mirrored), <b>reliability</b> (how many disk failures it tolerates) and <b>performance</b>, both single-request latency and steady-state throughput.</p>
+<p>Throughput depends on the workload. With a <b>sequential</b> workload of large contiguous requests, a disk runs near its peak, S MB/s. With a <b>random</b> workload of small, scattered requests, as in database transactions, positioning dominates and it manages only R MB/s. In the book's example (7 ms seek, 3 ms rotation, 50 MB/s transfer), a 10 MB request takes 210 ms, so S ≈ 47.6 MB/s. A 10 KB request takes about 10.2 ms, so R ≈ 0.98 MB/s, almost 50 times slower.</p>
+
+<h2 id="c38-r0-s">RAID level 0: striping</h2>
+<p class="sub">No redundancy; the performance and capacity upper bound.</p>
+<p>RAID-0 isn't really RAID, since it has no redundancy, but it sets the upper bound on performance and capacity. Blocks go round-robin across the disks: with N disks, logical block A lives on disk A mod N at offset A ÷ N (integer division). Block 14 on four disks is on disk 2, offset 3. The <b>chunk size</b> (blocks per disk before moving on) is a trade-off. Small chunks spread one file over many disks for parallelism, but a request then waits for the slowest disk's positioning. Large chunks keep a file on one disk, cutting positioning cost but relying on many concurrent requests for throughput. Typical arrays use 64 KB.</p>
+<p>Capacity: N·B, perfect. Reliability: perfect in the bad way, since any one disk failure loses data. Performance: single-request latency is that of one disk, and throughput is N·S sequential and N·R random.</p>
+<figure class="panel">
+<div class="ctl">
+<span class="grp-b" role="group" aria-label="RAID level"><button class="btn" data-c38l="0" aria-pressed="true">RAID-0</button><button class="btn" data-c38l="1" aria-pressed="false">RAID-1</button><button class="btn" data-c38l="4" aria-pressed="false">RAID-4</button><button class="btn" data-c38l="5" aria-pressed="false">RAID-5</button></span>
+<label>Write block <input type="range" id="c38-blk" min="0" max="15" value="14"> <output id="c38-blkv">14</output></label>
+<span class="grp-b" role="group" aria-label="Failed disk"><button class="btn" data-c38f="-1" aria-pressed="true">No failure</button><button class="btn" data-c38f="0" aria-pressed="false">Fail disk 0</button><button class="btn" data-c38f="2" aria-pressed="false">Fail disk 2</button></span>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c38-map" role="img" aria-label="The chosen RAID level's layout with the physical I/Os needed to write the chosen logical block highlighted, and, if a disk has failed, which blocks are lost and which can be rebuilt"></svg></div>
+<p class="log" id="c38-mlog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Mapping, small writes and failures. Red cells are the physical I/Os one small logical write costs: 1 for striping, 2 for mirroring, 4 for parity (read old data and old parity, write new data and new parity). Fail a disk to see what survives: striping loses that disk's data; mirroring and parity can rebuild it.</figcaption>
+</figure>
+
+<h2 id="c38-r1-s">RAID level 1: mirroring</h2>
+<p class="sub">Two copies of everything.</p>
+<p>Keep each block on two disks. The common arrangement is <b>RAID-10</b> (mirrored pairs, striped on top); <b>RAID-01</b> instead mirrors two striped arrays. Reads can use either copy; writes must update both, in parallel. Capacity is N·B/2. It tolerates any one failure for certain, and up to N/2 with luck, for example losing disks 0 and 2, but nobody relies on luck. A read's latency is one disk's; a write waits for the slower of two, so it's slightly worse.</p>
+<p>Throughput: sequential writes get N/2·S, since every block is written twice. So, perhaps surprisingly, do sequential reads. Alternating blocks between copies means each disk skips every other block, rotating over data it doesn't deliver, so each gives only half its bandwidth. Random reads are the best case, N·R, spread across all disks. Random writes give N/2·R.</p>
+<p>Any multi-disk write raises the <b>consistent-update problem</b>: if power fails after writing one mirror but before the other, the copies disagree. The fix is a <b>write-ahead log</b> of what the RAID is about to do, replayed during recovery. Logging to disk on every write is too slow, so RAID hardware keeps the log in a little battery-backed non-volatile RAM.</p>
+
+<h2 id="c38-r4-s">RAID level 4: saving space with parity</h2>
+<p class="sub">XOR across the stripe; the parity disk bottleneck.</p>
+<p>Add one <b>parity</b> block per stripe. With XOR, a row of bits plus its parity always has an even number of 1s, so any single lost value can be recomputed by XORing the survivors. For blocks, do it bit by bit. Capacity is (N − 1)·B; it tolerates exactly one failure.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c38-xor" role="img" aria-label="Parity with XOR on 4-bit blocks: four data blocks and their parity block computed bit by bit; when block 2 is lost, XORing the other three blocks with the parity recovers it exactly"></svg></div>
+<figcaption><b>Figure 3.</b> Parity is a bitwise XOR across the stripe. Lose any one block and the XOR of everything else, parity included, reproduces it.</figcaption>
+</figure>
+<p>Sequential reads and writes get (N − 1)·S. Large writes use the efficient <b>full-stripe write</b>: compute the parity from the new data and write all the disks in parallel. Random reads get (N − 1)·R. Random <b>small writes</b> are the trouble: changing one block requires updating its parity. <b>Additive parity</b> reads the stripe's other data blocks and XORs them with the new one, which grows with N. <b>Subtractive parity</b> reads the old data and old parity, then sets P<sub>new</sub> = (C<sub>old</sub> ⊕ C<sub>new</sub>) ⊕ P<sub>old</sub>: always 4 I/Os, two reads and two writes. Every small write touches the single parity disk, so writes serialise there: the <b>small-write problem</b>. Random writes get only R/2 in total, no matter how many disks. A write's latency is about twice a single disk's.</p>
+
+<h2 id="c38-r5-s">RAID level 5: rotating parity</h2>
+<p class="sub">Spread the parity, spread the load.</p>
+<p>Patterson, Gibson and Katz's fix: rotate the parity block across all disks from stripe to stripe. Capacity, reliability, sequential performance and latency match RAID-4. Random reads improve slightly to N·R, since all disks hold data. Random writes improve a lot. Writes to blocks 1 and 10 touch disks 1 and 4, and disks 0 and 2, so they proceed in parallel. With many requests, all disks stay evenly busy: N/4·R, the factor of four being the four I/Os per parity write. RAID-5 has almost replaced RAID-4, except where workloads are known to do only large writes.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c38-small" role="img" aria-label="The small-write problem: on RAID-4, writes to blocks 4 and 13 both need the parity disk, so they serialise there; on RAID-5, writes to blocks 1 and 10 touch disjoint disks and run in parallel"></svg></div>
+<figcaption><b>Figure 4.</b> The book's two examples. On RAID-4, both writes must read and write the one parity disk. On RAID-5, their parity blocks are on different disks, so they don't collide.</figcaption>
+</figure>
+
+<h2 id="c38-cmp-s">RAID comparison: a summary</h2>
+<p class="sub">Pick by what matters most.</p>
+<figure class="panel">
+<div class="ctl"><label>Disks N <input type="range" id="c38-n" min="2" max="16" step="1" value="4"> <output id="c38-nv">4</output></label>
+<span class="grp-b" role="group" aria-label="Workload"><button class="btn" data-c38w="sr" aria-pressed="false">Seq. read</button><button class="btn" data-c38w="sw" aria-pressed="false">Seq. write</button><button class="btn" data-c38w="rr" aria-pressed="false">Rand. read</button><button class="btn" data-c38w="rw" aria-pressed="true">Rand. write</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c38-thr" role="img" aria-label="Bar chart of throughput for RAID-0, RAID-1, RAID-4 and RAID-5 under the chosen workload and number of disks, using the book's formulas with S of 47.6 MB/s and R of 0.98 MB/s, plus capacity and failures tolerated"></svg></div>
+<p class="log" id="c38-tlog" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> The book's comparison table as numbers, with S and R from its example disk. Random writes show the parity penalty most clearly: RAID-4 is stuck at R/2 however many disks you add.</figcaption>
+</figure>
+<p>These figures simplify some things. Mirrored writes wait for the longer of two seeks, so random writes are slightly worse than the formula, and parity updates incur extra positioning. But they capture the trade-offs. For pure performance with no care for reliability, stripe. For random I/O performance plus reliability, mirror, paying in capacity. For capacity plus reliability, use RAID-5, paying in small-write performance. And if the workload is always sequential and capacity matters most, RAID-5 again.</p>
+<p>Still to discuss: Levels 2 and 3 from the original taxonomy, and Level 6 for multiple failures. Then there are <b>hot spares</b>, performance during failure and reconstruction, more realistic fault models (Chapter 44), and software RAID. Choosing a level and its parameters (chunk size, number of disks) for a workload is still more art than science.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>A RAID transparently turns many disks into one bigger, faster, more reliable disk, mapping logical blocks to physical I/Os.</li>
+<li>Judge it on capacity, reliability (fail-stop failures tolerated) and performance (latency, and sequential S versus random R throughput).</li>
+<li>RAID-0 stripes: N·B capacity, N·S and N·R throughput, no fault tolerance.</li>
+<li>RAID-1 mirrors: N·B/2 capacity, survives one failure, random reads N·R, writes at half speed. Multi-disk writes need a write-ahead log (in NVRAM) for consistency.</li>
+<li>RAID-4 adds an XOR parity disk: (N−1)·B capacity, but small writes cost 4 I/Os and serialise on the parity disk (R/2).</li>
+<li>RAID-5 rotates the parity: random writes scale as N/4·R, so it has largely replaced RAID-4.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../interlude-files-and-directories/">Chapter 39: Files and directories</a>: the file-system API.</p>
+<footer class="chapter-source">A standalone summary of Chapter 38 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figures 2 and 5 are interactive.</footer>

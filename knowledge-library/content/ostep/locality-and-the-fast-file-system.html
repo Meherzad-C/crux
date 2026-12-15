@@ -1,0 +1,85 @@
+<header class="reading-title">
+<p class="kick">Part III · Persistence · Chapter 41 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 41</span>Locality and the Fast File System</h1>
+<p class="lead">The original UNIX file system was simple and treated the disk like random-access memory, so it delivered as little as 2% of the disk's bandwidth. Berkeley's <b>Fast File System</b> (FFS) kept the same API but made the implementation <b>disk-aware</b>. It splits the disk into <b>cylinder groups</b>, each a small file system, and places related things together: a file's inode with its data, and files with their directory. Large files are spread in big chunks, small files get sub-blocks, and long names, symlinks and atomic rename made it more usable.</p>
+<p class="meta">About 12 minutes to read · 5 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c41-groups" role="img" aria-label="Top: the old UNIX file system, one superblock, one inode region and one data region for the whole disk. Bottom: FFS divides the disk into cylinder groups, each with its own copy of the superblock, an inode bitmap, a data bitmap, inodes and data blocks"></svg></div>
+<figcaption><b>Figure 1.</b> Old UNIX layout against FFS. Each FFS group carries its own superblock copy (for reliability), bitmaps, inodes and data, so a file's inode, its data and its directory's neighbours can all sit within a short seek of each other.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c41-prob-s">The problem</a>
+<a href="#c41-org-s">Cylinder groups</a>
+<a href="#c41-pol-s">Placement policies</a>
+<a href="#c41-big-s">The large-file exception</a>
+<a href="#c41-misc-s">Other innovations</a>
+</nav>
+
+<h2 id="c41-prob-s">The problem: poor performance</h2>
+<p class="sub">Disk-oblivious placement, fragmentation, tiny blocks.</p>
+<p>Ken Thompson's first UNIX file system had a superblock (volume size, inode count, a pointer to a free list), an inode region and data blocks. It delivered files and a directory hierarchy, a big advance over clumsy record-based storage. But Kirk McKusick and colleagues measured its performance at as little as 2% of disk bandwidth, and it got worse with age. Files' data blocks were often far from their inodes. The free list grew scattered, so new files were spread around the disk. And 512-byte blocks meant a positioning cost for very little data.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c41-frag" role="img" aria-label="Fragmentation: four two-block files A, B, C and D are laid out contiguously; deleting B and D leaves two separate two-block holes; a new four-block file E is split across them, so reading E needs a seek in the middle"></svg></div>
+<figcaption><b>Figure 2.</b> How fragmentation happens. After B and D are deleted, the free space is two separate holes, and file E is split between them, so reading it sequentially needs a seek. Defragmentation tools exist to undo exactly this.</figcaption>
+</figure>
+<p>The crux: <b>how can file-system structures and allocation policies be organised to improve performance, making the file system "disk aware"?</b></p>
+
+<h2 id="c41-org-s">Organising structure: the cylinder group</h2>
+<p class="sub">Small file systems placed side by side.</p>
+<p>A <b>cylinder</b> is the set of tracks at the same distance from the centre on every surface. FFS groups N consecutive cylinders into a <b>cylinder group</b>. Modern drives hide their geometry, so ext2, ext3 and ext4 use <b>block groups</b>, consecutive ranges of the logical address space, instead. Either way, two files in the same group can be accessed one after the other without a long seek. Each group holds a superblock copy (so a corrupt one doesn't stop mounting), an inode bitmap and a data bitmap (which also make it easy to find large free chunks), an inode region and data blocks. Creating a one-block file such as /foo/bar.txt touches at least the inode bitmap, the new inode, the data bitmap and the data block, plus the parent directory's data and inode.</p>
+
+<h2 id="c41-pol-s">Policies: how to allocate files and directories</h2>
+<p class="sub">Keep related things together, unrelated things apart.</p>
+<p>The basic mantra is to <b>keep related stuff together</b>, and its corollary, keep unrelated stuff far apart. FFS's simple heuristics:</p>
+<ul>
+<li><b>Directories</b>: put a new directory in a group with few directories (to balance them) and many free inodes (room for its future files).</li>
+<li><b>Files</b>: put a file's data blocks in the same group as its inode, and put files in the same group as their directory. /dir1/1.txt, 2.txt and 3.txt land near each other; /dir99/4.txt lands elsewhere.</li>
+</ul>
+<p>These are common sense rather than the product of extensive traffic studies (CS standing for common sense, as the authors joke), but traces support them. In the SEER traces, about 7% of opens were of the file opened just before, and nearly 40% were of that file or one in the same directory. Another 25% or so were two steps away, as in proj/src/foo.c followed by proj/obj/foo.o. Randomly reordered traces show much less of this <b>namespace locality</b>.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Allocator"><button class="btn" data-c41a="naive" aria-pressed="false">First free block</button><button class="btn" data-c41a="ffs" aria-pressed="true">FFS heuristics</button></span>
+<span class="grp-b" role="group" aria-label="Large-file exception"><button class="btn" data-c41x="0" aria-pressed="false">No large-file rule</button><button class="btn" data-c41x="1" aria-pressed="true">Large-file exception</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c41-alloc" role="img" aria-label="Eight block groups of 12 blocks each, showing where directories /a and /b, small files in them, and one large file end up under the chosen allocator, and how many groups each directory's files span"></svg></div>
+<p class="log" id="c41-alog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> A small workload (with some earlier churn) placed by two allocators. First-free scatters each file and its neighbours across whatever holes come first. FFS keeps each directory's files in one group. Without the large-file rule, the 24-block file fills /a's group and pushes /a's later files out; with it, the file is spread in chunks.</figcaption>
+</figure>
+
+<h2 id="c41-big-s">The large-file exception</h2>
+<p class="sub">Spread big files in big chunks.</p>
+<p>Following the rules strictly, one large file would fill its group (and maybe more), leaving no room for related files. So FFS puts the first part of a large file (the 12 direct blocks) in the inode's group, then places each later chunk in a different group, chosen for low utilisation. Spreading a file hurts sequential reads, unless the chunks are big enough that transfer time dominates seek time: <b>amortization</b>. With 10 ms average positioning and 40 MB/s transfer, 50% of peak needs 409.6 KB per seek, 90% needs about 3.69 MB, and 99% needs 40.6 MB. FFS didn't calculate this. It simply put each indirect block and the 1,024 blocks it points to (4 MB with 4 KB blocks) in a new group. Since transfer rates improve much faster than seek and rotation, chunks must keep getting bigger to amortize positioning.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c41-amort" role="img" aria-label="Chunk size needed against the percentage of peak bandwidth achieved, for 10 ms positioning time and 40 MB/s transfer, on a log scale: about 410 KB for 50 percent, 3.69 MB for 90 percent, 40.6 MB for 99 percent"></svg></div>
+<figcaption><b>Figure 4.</b> How big must chunks be? To get a fraction f of peak bandwidth, the transfer per chunk must take f/(1 − f) times the positioning time. The curve shoots up as f approaches 100%.</figcaption>
+</figure>
+
+<h2 id="c41-misc-s">A few other things about FFS</h2>
+<p class="sub">Sub-blocks, parameterization, and usability.</p>
+<p>Many files then were about 2 KB, so 4 KB blocks could waste half the disk to <b>internal fragmentation</b>. FFS introduced 512-byte <b>sub-blocks</b>: a 1 KB file takes two. When a file reaches 4 KB, FFS copies its sub-blocks into a full block and frees them. That copying is costly, so the C library buffered writes and issued them in 4 KB chunks, which usually avoided sub-blocks altogether.</p>
+<p>Disks then needed close CPU control. Reading a file stored in consecutive sectors, FFS would finish block 0 and issue block 1 too late: block 1 had already passed under the head, costing a full rotation. <b>Parameterization</b> measured each disk and laid files out skipping sectors (every other one, say) so the next request arrived in time. That still delivers only about half the bandwidth, since each track must be passed twice. Modern disks avoid the problem by reading whole tracks into their <b>track buffer</b>.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c41-param" role="img" aria-label="Two tracks of 12 sectors: standard placement numbers file blocks 0 to 11 consecutively; parameterized placement interleaves them, 0 then a gap then 1, so that after reading one block the host has time to request the next before it passes under the head"></svg></div>
+<figcaption><b>Figure 5.</b> Standard against parameterized placement, after the book's figure. Leaving a gap between consecutive blocks gave the slow host time to issue the next read.</figcaption>
+</figure>
+<p>The authors' tip: <b>make the system usable</b>. FFS added long file names (instead of a fixed 8 characters), <b>symbolic links</b> (aliases to directories or across volumes, which hard links can't do) and an atomic <b>rename()</b>. These are hard to publish a research paper about, but they won users. FFS was a watershed: it showed that file management is among an OS's most interesting problems, and ext2 and ext3 are its direct descendants. Every modern file system follows its main lesson: <b>treat the disk like it's a disk</b>.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>The original UNIX FS ignored disk geometry: scattered data, fragmentation and tiny blocks gave about 2% of disk bandwidth.</li>
+<li>FFS keeps the API and divides the disk into cylinder (block) groups, each with superblock copy, bitmaps, inodes and data.</li>
+<li>Keep related stuff together: a directory goes in a group with few directories and many free inodes; a file's data goes with its inode; files go with their directory. Traces show this namespace locality.</li>
+<li>Large files are spread in big chunks (one indirect block's worth, 4 MB) so seeks are amortized by long transfers.</li>
+<li>Sub-blocks for small files, parameterized interleaving for old disks, plus long names, symlinks and atomic rename.</li>
+<li>The lasting lesson: treat the disk like a disk.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../crash-consistency-fsck-and-journaling/">Chapter 42: Crash consistency: FSCK and journaling</a>: surviving power loss mid-update.</p>
+<footer class="chapter-source">A standalone summary of Chapter 41 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 3 is an interactive toy model.</footer>

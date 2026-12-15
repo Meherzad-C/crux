@@ -1,0 +1,106 @@
+<header class="reading-title">
+<p class="kick">Part II · Graph algorithms · Chapter 12 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 12</span>Graph traversal</h1>
+<p class="lead">Two algorithms underpin almost everything in Part II. Both start at one node and visit everything reachable from it, in O(n + m) time; they differ only in the order. Depth-first search dives down one path as far as it can, then backs up. Breadth-first search spreads out in rings, so it visits nodes in order of distance and finds shortest paths in unweighted graphs. With them come quick tests for connectivity, cycles and bipartiteness.</p>
+<p class="meta">About 11 minutes to read · 4 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl">
+<span class="grp-b" role="group" aria-label="Algorithm"><button class="btn" data-c12a="dfs" aria-pressed="true">Depth-first</button><button class="btn" data-c12a="bfs" aria-pressed="false">Breadth-first</button></span>
+<span class="grp-b"><button class="btn" id="c12-back">◂ Back</button><button class="btn go" id="c12-step">Step ▸</button><button class="btn" id="c12-reset">Reset</button></span>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c12-trav" role="img" aria-label="A six-node graph being traversed from node 1, with visited nodes, the current node, the order of visits and the contents of the stack or queue" viewBox="0 0 680 290"></svg></div>
+<p class="log" id="c12-log" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> The same graph searched both ways from node 1. Depth-first follows one path (the stack is the current path) and backs up when it gets stuck. Breadth-first processes a first-in, first-out queue, so it finishes all nodes at distance 1 before any at distance 2. The small numbers show visit order (DFS) or distance from node 1 (BFS). Blue edges are the ones used to discover each node.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c12-dfs">Depth-first search</a>
+<a href="#c12-bfs">Breadth-first search</a>
+<a href="#c12-grid-s">Grids</a>
+<a href="#c12-conn">Connectivity</a>
+<a href="#c12-cyc-s">Cycles</a>
+<a href="#c12-bip">Bipartiteness</a>
+</nav>
+
+<h2 id="c12-dfs">Depth-first search: follow a path, then back up</h2>
+<p class="sub">Five lines of recursion.</p>
+<p><b>Depth-first search</b> (DFS) keeps going along one path as long as it finds unvisited nodes. When every neighbour of the current node has been seen, it returns to the previous node and tries its remaining neighbours. A <code>visited</code> array ensures each node is processed once. In Figure 1, starting at 1 the search goes to 2, then 3, then 6, then 5, and only after backing out of that whole branch does it reach 4.</p>
+<div class="pre"><pre tabindex="0"><code><span class="k">void</span> dfs(<span class="k">int</span> v) {
+    <span class="k">if</span> (seen[v]) <span class="k">return</span>;
+    seen[v] = <span class="k">true</span>;                  <span class="c">// process v here</span>
+    <span class="k">for</span> (<span class="k">int</span> u : adj[v]) dfs(u);
+}</code></pre></div>
+<p><b>Cost.</b> Every node is entered once, and every edge is looked at once from each end, so DFS runs in O(n + m). That's linear in the size of the graph: you can't do better, since you have to read the graph. The call stack does the bookkeeping. On very deep graphs, such as a path of 10<sup>6</sup> nodes, recursion can overflow the stack, and an explicit stack is the remedy.</p>
+
+<h2 id="c12-bfs">Breadth-first search: ring by ring</h2>
+<p class="sub">A queue gives distances in unweighted graphs.</p>
+<p><b>Breadth-first search</b> (BFS) visits nodes in increasing order of distance (number of edges) from the start: first everything one edge away, then everything two edges away, and so on. That makes it the tool for shortest paths when all edges count the same. Laaksonen notes it is a little harder to write than DFS because the search jumps between different parts of the graph, and a <b>queue</b> handles that. Pop the front node, and for each unvisited neighbour mark it, set its distance to the popped node's distance + 1, and push it on the back.</p>
+<div class="pre"><pre tabindex="0"><code>seen[s] = <span class="k">true</span>; dist[s] = 0; q.push(s);
+<span class="k">while</span> (!q.empty()) {
+    <span class="k">int</span> v = q.front(); q.pop();
+    <span class="k">for</span> (<span class="k">int</span> u : adj[v]) {
+        <span class="k">if</span> (seen[u]) <span class="k">continue</span>;
+        seen[u] = <span class="k">true</span>; dist[u] = dist[v] + 1; q.push(u);
+    }
+}</code></pre></div>
+<p>Because the queue always holds nodes of distance d followed by nodes of distance d + 1, never anything else, the first time a node is reached is via a shortest path. In the book's example the distances from node 1 come out as 0, 1, 2, 1, 2, 3 for nodes 1–6. Mark a node as seen when it is <i>pushed</i>, not when it's popped, or it may be queued several times. Like DFS, BFS is O(n + m).</p>
+
+<h2 id="c12-grid-s">The most common BFS: a grid</h2>
+<p class="sub">Squares are nodes, sides are edges.</p>
+<p>Contest problems love mazes. Each open square is a node; each pair of side-sharing open squares is an edge; BFS from the start labels every square with its distance. To recover a shortest path, remember for each square which square discovered it and walk back from the target. No adjacency lists are needed, since neighbours are just the four directions.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b"><button class="btn" id="c12-gclear">Clear walls</button><button class="btn" id="c12-grand">Random maze</button></span><span data-appearance="control-hint">Click squares to add or remove walls.</span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c12-grid" role="img" aria-label="A grid maze with walls; every reachable square shows its BFS distance from S, and a shortest path from S to T is highlighted"></svg></div>
+<p class="log" id="c12-glog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> BFS on a grid. Every open square reachable from S shows its distance; the red squares are one shortest route to T, found by walking back through the squares that discovered each other. Wall off T completely and the search reports it unreachable.</figcaption>
+</figure>
+
+<h2 id="c12-which">Which search, when?</h2>
+<p class="sub">Both visit the same nodes; pick by the order you need.</p>
+<div class="trio">
+<div><b>Use BFS for distances</b>Fewest edges, fewest moves, fewest steps in a maze: anything where "nearest first" matters. DFS reaches nodes by arbitrary long detours, so its discovery order says nothing about distance.</div>
+<div><b>Use DFS for structure</b>Reachability, components, cycles, and the more advanced work in later chapters (topological sorting, strongly connected components, subtree sizes) all rely on the moment DFS <i>finishes</i> a node, which BFS has no equivalent for.</div>
+<div><b>Either for yes/no</b>"Can I get from a to b?" or "is the graph connected?" Both are O(n + m); Laaksonen's habit is DFS, simply because it's shorter to type.</div>
+</div>
+<p>A handy BFS variation: if the search should start from <i>several</i> places at once (the nearest hospital to every town, or the time for fire to reach each square), push all the sources into the queue with distance 0 before the loop starts. This <b>multi-source BFS</b> still runs in O(n + m) and gives each node its distance to the nearest source, without running one search per source.</p>
+
+<h2 id="c12-conn">Connectivity and components</h2>
+<p class="sub">One search per component.</p>
+<p>The book now uses traversal to test graph properties, assuming an undirected graph; either search works, and DFS is usually chosen because it's shorter to write. A graph is <b>connected</b> if a search from any node reaches all n nodes. To find every <b>component</b>, loop over the nodes and start a new search from each node not yet visited. Each search marks exactly one component, and all of them together still cost O(n + m).</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c12-comp" role="img" aria-label="A graph with eight nodes split into three components, each coloured by the search that found it, numbered in the order the searches started" viewBox="0 0 680 220"></svg></div>
+<figcaption><b>Figure 3.</b> Labelling components. The loop starts a search at node 1 (finds {1, 2, 3}), then at the first unvisited node 4 (finds {4, 5, 6, 7}), then at 8 (finds just {8}). Three searches, three components.</figcaption>
+</figure>
+
+<h2 id="c12-cyc-s">Finding a cycle</h2>
+<p class="sub">An already-visited neighbour that isn't your parent.</p>
+<p>During a search of an undirected graph, if the current node has a neighbour that is already visited and is not the node we just came from, the graph has a cycle. For example, after moving 1 → 2 → 3 → 5, node 5 sees node 2, which is visited and isn't 5's parent, so 2 → 3 → 5 → 2 is a cycle. A counting argument gives an even simpler test: a component with c nodes and no cycle is a tree and has exactly c − 1 edges, so any component with c or more edges must contain a cycle. (Directed graphs need a different test, covered in Chapter 16.)</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c12-cyc" role="img" aria-label="Depth-first search from node 1 goes to 2, 3 and 5; at node 5 the neighbour 2 is already visited and is not 5's parent, revealing the cycle 2, 3, 5" viewBox="0 0 680 250"></svg></div>
+<figcaption><b>Figure 4.</b> Cycle detection during DFS. Blue edges are the path the search has taken: 1 → 2 → 3 → 5. From node 5, the edge back to 2 (red) leads to a node that is already visited and is not 5's parent (3), so 2 → 3 → 5 → 2 is a cycle. Edges to the parent don't count, since every undirected edge would otherwise look like a cycle.</figcaption>
+</figure>
+
+<h2 id="c12-bip">Checking bipartiteness</h2>
+<p class="sub">Alternate two colours and look for a clash.</p>
+<p>Colour the start node blue, its neighbours red, their neighbours blue, and so on during the search. If an edge ever joins two nodes of the same colour, the graph isn't bipartite; otherwise the search has produced a valid two-colouring (Chapter 11's Figure 3 runs exactly this). It always works because with two colours the start node's colour forces every other colour in its component, and which colour you start with makes no difference. Contrast this with three colours: deciding whether a graph can be coloured with k = 3 colours is NP-hard, with no efficient algorithm known.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>DFS: recursion plus a visited array; dives deep, then backtracks. O(n + m).</li>
+<li>BFS: a queue; visits nodes by distance, so it gives shortest paths in unweighted graphs. O(n + m).</li>
+<li>Mark nodes when they enter the queue, not when they leave it.</li>
+<li>Grids are graphs: BFS over the four neighbours, with parent pointers to rebuild the path.</li>
+<li>Components: start a new search from each unvisited node.</li>
+<li>Undirected cycle: a visited neighbour that isn't the parent, or a component with c nodes and ≥ c edges.</li>
+<li>Bipartite: alternate two colours and look for a same-colour edge.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../shortest-paths/">Chapter 13: Shortest paths</a>, for when edges have different lengths: Bellman–Ford, Dijkstra and Floyd–Warshall.</p>
+<footer class="chapter-source">A standalone summary of Chapter 12 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams and original code examples. Figures 1 and 2 are interactive.</footer>

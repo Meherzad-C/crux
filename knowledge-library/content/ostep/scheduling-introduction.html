@@ -1,0 +1,86 @@
+<header class="reading-title">
+<p class="kick">Part I · Virtualization · Chapter 7 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 7</span>Scheduling: introduction</h1>
+<p class="lead">With the mechanism in place, the question becomes policy: <b>which</b> job should run next? The chapter starts from an absurdly simple world and removes its assumptions one at a time. Each removal breaks the current policy and motivates a better one: FIFO, then shortest job first, then shortest time-to-completion first, then round robin. Two metrics pull in opposite directions: <b>turnaround time</b> rewards finishing short jobs fast, and <b>response time</b> rewards starting everyone quickly.</p>
+<p class="meta">About 12 minutes to read · 4 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-assume" role="img" aria-label="The five workload assumptions and what relaxing each leads to: equal run times leads from FIFO to SJF; simultaneous arrival leads to STCF; run to completion is dropped via preemption; no I/O leads to overlapping I/O with computation; known run times leads to the multi-level feedback queue of the next chapter"></svg></div>
+<figcaption><b>Figure 1.</b> The chapter's plan. Start with five unrealistic assumptions about the <b>workload</b>, then relax them one by one. The last, that the scheduler knows how long each job will run, is the most unrealistic, and it takes the next chapter to remove.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c7-metric-s">Assumptions and metrics</a>
+<a href="#c7-fifo-s">FIFO</a>
+<a href="#c7-sjf-s">SJF and STCF</a>
+<a href="#c7-rr-s">Response time and RR</a>
+<a href="#c7-sim-s">Try the policies</a>
+<a href="#c7-io-s">I/O and no oracle</a>
+</nav>
+
+<h2 id="c7-metric-s">Assumptions and a first metric</h2>
+<p class="sub">An idealised workload, and turnaround time.</p>
+<p>Scheduling predates computers: its first ideas came from operations management, where assembly lines face the same problems. The crux: <b>how do we think about scheduling policies: what assumptions, what metrics, what basic approaches?</b> The book begins with five assumptions about the processes, or <b>jobs</b>: (1) each runs for the same time, (2) all arrive at once, (3) once started each runs to completion, (4) they only use the CPU, no I/O, and (5) each one's run time is known. The last would make the scheduler omniscient.</p>
+<p>The first metric is <b>turnaround time</b>: completion time minus arrival time. While all jobs arrive at 0, turnaround equals completion time. Turnaround is a <i>performance</i> metric. Its usual rival is <b>fairness</b> (Jain's fairness index is one measure), and the two often conflict: a scheduler can boost performance by starving a few jobs.</p>
+
+<h2 id="c7-fifo-s">First in, first out</h2>
+<p class="sub">Simple, and fine until jobs differ in length.</p>
+<p><b>FIFO</b> (or first come, first served) runs jobs in arrival order. With three 10-second jobs A, B and C, they finish at 10, 20 and 30: average turnaround 20. Now drop assumption 1. If A needs 100 seconds and B and C need 10 each, B and C sit behind A and the average jumps to 110 seconds: (100 + 110 + 120) / 3. This is the <b>convoy effect</b>: short consumers of a resource queue behind a heavyweight one, like a single grocery line behind someone with three full carts.</p>
+
+<h2 id="c7-sjf-s">Shortest job first, then preemption</h2>
+<p class="sub">SJF fixes convoys when jobs arrive together; STCF fixes late arrivals.</p>
+<p><b>Shortest job first</b> (SJF), an idea borrowed from operations research, runs the shortest job, then the next shortest, and so on. In the same example it runs B and C first: (10 + 20 + 120) / 3 = 50, better than half of FIFO's 110. With simultaneous arrivals SJF is provably optimal for average turnaround. That's the principle behind every "ten items or fewer" checkout lane.</p>
+<p>Drop assumption 2: A arrives at 0, and B and C arrive at 10. SJF is <b>non-preemptive</b>: it has already started A, so B and C still wait, and the average is about 103.33 seconds. Old batch systems ran jobs to completion. Virtually all modern schedulers are <b>preemptive</b>, using the timer interrupt and context switch from Chapter 6. So drop assumption 3 too. <b>Shortest time-to-completion first</b> (STCF, or preemptive SJF) re-decides whenever a job arrives: it runs whichever job has the least time <i>remaining</i>. It preempts A at 10, runs B and C, and resumes A: (120 + 10 + 20) / 3 = 50, again optimal under these assumptions.</p>
+
+<h2 id="c7-rr-s">A new metric: response time, and round robin</h2>
+<p class="sub">Interactive users don't want to wait for a whole job.</p>
+<p>If job lengths were known, jobs used only the CPU, and turnaround were the only metric, STCF would be enough, and for early batch systems it was. Time-shared machines brought users at terminals, and with them <b>response time</b>: the time from arrival to the <i>first</i> time the job is scheduled. In the late-arrival example STCF gives responses of 0, 0 and 10. With three jobs arriving together, the third waits for both others to finish completely. Imagine typing and waiting ten seconds for a character to appear.</p>
+<p><b>Round robin</b> (RR, or time-slicing) runs each job for a <b>time slice</b> (a <i>scheduling quantum</i>), then moves to the next job in the queue, cycling until all finish. The slice must be a multiple of the timer-interrupt period: with a 10 ms timer, slices of 10, 20, 30 ms and so on. For three 5-second jobs and a 1-second slice, RR's average response is 1 second, against SJF's 5.</p>
+<p>The slice length is a trade-off. Shorter means better response, but switching has a cost. Part of it is saving and restoring registers. Much more is the state a running program builds up in caches, TLBs and branch predictors, which a switch flushes. A longer slice <b>amortizes</b> that fixed cost (Figure 3).</p>
+<p>RR's weak spot is turnaround. Those three 5-second jobs finish at 13, 14 and 15, an average of 14, against SJF's 10. Stretching every job out is nearly the worst possible thing for turnaround, often worse than FIFO. More generally, any <b>fair</b> policy that divides the CPU evenly over short intervals does badly on turnaround. You can be unfair and finish short jobs early, or fair and responsive, not both: the authors call it a case of not having your cake and eating it too.</p>
+
+<h2 id="c7-sim-s">Try the policies</h2>
+<p class="sub">The chapter's examples, recomputed.</p>
+<figure class="panel">
+<div class="ctl">
+<label>Workload <select id="c7-wl"><option value="0">A, B, C: 10 s each</option><option value="1" selected>A 100 s; B, C 10 s</option><option value="2">A 100 s; B, C 10 s arriving at t = 10</option><option value="3">A, B, C: 5 s each</option></select></label>
+<span class="grp-b" role="group" aria-label="Policy"><button class="btn" data-c7p="fifo" aria-pressed="true">FIFO</button><button class="btn" data-c7p="sjf" aria-pressed="false">SJF</button><button class="btn" data-c7p="stcf" aria-pressed="false">STCF</button><button class="btn" data-c7p="rr" aria-pressed="false">RR</button></span>
+<label>RR slice <input type="range" id="c7-q" min="1" max="10" value="1"> <output id="c7-qv">1 s</output></label>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-gantt" role="img" aria-label="Gantt chart of when each job runs on the CPU under the chosen policy, with turnaround and response times"></svg></div>
+<p class="log" id="c7-log" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> A small scheduler simulator. Pick a workload and a policy. The table shows each job's completion, turnaround and first-run times. The numbers match the book's: FIFO 110 versus SJF 50 on the long-A workload, SJF 103.33 versus STCF 50 with late arrivals, and RR's response of 1 against SJF's 5 on the equal 5-second jobs.</figcaption>
+</figure>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-amort" role="img" aria-label="Bar chart of the share of time lost to context switching with a 1 ms switch cost: 50 percent with a 1 ms slice, 17 percent at 5 ms, 9 percent at 10 ms, 2 percent at 50 ms, 1 percent at 100 ms"></svg></div>
+<figcaption><b>Figure 3.</b> Amortization. With a 1 ms switch cost, a 10 ms slice wastes about a tenth of the CPU on switching, and a 100 ms slice wastes about 1%. Longer slices save switching cost but hurt response time. The general tip: when an operation has a fixed cost, do it less often.</figcaption>
+</figure>
+
+<h2 id="c7-io-s">Adding I/O, and losing the oracle</h2>
+<p class="sub">Treat each CPU burst as a job; then admit that run times are unknown.</p>
+<p>Drop assumption 4: real programs do I/O. A program with no input always produces the same output, and one with no output is a tree falling in an empty forest. When a job starts I/O it blocks, possibly for milliseconds, so the scheduler should run something else. When the I/O completes, an interrupt fires and the OS moves the job from blocked to ready, and possibly runs it right away.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-io" role="img" aria-label="Two timelines. Top: A's five CPU bursts interleaved with idle CPU during its I/Os, then B runs, ending at 140 ms. Bottom: B's work fills the CPU during each of A's I/Os, finishing at 100 ms"></svg></div>
+<figcaption><b>Figure 4.</b> Overlap. A alternates 10 ms of CPU with 10 ms of I/O, five times; B needs 50 ms of CPU. Running A and then B leaves the CPU idle during A's I/Os. Treating each of A's 10 ms bursts as a separate job lets STCF pick A's burst whenever one is ready (it's shorter than B) and run B during the I/O. Both devices stay busy and everything finishes 40 ms sooner.</figcaption>
+</figure>
+<p>Treating each CPU burst as an independent job means interactive (I/O-heavy) processes run often, while CPU-bound ones soak up the gaps. The general tip is <b>overlap</b>: start a slow operation, then do other work while it completes.</p>
+<p>That leaves assumption 5, the worst one: a general-purpose OS usually knows almost nothing about how long a job will run. How can a scheduler behave like SJF or STCF without that knowledge, while also getting RR's good response time? The answer, next chapter, is to use the recent past to predict the future.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Turnaround = completion − arrival; response = first run − arrival. They pull in opposite directions.</li>
+<li>FIFO suffers the convoy effect when a long job arrives first.</li>
+<li>SJF is optimal for turnaround if jobs arrive together; STCF (preemptive SJF) is optimal when they arrive at different times.</li>
+<li>Round robin gives excellent response time and terrible turnaround; any fair policy pays in turnaround.</li>
+<li>Time slices trade responsiveness against context-switch cost, which a longer slice amortizes.</li>
+<li>Treat each CPU burst as a job to overlap I/O with computation. Real schedulers don't know run times, which motivates MLFQ.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../scheduling-the-multi-level-feedback-queue/">Chapter 8: The multi-level feedback queue</a>: learning job lengths by watching jobs run.</p>
+<footer class="chapter-source">A standalone summary of Chapter 7 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 2 is in the spirit of the book's scheduler.py homework.</footer>

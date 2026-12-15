@@ -1,0 +1,103 @@
+<header class="reading-title">
+<p class="kick">Part III · Persistence · Chapter 44 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 44</span>Data integrity and protection</h1>
+<p class="lead">Disks don't only fail whole. They also fail partially: a <b>latent sector error</b> makes a block unreadable, and <b>block corruption</b> silently returns the wrong bits. LSEs announce themselves and are fixed from redundancy. Corruption must first be <b>detected</b>, with a <b>checksum</b> stored alongside the data and rechecked on every read. Extra fields catch stranger faults: a <b>physical ID</b> for misdirected writes, and a checksum kept in the parent (as ZFS does) for lost writes. <b>Scrubbing</b> checks the data nobody reads.</p>
+<p class="meta">About 12 minutes to read · 5 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c44-freq" role="img" aria-label="Share of drives with at least one latent sector error or one corruption over about three years across 1.5 million drives: cheap drives 9.40 percent LSE and 0.50 percent corruption; costly drives 1.40 percent LSE and 0.05 percent corruption"></svg></div>
+<figcaption><b>Figure 1.</b> How common are partial failures? Bairavasundaram and colleagues followed over 1.5 million drives for about three years. Costly (SCSI, FibreChannel) drives are about ten times better than cheap (SATA) ones, but neither is safe to ignore.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c44-modes-s">Disk failure modes</a>
+<a href="#c44-lse-s">Handling LSEs</a>
+<a href="#c44-ck-s">Checksums</a>
+<a href="#c44-use-s">Layout and use</a>
+<a href="#c44-odd-s">Misdirected and lost writes</a>
+<a href="#c44-cost-s">Scrubbing and overheads</a>
+</nav>
+
+<h2 id="c44-modes-s">Disk failure modes</h2>
+<p class="sub">From fail-stop to fail-partial.</p>
+<p>The crux: <b>how can storage systems make sure data read back is the data written, with low space and time overheads?</b> Early RAID assumed <b>fail-stop</b> disks: wholly working, or obviously dead. Real disks follow a <b>fail-partial</b> model: they can still die entirely, but a seemingly healthy disk may also fail on single blocks.</p>
+<ul>
+<li><b>Latent sector errors</b>: a damaged sector (from a head touching the surface, say) or bits flipped by cosmic rays. The drive's in-disk <b>error-correcting codes</b> (ECC) detect, and sometimes fix, bad bits. When they can't, the disk returns an error. That's a non-silent failure.</li>
+<li><b>Corruption</b>: buggy firmware writes a block to the wrong place, or a faulty bus mangles data before it reaches the disk. The ECC is happy, because the disk faithfully stores the wrong bits. That's a <b>silent fault</b>.</li>
+</ul>
+<p>The studies found that error rates rise in a drive's second year, that LSEs increase with disk size and cluster in space and time, that disks with one LSE tend to get more, and that most were found by scrubbing. Corruption varies widely between models, is not independent across disks in a RAID, and correlates only weakly with LSEs.</p>
+
+<h2 id="c44-lse-s">Handling latent sector errors</h2>
+<p class="sub">Easy to detect; recover from redundancy.</p>
+<p>LSEs are easy because they're detected by definition: when a read fails, use the mirror copy or reconstruct from parity. But they changed RAID design. In RAID-4/5, rebuilding a failed disk means reading every other disk in the group, and an LSE on any of them leaves a block that can't be rebuilt. NetApp's <b>RAID-DP</b> keeps the equivalent of two parity disks so it can recover. The extra parity costs some write work, which the log-structured WAFL file system largely hides, and some space.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c44-rdp" role="img" aria-label="A RAID-4 group rebuilding a failed disk onto a hot spare by reading the same stripe from the surviving disks and parity; one surviving disk hits a latent sector error, so with single parity that stripe cannot be rebuilt, while a second parity disk as in RAID-DP allows it"></svg></div>
+<figcaption><b>Figure 2.</b> Full-disk failure plus an LSE during reconstruction. Single parity can rebuild one missing block per stripe, not two; a second parity lets the rebuild finish.</figcaption>
+</figure>
+
+<h2 id="c44-ck-s">Detecting corruption: the checksum</h2>
+<p class="sub">A small summary of a large block; stronger means slower.</p>
+<p>Once corruption is detected, recovery works as before: use another copy. Detection is the hard part. The main tool is the <b>checksum</b>, a function that summarises a block (say 4 KB) into a few bytes (say 4 or 8). Store it with the data; recompute and compare on read. Checksum functions trade strength against speed. The authors' tip: <b>there's no such thing as a free lunch</b>, from the bars that advertised free lunches to sell drinks.</p>
+<ul>
+<li><b>XOR</b> the block's words together. It's cheap, but it misses two flips in the same bit position of two different words.</li>
+<li><b>Addition</b> (two's complement, ignoring overflow) is fast and catches many changes, but not reordered or shifted data.</li>
+<li><b>Fletcher</b> (John G. Fletcher) keeps two running sums: s1 += d<sub>i</sub> and s2 += s1, both mod 255. It's almost as strong as a CRC, detecting all single- and double-bit errors and most burst errors.</li>
+<li><b>CRC</b>: treat the block as a huge binary number, divide by an agreed value k, keep the remainder. It's efficiently computed and widespread in networking.</li>
+</ul>
+<p>No checksum is perfect. Squeezing 4 KB into 8 bytes guarantees <b>collisions</b>, different blocks with the same checksum. The goal is to make them unlikely while staying cheap to compute.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Damage"><button class="btn" data-c44d="flip">Flip one bit</button><button class="btn" data-c44d="pair">Flip the same bit in two words</button><button class="btn" data-c44d="swap">Swap two words</button><button class="btn" data-c44d="reset">Restore block</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c44-lab" role="img" aria-label="A 16-byte block shown as four 4-byte words, with changed bytes highlighted, and a table of four checksums (XOR, addition, Fletcher-16, CRC-32), each with its stored value, its value recomputed now, and whether the damage is detected"></svg></div>
+<p class="log" id="c44-llog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> A checksum lab on a 16-byte toy block. Damage it in different ways and see which checksums notice. XOR and addition both miss reordered words; XOR misses paired flips. Fletcher and CRC-32 catch all three.</figcaption>
+</figure>
+
+<h2 id="c44-use-s">Checksum layout and use</h2>
+<p class="sub">Next to each block, or packed into a sector.</p>
+<p>Ideally, each block's checksum C(D) sits right beside it. Drive makers can format disks with <b>520-byte sectors</b>, leaving 8 bytes for the checksum. On ordinary disks, the file system packs n checksums into one sector followed by the n data blocks it covers. That works everywhere but costs more: overwriting D1 means reading the checksum sector, updating C(D1), and writing both sectors.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c44-lay" role="img" aria-label="Two checksum layouts: one checksum stored with each block, as in 520-byte sectors; or a sector of packed checksums C[D0] to C[D4] followed by blocks D0 to D4, so updating one block also rewrites the checksum sector"></svg></div>
+<figcaption><b>Figure 4.</b> Per-block checksums against packed checksum sectors. Packing works on any disk, at the price of one read and two writes per overwrite.</figcaption>
+</figure>
+<p>On a read, the client fetches the <b>stored checksum</b> C<sub>s</sub>(D), computes C<sub>c</sub>(D) over the data, and compares. Equal means the data is very likely fine. Unequal means corruption: use a redundant copy if there is one, or return an error. Detection is no magic bullet; with no other copy, the data is simply lost.</p>
+
+<h2 id="c44-odd-s">Misdirected writes and lost writes</h2>
+<p class="sub">Add who and where; keep a checksum upstream.</p>
+<p>A <b>misdirected write</b> puts correct data in the wrong place: block x lands at address y, on the same disk or another. Its checksum is valid for its contents, so a plain checksum doesn't notice. The fix is to store a <b>physical identifier</b> (disk number and block offset) with each checksum. Reading block 4 of disk 10 and finding "disk 10, block 7" exposes the fault. That's lots of redundant information, but redundancy is what makes detection possible.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c44-mis" role="img" aria-label="Disk 10 blocks: each block stores data, its checksum, and its physical ID. Block 4 holds data whose stored physical ID says disk 10 block 7, because a write meant for block 7 landed at 4; the checksum matches its contents but the ID mismatch reveals the misdirected write"></svg></div>
+<figcaption><b>Figure 5.</b> A misdirected write caught by a physical ID. The checksum alone says the block is fine; the ID says it's the wrong block.</figcaption>
+</figure>
+<p>A <b>lost write</b> is reported complete but never reaches the medium, leaving the old contents. The old block's checksum and physical ID both still match, so neither catches it. <b>Write verify</b> (read after write) does, at the cost of doubling write I/Os. ZFS instead stores each block's checksum in the inode or indirect block that points to it, so a lost data write leaves a mismatch. It fails only if both the data and its parent are lost.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Fault</th><th>Disk reports it?</th><th>What catches it</th></tr></thead>
+<tbody>
+<tr><td>Latent sector error</td><td>Yes, read error</td><td>Redundancy: mirror, parity, RAID-DP</td></tr>
+<tr><td>Corruption</td><td>No</td><td>Checksum stored with the block</td></tr>
+<tr><td>Misdirected write</td><td>No</td><td>Checksum plus physical ID</td></tr>
+<tr><td>Lost write</td><td>No (claims success)</td><td>Write verify, or checksum in the parent (ZFS)</td></tr>
+</tbody></table></div>
+
+<h2 id="c44-cost-s">Scrubbing and overheads</h2>
+<p class="sub">Check the data nobody reads; pay a little space and some CPU.</p>
+<p>Checksums are only checked when data is read, and most data is rarely read, so bit rot could eventually reach every copy. <b>Disk scrubbing</b> periodically reads every block and verifies its checksum, typically nightly or weekly. Space overhead is small: an 8-byte checksum per 4 KB block is 0.19% of the disk, plus brief memory use unless checksums are kept in memory too. Time overhead matters more. The CPU computes a checksum on every write and every read, so systems (network stacks too) combine copying and checksumming in one pass. Separately stored checksums and scrubbing add I/O, which careful layout and scheduling (the middle of the night) keep down. New devices will bring new failure modes; as the authors put it, time will tell.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Disks fail partially: latent sector errors (detected, unreadable) and silent corruption (wrong bits, ECC happy). Both are common enough to design for.</li>
+<li>Fix LSEs from redundancy; LSEs during RAID rebuild motivated double parity (RAID-DP).</li>
+<li>Detect corruption with checksums, from XOR and addition to Fletcher and CRC: stronger costs more, and collisions are always possible.</li>
+<li>Store checksums beside blocks (520-byte sectors) or packed; compare stored against computed on every read.</li>
+<li>A physical ID catches misdirected writes; write verify or a checksum in the parent (ZFS) catches lost writes.</li>
+<li>Scrub periodically; overhead is about 0.19% space plus CPU time.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../distributed-systems/">Chapter 47: Distributed systems</a>: when the parts that fail are whole machines and networks.</p>
+<footer class="chapter-source">A standalone summary of Chapter 44 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 3 is interactive.</footer>

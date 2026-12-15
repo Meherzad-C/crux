@@ -1,0 +1,120 @@
+<header class="reading-title">
+<p class="kick">Part I · Basic techniques · Chapter 4 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 4</span>Data structures</h1>
+<p class="lead">A data structure is a way of laying out data in memory, and choosing one is choosing which operations will be cheap. This chapter tours the C++ standard library's containers: vectors and strings, ordered and hashed sets and maps, iterators, bitsets, deques, stacks, queues and priority queues, plus one g++ extension that can answer "what's the k-th smallest?". It ends with a reminder that a simple sort can beat a clever structure by a factor of ten.</p>
+<p class="meta">About 13 minutes to read · 5 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-hero" role="img" aria-label="Choosing a container: if you need access by position use vector, or deque if both ends change; if you need lookup by value use set or map, unordered versions if order is not needed; if you only ever touch one end use stack, queue, or priority_queue for the largest element" viewBox="0 0 812 276"></svg></div>
+<figcaption><b>Figure 1.</b> Pick the container from the operations you need, not the other way round. Ordered structures (balanced trees) cost O(log n) per operation but keep elements sorted. Hashed ones are O(1) on average but unordered. The restricted containers on the right are faster because they promise less.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c4-vec">Dynamic arrays</a>
+<a href="#c4-set">Sets</a>
+<a href="#c4-map">Maps</a>
+<a href="#c4-it">Iterators</a>
+<a href="#c4-other">Bitset, deque, stack, queue</a>
+<a href="#c4-pq">Priority queue and indexed set</a>
+<a href="#c4-sort">Structures vs sorting</a>
+</nav>
+
+<p>The standard library should be your first stop: it is fast, correct and costs no implementation time. Later chapters build structures the library doesn't have, such as Fenwick trees, segment trees and union-find.</p>
+
+<h2 id="c4-vec">Vectors and strings: arrays that grow</h2>
+<p class="sub">Appending is O(1) on average even though the array sometimes has to move.</p>
+<p>A <b>dynamic array</b> can change size while the program runs. In C++ that's <code>vector</code>, which behaves almost exactly like an ordinary array: <code>push_back(x)</code> appends, <code>v[i]</code> reads or writes, <code>size()</code> counts, <code>back()</code> peeks at the last element and <code>pop_back()</code> removes it. You can build one from a list (<code>vector&lt;int&gt; v = {2,4,2,5,1};</code>), or with a size and fill value (<code>vector&lt;int&gt; v(10, 5);</code> is ten fives; leave out the 5 for zeros). The range-based loop <code>for (auto x : v)</code> visits every element without index bookkeeping.</p>
+<p>Underneath is an ordinary array with spare room. When it fills up, the vector allocates a bigger array (typically double the size) and moves everything across. That single push is expensive, but it happens so rarely that the <i>average</i> cost of <code>push_back</code> stays O(1):</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-grow" role="img" aria-label="Cost of 16 push_back calls on a vector that doubles its capacity: most cost 1, but pushes 2, 3, 5 and 9 trigger copies of 1, 2, 4 and 8 elements; total work stays under two per push"></svg></div>
+<figcaption><b>Figure 2.</b> Sixteen appends to a vector that doubles when full. Blue is the write itself (1 each); red is copying the old contents into a new array, which happens at sizes 1, 2, 4, 8. The copies add up to 1 + 2 + 4 + 8 = 15 &lt; 16, a geometric sum, so the total stays under 2 per append. Chapter 8 calls this <i>amortized</i> analysis.</figcaption>
+</figure>
+<p>A <code>string</code> is a dynamic array of characters with extra conveniences: <code>+</code> concatenates, <code>substr(k, len)</code> extracts the piece of length <code>len</code> starting at position k, and <code>find(t)</code> returns where substring t first occurs. If <code>s = "tock"</code>, then <code>s + s</code> is "tocktock", and <code>(s+s).substr(2,4)</code> is "ckto".</p>
+
+<h2 id="c4-set">Sets: distinct elements, ordered or hashed</h2>
+<p class="sub">Insert, search and erase in O(log n), or O(1) on average.</p>
+<p>A <b>set</b> keeps a collection of distinct elements with three basic operations: <code>insert</code>, <code>count</code> (which, since elements are distinct, returns 0 or 1) and <code>erase</code>. Inserting something already present does nothing. C++ offers two implementations:</p>
+<div class="trio">
+<div><b><code>set</code></b>A balanced binary search tree. Every operation is O(log n), elements are kept in sorted order, and you get order-based queries such as "smallest element ≥ x".</div>
+<div><b><code>unordered_set</code></b>A hash table. Operations are O(1) on average, but there is no order: you can ask "is x here?", not "what comes after x?".</div>
+<div><b><code>multiset</code></b> (and <code>unordered_multiset</code>)Like the above but duplicates allowed, so <code>count</code> can exceed 1. Beware: <code>erase(x)</code> removes <i>every</i> copy of x. To remove just one, erase an iterator: <code>s.erase(s.find(x))</code>.</div>
+</div>
+<p>Laaksonen calls the choice between ordered and hashed largely a matter of taste. The ordered one does more; the hashed one can be faster. Sets can be iterated like vectors (in sorted order for <code>set</code>) but have no <code>[]</code> indexing.</p>
+
+<h2 id="c4-map">Maps: arrays with arbitrary keys</h2>
+<p class="sub">Key–value pairs where keys needn't be 0…n−1.</p>
+<p>A <b>map</b> generalises an array: instead of the consecutive keys 0, 1, …, n−1, keys can be any type and any values, like strings or huge sparse integers. Again there are two versions, <code>map</code> (balanced tree, O(log n), ordered by key) and <code>unordered_map</code> (hashing, O(1) average). <code>m["apple"] = 7</code> stores a value and <code>m["apple"]</code> reads it back.</p>
+<div class="note warn"><b>A trap.</b> Reading <code>m[key]</code> for a key that isn't there silently <i>inserts</i> it with a default value (0 for numbers). That can bloat the map or wreck a "does this key exist?" test. Use <code>m.count(key)</code> to check existence. Iterating over a map gives pairs, with <code>first</code> as the key and <code>second</code> as the value.</div>
+<p>Counting frequencies is the everyday use: <code>for (auto w : words) freq[w]++;</code>. Here the auto-insert behaviour is exactly what you want.</p>
+
+<h2 id="c4-it">Iterators and half-open ranges</h2>
+<p class="sub"><code>begin</code> points at the first element; <code>end</code> points one past the last.</p>
+<p>An <b>iterator</b> is a variable that points at an element of a container. <code>begin()</code> points at the first element and <code>end()</code> at the position <i>after</i> the last one, so a range [begin, end) is <b>half-open</b>: it includes its start but not its end. Library algorithms take such ranges: <code>sort</code>, <code>reverse</code> and <code>random_shuffle</code> on <code>v.begin(), v.end()</code>, or on pointers <code>a, a+n</code> for a plain array.</p>
+<p>For sets, iterators are how you reach elements. <code>*it</code> reads the element it points to, <code>it++</code> and <code>it--</code> step to the next larger or smaller element, and <code>auto</code> saves you from typing <code>set&lt;int&gt;::iterator</code>. Because <code>end()</code> points past the last element, the largest element is found by moving back one step from <code>end()</code>. <code>s.find(x)</code> returns an iterator to x, or <code>end()</code> if x is absent. On ordered sets, <code>lower_bound(x)</code> gives the smallest element ≥ x and <code>upper_bound(x)</code> the smallest element &gt; x, or <code>end()</code> if none exists. These have no meaning for <code>unordered_set</code>.</p>
+<p>The book's classic use is finding the element nearest to x. Take <code>it = s.lower_bound(x)</code>; the answer is either <code>*it</code> or the element just before it. Two edge cases need care: if <code>it</code> is <code>begin()</code> there is no element before, and if it is <code>end()</code> there is nothing at it.</p>
+
+<figure class="panel">
+<div class="ctl"><label>x = <input type="range" id="c4-x" min="0" max="20" value="10" aria-label="Query value x"><output id="c4-xv"></output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-near" role="img" aria-label="The set 3 4 6 8 12 13 14 17 with begin and end markers; lower_bound of x is marked, along with the previous element and the nearest one"></svg></div>
+<p class="log" id="c4-nlog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Nearest element with <code>lower_bound</code> on the book's set. The blue arrow is <code>lower_bound(x)</code>; the candidate before it is the element one step back. Slide x to 0 or 20 to hit the <code>begin()</code> and <code>end()</code> edge cases; note that <code>end()</code> is a slot after the last element, not an element.</figcaption>
+</figure>
+
+<h2 id="c4-other">Bitsets, deques, stacks and queues</h2>
+<p class="sub">Compact bits, and containers that only touch the ends.</p>
+<ul>
+<li><b><code>bitset&lt;N&gt;</code></b> is a fixed-size array of 0/1 values using one bit each, where an <code>int</code> array would spend 32. It can be built from a string of digits, which is read right to left: the last character is position 0. <code>count()</code> gives the number of ones, and <code>&amp;</code>, <code>|</code>, <code>^</code> combine whole bitsets at once, which Chapter 10 exploits to speed up algorithms by a factor of about 32 or 64.</li>
+<li><b><code>deque</code></b> is a dynamic array that also grows and shrinks at the <i>front</i>: <code>push_front</code> and <code>pop_front</code> join <code>push_back</code> and <code>pop_back</code>, all O(1) on average. It is more complicated inside, so a little slower than a vector.</li>
+<li><b><code>stack</code></b>: <code>push</code> onto the top, <code>pop</code> from the top, look only at <code>top()</code>. Last in, first out.</li>
+<li><b><code>queue</code></b>: <code>push</code> at the back, <code>pop</code> from the front, look at <code>front()</code> (and <code>back()</code>). First in, first out.</li>
+</ul>
+
+<h2 id="c4-pq">Priority queues, and a set you can index</h2>
+<p class="sub">Always know the largest; or ask for the k-th smallest.</p>
+<p>A <b>priority queue</b> holds elements and always lets you see and remove the maximum (or, if configured, the minimum). <code>top()</code> is O(1); <code>push</code> and <code>pop</code> are O(log n). A <code>set</code> can do all of this too, but a priority queue has smaller constant factors. It's built on a <b>heap</b>, a much simpler structure than a balanced tree. In C++ the default is a max-queue; for a min-queue write <code>priority_queue&lt;int, vector&lt;int&gt;, greater&lt;int&gt;&gt;</code>. Dijkstra's shortest-path algorithm (Chapter 13) is its most famous customer.</p>
+
+<figure class="panel">
+<div class="ctl">
+<span class="grp-b" role="group" aria-label="Container"><button class="btn" data-c4k="stack" aria-pressed="true">stack</button><button class="btn" data-c4k="queue" aria-pressed="false">queue</button><button class="btn" data-c4k="pq" aria-pressed="false">priority_queue</button><button class="btn" data-c4k="deque" aria-pressed="false">deque</button></span>
+<span class="grp-b"><button class="btn go" id="c4-push">push next</button><button class="btn" id="c4-pop">pop</button><button class="btn" id="c4-pushf" hidden>push_front</button><button class="btn" id="c4-popf" hidden>pop_front</button><button class="btn" id="c4-clear">Reset</button></span>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-cont" role="img" aria-label="The chosen container's contents, the next value to push, and the values popped so far"></svg></div>
+<p class="log" id="c4-clog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> The same input sequence, 3 5 7 2 6 8 1 4, fed to different containers. Pop a few times and compare the output orders: the stack gives back the most recent element, the queue the oldest, the priority queue the largest, and the deque lets you choose an end.</figcaption>
+</figure>
+
+<p>g++ also ships <b>policy-based data structures</b>, which aren't part of standard C++. With two extra lines (an include from <code>ext/pb_ds</code> and <code>using namespace __gnu_pbds</code>) and a long <code>typedef</code> of a <code>tree</code> with <code>tree_order_statistics_node_update</code>, you get an <b>indexed set</b>: a <code>set</code> that also knows each element's position in sorted order. <code>find_by_order(k)</code> returns an iterator to the k-th smallest element (counting from 0), and <code>order_of_key(x)</code> returns how many elements are smaller than x, which is x's index, or the index it <i>would</i> have if absent. For the set {2, 3, 7, 9}, <code>find_by_order(2)</code> is 7, <code>order_of_key(7)</code> is 2, and <code>order_of_key(8)</code> is 3. Both run in O(log n), something the standard <code>set</code> cannot do.</p>
+
+<h2 id="c4-sort">Data structures versus sorting: constants matter</h2>
+<p class="sub">Same complexity, ten times the speed.</p>
+<p>Many problems can be solved either with a data structure or by sorting, and the choice can matter more than the big-O suggests. The book's experiment: given two lists A and B of n elements each, count the values that appear in both. For A = [5, 2, 8, 9, 4] and B = [3, 2, 9, 5] the answer is 3 (2, 5 and 9). Checking all pairs is O(n²); the three serious approaches are:</p>
+<ol>
+<li>Put A in a <code>set</code>, then look up each element of B: O(n log n).</li>
+<li>The same with <code>unordered_set</code>: O(n) on average.</li>
+<li>Sort both lists, then walk them together with two indices, advancing whichever points at the smaller value: O(n log n) for the sorts plus O(n) for the walk.</li>
+</ol>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-bench" role="img" aria-label="Running times for n from one to five million random elements: the set algorithm takes 1.5 to 10 seconds, the unordered set 0.3 to 2.3 seconds, and sorting 0.2 to 0.9 seconds"></svg></div>
+<figcaption><b>Figure 5.</b> The book's timings with random values up to 10<sup>9</sup>. Swapping <code>set</code> for <code>unordered_set</code> gives a 4–5× speedup. But plain sorting, which has the <i>same</i> O(n log n) as the slowest method, wins by about 10× over it. Sorting runs once, in a tight loop over contiguous memory; the tree is rebalanced and chased through pointers on every operation.</figcaption>
+</figure>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li><code>vector</code> push_back is amortized O(1); strings are vectors with <code>+</code>, <code>substr</code> and <code>find</code>.</li>
+<li><code>set</code>/<code>map</code> are trees: O(log n), sorted, with <code>lower_bound</code>/<code>upper_bound</code>. The <code>unordered_</code> versions are hashes: O(1) average, no order.</li>
+<li><code>m[key]</code> inserts missing keys; test with <code>count</code>. <code>multiset::erase(x)</code> removes every copy.</li>
+<li>Ranges are half-open: <code>end()</code> is one past the last element.</li>
+<li>Stack = LIFO, queue = FIFO, deque = both ends, priority_queue = always the max (or min with <code>greater</code>).</li>
+<li>The g++ indexed set answers k-th smallest and rank queries in O(log n).</li>
+<li>When a sort plus a linear scan works, it often beats a fancy structure by a large constant factor.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../complete-search/">Chapter 5: Complete search</a>, when the input is small enough to try everything, and how to try everything cleverly.</p>
+<footer class="chapter-source">A standalone summary of Chapter 4 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams and original examples. Figures 3 and 4 are interactive; Figure 5 charts the book's measurements.</footer>

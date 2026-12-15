@@ -1,0 +1,96 @@
+<header class="reading-title">
+<p class="kick">Part III · Persistence · Chapter 49 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 49</span>The Andrew File System (AFS)</h1>
+<p class="lead">CMU's Andrew File System, led by M. Satyanarayanan, had one main goal: <b>scale</b>, meaning as many clients per server as possible. Its core is <b>whole-file caching</b> on the client's local disk: fetch the whole file at open, work locally, and store it back at close. Measuring the first version showed servers swamped by validity checks and path walks. AFSv2 added <b>callbacks</b>, the server's promise to say when a cached file changes, and <b>file identifiers</b>. The result was simple, user-visible consistency and about 2.5 times as many clients per server.</p>
+<p class="meta">About 13 minutes to read · 5 figures, 1 interactive · ends with the book's closing dialogue</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c49-ver" role="img" aria-label="AFSv1 against AFSv2. In version 1, each open sends a full pathname to the server, which walks it, and each reuse of a cached file sends a TestAuth check; servers handled about 20 clients. In version 2, the client walks the path itself using file identifiers and caches directories, and the server registers a callback so cached files need no checks; servers handled about 50 clients"></svg></div>
+<figcaption><b>Figure 1.</b> What changed between AFSv1 and AFSv2. Moving the path walk to clients and replacing polling (TestAuth) with callbacks, akin to interrupts, freed the server's CPU, the bottleneck.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c49-v1-s">AFS version 1</a>
+<a href="#c49-v2-s">AFS version 2</a>
+<a href="#c49-cc-s">Cache consistency</a>
+<a href="#c49-crash-s">Crash recovery</a>
+<a href="#c49-perf-s">Scale and performance</a>
+<a href="#c49-end-s">Other features, and the end</a>
+</nav>
+
+<h2 id="c49-v1-s">AFS version 1</h2>
+<p class="sub">Whole files on local disk; every reuse checked.</p>
+<p>Scalability depends above all on the <b>protocol</b>: NFS's periodic GETATTR checks consume server CPU and network for every client. AFS also made sensible user-visible behaviour a first-class goal: on open, a client generally gets the latest consistent copy. In the first version (originally the ITC distributed file system), the client code, <b>Venus</b>, sends a <b>Fetch</b> with the full pathname on open. The server, <b>Vice</b>, walks the path and ships the whole file, which Venus stores on local disk. Reads and writes then go to the local file system, with no network involved. On close, a modified file is sent back with <b>Store</b>. On a later open, a <b>TestAuth</b> message asks whether the cached copy is still valid. Contrast NFS, which caches blocks, in memory.</p>
+<p>The authors' tip: <b>measure then build</b> (Patterson's law). Measuring the prototype found two main problems. <b>Path traversal</b>: the server spent much of its CPU walking pathnames. <b>Too many TestAuths</b>: like NFS's GETATTRs, mostly answering "nothing changed". Two more: load was unbalanced across servers, fixed with movable <b>volumes</b>; and the server used one process per client, fixed with threads. Each server could handle only about 20 clients.</p>
+
+<h2 id="c49-v2-s">AFS version 2: callbacks and file identifiers</h2>
+<p class="sub">The server keeps a promise; the client walks the path.</p>
+<p>The crux: <b>how can the protocol minimise server interactions and make the remaining ones efficient?</b> A <b>callback</b> is the server's promise to tell a client when a file it caches has been modified. The client assumes its copy is valid until told otherwise, the difference between polling and interrupts. A <b>file identifier</b> (FID: volume identifier, file identifier, and a "uniquifier" for safe reuse) replaces pathnames. The client walks the path itself, fetching each directory, caching it on disk and registering a callback on it. After the first access, a re-open is entirely local, as fast as a local disk.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c49-seq" role="img" aria-label="Sequence: on the first open of /home/remzi/notes.txt the client fetches home's directory, then remzi with remzi's FID, then notes.txt, caching each on local disk while the server records a callback for each; reads and writes go to the local copy; close stores the file if changed; a second open finds valid callbacks for every component and sends no messages" viewBox="0 0 680 420"></svg></div>
+<figcaption><b>Figure 2.</b> Opening /home/remzi/notes.txt in AFSv2. Three Fetches and three callbacks the first time; zero messages the next time, as long as the callbacks hold.</figcaption>
+</figure>
+
+<h2 id="c49-cc-s">Cache consistency</h2>
+<p class="sub">Visible and invalidated at the same moment: close.</p>
+<p>Between machines, AFS makes an update visible at the server and invalidates other copies at the same moment: when the writer <b>closes</b> the file. The whole file goes to the server, and the server <b>breaks callbacks</b> for every client holding a copy, so their next open re-fetches. Within one machine, writes are visible to other local processes immediately, as in UNIX. If two machines modify a file concurrently, the <b>last writer</b> (really, the last closer) wins, and the file on the server is entirely one client's version. NFS, writing blocks, could end up with a mix of both.</p>
+<p>The authors add an aside: <b>cache consistency is not a panacea</b>. Applications with real concurrent updates, such as a code repository, still need explicit file-level locking.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Client 1"><button class="btn" data-c49a="o1">C1 open/read</button><button class="btn" data-c49a="w1">C1 write</button><button class="btn" data-c49a="c1">C1 close</button></span>
+<span class="grp-b" role="group" aria-label="Client 2"><button class="btn" data-c49a="o2">C2 open/read</button><button class="btn" data-c49a="w2">C2 write</button><button class="btn" data-c49a="c2">C2 close</button></span>
+<span class="grp-b" role="group" aria-label="Server"><button class="btn" data-c49a="crash">Server crash</button><button class="btn" data-c49a="reset">Reset</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c49-cb" role="img" aria-label="Two AFS clients and a server: each client shows the version of file F in its local-disk cache, whether its callback is valid, and whether it has unsaved local changes; the server shows its version of F and which clients hold callbacks; counts of Fetch, Store, callback-break and TestAuth messages"></svg></div>
+<p class="log" id="c49-blog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Try: C1 opens; C2 opens; C2 writes and closes (C1's callback breaks); C1 opens again (re-fetch). Or have both write, then close in either order: the last closer wins the whole file. A server crash loses all callbacks, so clients must validate their caches with TestAuth.</figcaption>
+</figure>
+
+<h2 id="c49-crash-s">Crash recovery</h2>
+<p class="sub">State on the server makes recovery harder.</p>
+<p>Callbacks are server state, so recovery is more involved than in NFS. If a client is rebooting while the server sends <b>callback recalls</b>, it may miss them. On rejoining, it must treat its whole cache as suspect and check each file with TestAuth before use. If the server crashes, it forgets which clients hold callbacks, since they lived in memory. Every client must learn of the crash promptly, through a server broadcast or periodic heartbeats, and revalidate its cache, or risk reading stale data.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c49-rec" role="img" aria-label="Two recovery cases: a client that was rebooting may have missed a callback recall, so it treats its cache as suspect and sends TestAuth before using each file; a server that crashes loses its in-memory callback lists, so every client must be told to revalidate everything"></svg></div>
+<figcaption><b>Figure 4.</b> The price of server state: whoever might have missed a callback, or lost the list of them, must fall back to checking.</figcaption>
+</figure>
+
+<h2 id="c49-perf-s">Scale and performance of AFSv2</h2>
+<p class="sub">50 clients per server, and local-speed re-reads.</p>
+<p>AFSv2 supported about <b>50 clients per server</b> instead of 20, and client performance often approached local performance, since most accesses hit the local cache. The authors compare NFS and AFS analytically, with L<sub>net</sub> &gt; L<sub>disk</sub> &gt; L<sub>mem</sub> per block access, and N blocks per file. Small and medium files fit in client memory; large files fit only on AFS's local disk.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Workload</th><th>NFS</th><th>AFS</th><th>AFS ÷ NFS</th></tr></thead>
+<tbody>
+<tr><td>First read, any size; small or medium re-read; new-file writes</td><td>same</td><td>same</td><td>1</td></tr>
+<tr><td>Large file, sequential re-read</td><td>N<sub>L</sub>·L<sub>net</sub></td><td>N<sub>L</sub>·L<sub>disk</sub></td><td>L<sub>disk</sub> ÷ L<sub>net</sub></td></tr>
+<tr><td>Large file, one small read</td><td>L<sub>net</sub></td><td>N<sub>L</sub>·L<sub>net</sub></td><td>N<sub>L</sub></td></tr>
+<tr><td>Large file, sequential overwrite</td><td>N<sub>L</sub>·L<sub>net</sub></td><td>2·N<sub>L</sub>·L<sub>net</sub></td><td>2</td></tr>
+<tr><td>Large file, one small write</td><td>L<sub>net</sub></td><td>2·N<sub>L</sub>·L<sub>net</sub></td><td>2·N<sub>L</sub></td></tr>
+</tbody></table></div>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c49-cmp" role="img" aria-label="Bar chart on a log scale of AFS cost divided by NFS cost for a 1000-block large file with network access twice as slow as disk: large re-read 0.5, AFS wins; sequential overwrite 2; small read in large file 1000; small write in large file 2000; most other workloads 1"></svg></div>
+<figcaption><b>Figure 5.</b> Where whole-file caching wins and loses, for N<sub>L</sub> = 1,000 blocks and L<sub>net</sub> = 2·L<sub>disk</sub>. AFS wins on re-reading big files from its disk cache; it loses badly on small accesses within big files, and on overwrites, where it first fetches a file it's about to replace.</figcaption>
+</figure>
+<p>First reads cost about the same, since AFS's local-disk writes and reads are absorbed by the client's memory cache. Which design is better depends, as always, on the <b>workload</b>. AFS's designers assumed, from their measurements, that most files are not frequently shared and are accessed sequentially in their entirety.</p>
+
+<h2 id="c49-end-s">Other improvements, and the end of the book</h2>
+<p class="sub">A global namespace, real security, and a farewell.</p>
+<p>Like FFS, AFS added usability: a true <b>global namespace</b>, the same names on every client, where NFS lets each client mount servers anywhere. It also added real <b>authentication</b> and privacy, user-managed <b>access control lists</b>, and administration tools that put it light years ahead of the field. Yet AFS is in decline. NFS, as an open standard, dominates along with Windows' CIFS, and AFS lives on mainly through its ideas. NFSv4 now keeps server state, such as an "open" message, and looks increasingly like AFS.</p>
+<p>The book's final dialogue is brief: distributed systems got only a quick tour. The student's lessons: everything can fail; many components together can hide much of that failure; simple techniques like retry are powerful; and protocols, the exact bits exchanged, shape everything, including failure handling and scalability. Then, unable to leave the page, the professor and student discover the last lesson: they exist only in these dialogues.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>AFS was built to scale: whole-file caching on local disk, Fetch at open, Store at close.</li>
+<li>Measuring AFSv1 showed path walks and TestAuth polling saturating the server at about 20 clients.</li>
+<li>AFSv2's callbacks (interrupts instead of polling) and client-side path walks with FIDs raised that to about 50 clients, with near-local re-open performance.</li>
+<li>Consistency is simple: updates become visible, and other copies invalid, at close; last closer wins whole files; local processes see writes at once.</li>
+<li>Server state complicates recovery: clients that may have missed recalls, or whose server crashed, must revalidate.</li>
+<li>AFS wins on large re-reads, and loses on small accesses to large files and on overwrites. NFS won the market; AFS's ideas live on.</li>
+</ul>
+</div>
+<p class="next">That's the end of the book. Back to the start: <a href="../introduction-to-operating-systems/">Chapter 2: Introduction to operating systems</a>.</p>
+<footer class="chapter-source">A standalone summary of Chapter 49 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), including the closing dialogue of Chapter 50, written in new words with redrawn diagrams. Figure 3 is an interactive toy model.</footer>

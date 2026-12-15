@@ -1,0 +1,80 @@
+<header class="reading-title">
+<p class="kick">Part II · Graph algorithms · Chapter 17 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 17</span>Strong connectivity</h1>
+<p class="lead">In a directed graph, "connected" isn't enough: you may be able to get from a to b but not back. Grouping nodes that can all reach each other gives the <b>strongly connected components</b>. Collapsing each group to a single node always leaves an acyclic graph, the graph's skeleton, so Chapter 16's techniques apply. Kosaraju's algorithm finds the components with two depth-first searches, and the same machinery solves 2SAT, a logic problem that looks nothing like a graph.</p>
+<p class="meta">About 11 minutes to read · 3 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl"><span class="grp-b"><button class="btn" id="c17-back">◂ Back</button><button class="btn go" id="c17-step">Step ▸</button><button class="btn" id="c17-reset">Reset</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c17-kos" role="img" aria-label="Kosaraju's algorithm on a seven-node directed graph: first search start and finish times, then the reversed graph searched in decreasing finish time, colouring the strongly connected components" viewBox="0 0 680 316"></svg></div>
+<p class="log" id="c17-log" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> Kosaraju's algorithm on the book's graph. Search 1 records when each node starts and finishes (x/y) and lists nodes by finishing time: 4, 5, 2, 1, 6, 7, 3. Search 2 reverses every edge and starts from the latest finisher. Each search then stays inside one component: {3, 6, 7}, {1, 2}, {5}, {4}.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c17-def">Strongly connected components</a>
+<a href="#c17-kos-s">Kosaraju's algorithm</a>
+<a href="#c17-why">Why reversing works</a>
+<a href="#c17-2sat">2SAT</a>
+</nav>
+
+<h2 id="c17-def">Strongly connected components</h2>
+<p class="sub">Maximal groups where everyone reaches everyone.</p>
+<p>A directed graph is <b>strongly connected</b> if there's a path from every node to every other node. A graph can be connected when edge directions are ignored and still fail this, as when nothing leads back to node 1. The <b>strongly connected components</b> (SCCs) split the nodes into the largest possible groups that are strongly connected internally. Every node belongs to exactly one.</p>
+<p>Replace each component with a single node, keeping an edge between two components if any edge ran between their members. The result, the <b>component graph</b> (or condensation), is always acyclic: if two components could reach each other, they would be one component. So it has a topological order, and the DP techniques of Chapter 16 apply to it.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c17-cond" role="img" aria-label="Left: the seven-node graph with its four components A equals 1 and 2, B equals 3, 6 and 7, C equals 4, D equals 5. Right: the component graph with edges B to A, B to D, A to C, A to D and D to C" viewBox="0 0 760 250"></svg></div>
+<figcaption><b>Figure 2.</b> The book's example. Left, the components: A = {1, 2}, B = {3, 6, 7}, C = {4} and D = {5}. Right, the component graph, a DAG with B as its source and C as its sink. Every cycle of the original graph lives entirely inside one component.</figcaption>
+</figure>
+
+<h2 id="c17-kos-s">Kosaraju's algorithm: two DFS passes</h2>
+<p class="sub">Order by finishing time, then search the reversed graph. O(n + m).</p>
+<p><b>Kosaraju's algorithm</b> (invented by S. R. Kosaraju in 1978 but unpublished; rediscovered and published by M. Sharir in 1981) runs two depth-first searches:</p>
+<ol>
+<li><b>Search 1.</b> Run DFS from every unvisited node, appending each node to a list when it <i>finishes</i>, after all its descendants. In the example the start/finish times are 1/8 for node 1, 2/7 for node 2, 3/6 for node 5, 4/5 for node 4, 9/14 for node 3, 10/13 for node 7 and 11/12 for node 6, so the list is 4, 5, 2, 1, 6, 7, 3.</li>
+<li><b>Search 2.</b> Reverse every edge. Go through the list <i>backwards</i>, from the last node to finish. Whenever a node isn't yet in a component, start a DFS from it in the reversed graph. Everything that search reaches forms one new component.</li>
+</ol>
+<p>Two DFS runs and one edge reversal make it O(n + m). In the example, search 2 starts at 3 and collects {3, 6, 7}; 7 and 6 are already taken; 1 starts {1, 2}; then 5 and 4 each form a component of their own.</p>
+
+<h2 id="c17-why">Why reversing the edges works</h2>
+<p class="sub">The latest finisher sits in a source component.</p>
+<p>The node that finishes last in search 1 belongs to a component with no incoming edges from other components in the original graph, a source of the component graph. In the reversed graph that component has no <i>outgoing</i> edges to other components, so a search started there cannot leak out: it collects exactly that component. Laaksonen puts it simply: reversed edges stop the search from spilling into other parts of the graph. Remove that component and the argument repeats with the next latest-finishing node, which lies in a source of what remains. Each search therefore peels off exactly one component.</p>
+<div class="pre"><pre tabindex="0"><code><span class="k">void</span> dfs1(<span class="k">int</span> v) { seen[v] = 1; <span class="k">for</span> (<span class="k">int</span> u : g[v]) <span class="k">if</span> (!seen[u]) dfs1(u); order.push_back(v); }
+<span class="k">void</span> dfs2(<span class="k">int</span> v, <span class="k">int</span> c) { comp[v] = c; <span class="k">for</span> (<span class="k">int</span> u : rg[v]) <span class="k">if</span> (!comp[u]) dfs2(u, c); }
+<span class="c">// for v in 1..n: if (!seen[v]) dfs1(v);</span>
+<span class="c">// c = 0; for v in reversed(order): if (!comp[v]) dfs2(v, ++c);</span></code></pre></div>
+<p>A bonus: components come out numbered in topological order of the component graph, sources first. That's exactly what 2SAT needs.</p>
+<h3>Putting the component graph to work</h3>
+<p>Condensing is how you tame cycles in directed-graph problems. A typical example: each node holds some coins, you may walk along edges as long as you like and revisit nodes, and you want to collect as many coins as possible. Inside a component you can reach every node and come back, so entering a component means you can take all its coins. Condense the graph, give each component the total of its members' coins, and the question becomes "the heaviest path in a DAG", a straightforward DP in topological order (Chapter 16). Questions like "which nodes can reach every other node?" or "how many edges must be added to make the graph strongly connected?" also reduce to counting sources and sinks in the component graph.</p>
+
+<h2 id="c17-2sat">2SAT: logic as an implication graph</h2>
+<p class="sub">Satisfiable exactly when no variable shares a component with its negation.</p>
+<p>The <b>2SAT problem</b> gives a formula that is an "and" of clauses, each an "or" of two <b>literals</b>, where a literal is a variable x<sub>i</sub> or its negation ¬x<sub>i</sub>: (a<sub>1</sub> ∨ b<sub>1</sub>) ∧ (a<sub>2</sub> ∨ b<sub>2</sub>) ∧ … Find true/false values making the whole formula true, or report that none exist. The book's first formula, L<sub>1</sub> = (x<sub>2</sub> ∨ ¬x<sub>1</sub>) ∧ (¬x<sub>1</sub> ∨ ¬x<sub>2</sub>) ∧ (x<sub>1</sub> ∨ x<sub>3</sub>) ∧ (¬x<sub>2</sub> ∨ ¬x<sub>3</sub>) ∧ (x<sub>1</sub> ∨ x<sub>4</sub>), is satisfied by x<sub>1</sub> = x<sub>2</sub> = false and x<sub>3</sub> = x<sub>4</sub> = true. The second, L<sub>2</sub> = (x<sub>1</sub> ∨ x<sub>2</sub>) ∧ (x<sub>1</sub> ∨ ¬x<sub>2</sub>) ∧ (¬x<sub>1</sub> ∨ x<sub>3</sub>) ∧ (¬x<sub>1</sub> ∨ ¬x<sub>3</sub>), can't be satisfied. If x<sub>1</sub> is false, the first two clauses need both x<sub>2</sub> and ¬x<sub>2</sub>. If x<sub>1</sub> is true, the last two need both x<sub>3</sub> and ¬x<sub>3</sub>.</p>
+<p><b>The graph.</b> Make a node for every literal. A clause (a ∨ b) says "if not a, then b" and "if not b, then a", so add the edges ¬a → b and ¬b → a. A path from u to v in this <b>implication graph</b> means "if u is true, v must be true".</p>
+<p><b>The test.</b> The formula is satisfiable exactly when no variable x<sub>i</sub> is in the same strongly connected component as ¬x<sub>i</sub>. If they are, x<sub>i</sub> forces ¬x<sub>i</sub> and vice versa, an impossible demand.</p>
+<p><b>The assignment.</b> Process the component graph in <i>reverse</i> topological order (sinks first). Each time, set the literals of the current component to true, unless their variables already have values. Equivalently: x<sub>i</sub> is true when its component comes later in topological order than ¬x<sub>i</sub>'s. This works because of the graph's symmetry: whenever there is a path from x<sub>i</sub> to x<sub>j</sub>, there's also one from ¬x<sub>j</sub> to ¬x<sub>i</sub>, so making the later literals true never forces a contradiction. The whole method is O(n + m).</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Formula"><button class="btn" data-c17f="1" aria-pressed="true">Formula L₁</button><button class="btn" data-c17f="2" aria-pressed="false">Formula L₂</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c17-sat" role="img" aria-label="The implication graph of the chosen formula, with nodes coloured by strongly connected component and the resulting verdict" viewBox="0 0 680 290"></svg></div>
+<p class="log" id="c17-slog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> The book's two formulas as implication graphs, with strongly connected components coloured and lettered in topological order. L<sub>1</sub> has four components and no literal shares one with its negation, so it's satisfiable, giving the book's answer. In L<sub>2</sub> every literal lands in one component, so x<sub>1</sub> and ¬x<sub>1</sub> imply each other: unsatisfiable.</figcaption>
+</figure>
+<p>Allow three literals per clause and the problem becomes <b>3SAT</b>, which is NP-hard: no efficient algorithm is known. That two-versus-three gap is one of the sharpest boundaries in algorithmics.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>SCCs: maximal groups of mutually reachable nodes; the component graph is always a DAG.</li>
+<li>Kosaraju: DFS to get finishing order; reverse edges; DFS in decreasing finish time, one component per search. O(n + m).</li>
+<li>Reversal works because the latest finisher's component can't leak in the reversed graph.</li>
+<li>2SAT: for each clause (a ∨ b) add ¬a → b and ¬b → a.</li>
+<li>Satisfiable iff no x and ¬x share a component; set x true when its component is later in topological order.</li>
+<li>3SAT is NP-hard.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../tree-queries/">Chapter 18: Tree queries</a>: ancestors, subtrees, paths and lowest common ancestors, answered in logarithmic time.</p>
+<footer class="chapter-source">A standalone summary of Chapter 17 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams and original code examples. Figures 1 and 3 are interactive and reproduce the book's results.</footer>

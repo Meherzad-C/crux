@@ -1,0 +1,83 @@
+<header class="reading-title">
+<p class="kick">Part II · Concurrency · Chapter 29 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 29</span>Lock-based concurrent data structures</h1>
+<p class="lead">Adding locks to a data structure makes it <b>thread safe</b>; where you add them decides whether it is also fast. The simplest recipe, one big lock acquired on every call, is always correct but may not scale. This chapter refines four structures. A <b>sloppy counter</b> splits one count across per-CPU counters. A linked list narrows its lock and tries hand-over-hand locking. The Michael and Scott queue uses separate head and tail locks. A hash table puts a lock on each bucket. Running through it all: more concurrency isn't automatically faster, so start simple and measure.</p>
+<p class="meta">About 11 minutes to read · 5 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c29-sloppy" role="img" aria-label="A sloppy counter on four CPUs: each CPU has a local counter with its own lock, and there is one global counter with its own lock; threads increment their CPU's local counter, and when a local count reaches the threshold S it is added to the global counter and reset"></svg></div>
+<figcaption><b>Figure 1.</b> The sloppy counter. One logical counter is made of four local counters, one per CPU, each with its own lock, plus a global counter with its own lock. Updates touch only the local counter, so there's no contention. Every S updates, a local count is moved to the global one.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c29-cnt-s">Concurrent counters</a>
+<a href="#c29-list-s">Linked lists</a>
+<a href="#c29-q-s">Queues</a>
+<a href="#c29-hash-s">Hash tables</a>
+<a href="#c29-sum-s">Lessons</a>
+</nav>
+
+<p>The crux: <b>how should locks be added to a data structure so it works correctly and also lets many threads use it at once?</b> Thousands of papers address this. The aim here is the style of thinking; Moir and Shavit's survey is the authors' recommended next step.</p>
+
+<h2 id="c29-cnt-s">Concurrent counters</h2>
+<p class="sub">One lock is correct; sloppy counters scale.</p>
+<p>A counter with increment, decrement and get is made thread safe by one lock taken on each call and released on return. That's the pattern of a <b>monitor</b>, where calling and returning from object methods acquires and releases the lock automatically. If that's fast enough, you're done; don't do anything fancy if something simple works.</p>
+<p>It isn't always fast enough. On a four-CPU iMac, one thread did a million updates in about 0.03 seconds, but two threads doing a million each took over 5 seconds, and more threads were worse. The ideal is <b>perfect scaling</b>: N threads doing N times the work on N CPUs in the same time. Scalable counting really matters: research on Linux found some workloads crippled on multicores without it.</p>
+<p>The <b>sloppy counter</b> (from that research) keeps a local counter per CPU core, each with its own lock, plus a global counter and lock. A thread increments its own core's local counter, which is uncontended across CPUs. When the local value reaches a threshold <b>S</b> (sloppiness), the thread takes the global lock, adds the local value to the global counter, and resets the local one. Small S behaves like the precise counter; large S scales better, but the global value can lag the true count by up to CPUs × S. With S = 1024, four threads doing four million updates on four CPUs took hardly longer than one thread doing one million. To get an exact value, take all the locks in a fixed order, which is not scalable.</p>
+<figure class="panel">
+<div class="ctl"><label>Threshold S <input type="range" id="c29-s" min="1" max="10" value="5"> <output id="c29-sv">5</output></label>
+<button class="btn" id="c29-step">Step ▶</button><button class="btn" id="c29-run">Run 20</button><button class="btn" id="c29-reset">Reset</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c29-trace" role="img" aria-label="Trace of a sloppy counter: at each time step one CPU's thread increments its local counter; when a local counter reaches S it is moved to the global counter G; the table shows L1 to L4 and G over time, the true count, and how many times the global lock was taken"></svg></div>
+<p class="log" id="c29-log" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> A sloppy counter trace in the style of the book's, driven by a seeded random sequence of updates on four CPUs. Red cells are transfers to the global counter. Raise S and the global lock is taken less often, but G lags further behind the true count.</figcaption>
+</figure>
+
+<h2 id="c29-list-s">Concurrent linked lists</h2>
+<p class="sub">Narrow the critical section; hand-over-hand rarely pays.</p>
+<p>A list insert can lock on entry and unlock on exit. One subtle issue: if <code>malloc</code> fails, the code must also unlock before returning. Such rarely taken error paths are notoriously buggy; a study of Linux kernel patches found nearly 40% of bugs on them. The fix is to rearrange: malloc is itself thread safe, so allocate and fill in the node <i>before</i> taking the lock, and lock only around the actual update of the shared list. Give lookup a single exit path, so there's one unlock rather than several. The authors' tip: <b>be wary of locks and control flow</b>. Functions that return early must undo every lock and allocation, so minimise that pattern.</p>
+<p>For more concurrency, <b>hand-over-hand locking</b> (lock coupling) puts a lock in every node. A traversal takes the next node's lock before releasing the current one, so several threads can move through the list at once. In practice, taking and releasing a lock per node costs so much that it rarely beats a single lock, even with long lists and many threads. A hybrid that locks every few nodes might help. The authors' tip: <b>more concurrency isn't necessarily faster</b>. Simple schemes that rarely call expensive routines often win; build both and measure, because you can't cheat on performance.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c29-hoh" role="img" aria-label="Hand-over-hand locking: a list of five nodes each with its own lock; a traversing thread holds the locks of nodes 2 and 3, having taken node 3's lock before releasing node 2's, while a second thread holds node 1's lock behind it"></svg></div>
+<figcaption><b>Figure 3.</b> Hand-over-hand. Each traversal always holds at most two adjacent node locks, so traversals can follow one another down the list without passing. It's elegant, but the per-node locking cost usually outweighs the gain.</figcaption>
+</figure>
+
+<h2 id="c29-q-s">Concurrent queues</h2>
+<p class="sub">Separate head and tail locks.</p>
+<p>A big lock always works. Michael and Scott's queue does better with <b>two locks</b>: one for the head, used by dequeue, and one for the tail, used by enqueue, so the two operations usually proceed in parallel. A <b>dummy node</b>, allocated at initialisation, keeps head and tail apart even when the queue is empty. Real programs often need a <b>bounded</b> queue whose callers wait when it's empty or full; that needs condition variables, next chapter.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c29-ms" role="img" aria-label="Michael and Scott queue: a head lock protects the head pointer, which points to a dummy node followed by nodes A and B; a tail lock protects the tail pointer, which points to node B; dequeue uses only the head lock and enqueue only the tail lock"></svg></div>
+<figcaption><b>Figure 4.</b> Two locks, two ends. Enqueuers serialise on the tail lock and dequeuers on the head lock, but an enqueue and a dequeue don't block each other. The dummy node keeps the ends separate.</figcaption>
+</figure>
+
+<h2 id="c29-hash-s">Concurrent hash tables</h2>
+<p class="sub">A lock per bucket scales beautifully.</p>
+<p>A fixed-size hash table (resizing is left as an exercise) built from the concurrent lists above has a <b>lock per bucket</b> instead of one for the whole table, so operations on different buckets proceed concurrently. In the book's measurements, with four threads each doing 10,000 to 50,000 inserts, the hash table scaled magnificently while a single-lock list did not.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c29-hash" role="img" aria-label="A hash table with eight buckets, each with its own lock and a short linked list; three threads work in buckets 1, 4 and 6 at the same time without contending"></svg></div>
+<figcaption><b>Figure 5.</b> Per-bucket locks. Threads conflict only when they hash to the same bucket, so with many buckets, nearly all operations run in parallel.</figcaption>
+</figure>
+
+<h2 id="c29-sum-s">Lessons</h2>
+<p class="sub">Start with a big lock; optimise only what's measurably slow.</p>
+<p>The authors' tip, <b>Knuth's Law</b>: avoid premature optimization. Start with one big lock, which is likely correct, and refine it only if it proves too slow. Sun OS and Linux both began multiprocessor support with one big lock; Linux's was famously the <b>big kernel lock</b> (BKL). As multicores became the norm, letting only one thread into the kernel at a time became a bottleneck. Linux took the straightforward path of replacing the one lock with many. Sun went further and built a new OS, Solaris, designed for concurrency from the start.</p>
+<p>So: be careful with locks around control-flow changes, don't assume more concurrency means more speed, and fix performance problems only once they exist. B-trees and other structures belong to a database course. Non-blocking structures, which use no traditional locks, get a brief look in Chapter 32.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>One big lock per structure, monitor style, is correct and often fast enough.</li>
+<li>Sloppy counters: per-CPU local counters flushed to a global one every S updates. Larger S scales better but lags more.</li>
+<li>Lock only the real critical section; avoid early returns that must undo locks; hand-over-hand locking rarely beats one lock.</li>
+<li>Michael and Scott queue: separate head and tail locks plus a dummy node.</li>
+<li>Hash table: one lock per bucket, which scales very well.</li>
+<li>More concurrency isn't automatically faster: measure, and avoid premature optimization.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../condition-variables/">Chapter 30: Condition variables</a>: waiting for a condition, and the producer/consumer problem.</p>
+<footer class="chapter-source">A standalone summary of Chapter 29 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 2 is a seeded simulation.</footer>

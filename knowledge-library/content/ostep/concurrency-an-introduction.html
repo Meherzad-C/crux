@@ -1,0 +1,80 @@
+<header class="reading-title">
+<p class="kick">Part II · Concurrency · Chapter 26 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 26</span>Concurrency: an introduction</h1>
+<p class="lead">A <b>thread</b> is a second (or third, or hundredth) point of execution inside one process. It has its own program counter, registers and stack, but shares the address space with its siblings. Sharing is the point and the danger. Two threads adding 1 to the same counter ten million times each can finish with 19,345,221 instead of 20,000,000, because the scheduler can interrupt between the load, the add and the store. This chapter names the problem (<b>race conditions</b> in <b>critical sections</b>) and the goal (<b>mutual exclusion</b> and <b>atomicity</b>) that the rest of Part II pursues.</p>
+<p class="meta">About 11 minutes to read · 4 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c26-as" role="img" aria-label="Left: a single-threaded address space with code, heap growing down, free space and one stack at the bottom. Right: a two-threaded address space with the same code and heap but two stacks, one per thread, placed in the free region"></svg></div>
+<figcaption><b>Figure 1.</b> One stack per thread. Threads share code, heap and globals, but each needs its own stack for its calls, locals and return values (sometimes called <b>thread-local storage</b>). The neat heap-meets-stack layout is gone, which is usually fine because stacks rarely need to be big, except with deep recursion.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c26-dlg-s">The dialogues</a>
+<a href="#c26-why-s">What a thread is</a>
+<a href="#c26-create-s">Creating threads</a>
+<a href="#c26-share-s">Sharing data</a>
+<a href="#c26-heart-s">Uncontrolled scheduling</a>
+<a href="#c26-atom-s">Atomicity, and waiting</a>
+</nav>
+
+<h2 id="c26-dlg-s">Two dialogues: memory in review, and many peach-eaters</h2>
+<p class="sub">What the Student took from virtual memory, and the peach problem.</p>
+<p>Looking back on memory, the Professor tells of grad-school measurements that were mysteriously slow until a professor glanced at the graph and said a single word: TLB. A good mental model of VM diagnoses real performance problems. The Student has absorbed that every visible address is virtual, that the TLB makes paging feasible, that page tables are just data structures, and that mechanisms are more interesting than policies, since the best policy fix is often more memory. The Professor hands over a few dollars for DRAM.</p>
+<p>Concurrency, the second pillar, begins with more peaches. A table of peaches and a crowd of eaters, each spotting a peach and then grabbing it: two people can spot the same one and collide. Grabbing in some orderly way is slower but correct. In a <b>multithreaded</b> program, each memory location is a peach and each thread an eater. Why study this in an OS course? The OS must provide primitives such as locks and condition variables, and the OS was itself the first concurrent program.</p>
+
+<h2 id="c26-why-s">What a thread is</h2>
+<p class="sub">Like a process, but sharing the address space.</p>
+<p>A multithreaded program has several points of execution, each with its own <b>program counter</b> and private registers. Switching between threads on one CPU is a context switch, just as with processes, with state saved in <b>thread control blocks</b> (TCBs). The difference is that the address space stays the same, so there's no page-table switch. The other difference is the stack: one per thread.</p>
+
+<h2 id="c26-create-s">Creating threads</h2>
+<p class="sub">Create is a bit like a call that runs on its own schedule.</p>
+<p>A main thread prints "begin", creates thread 1 to print "A" and thread 2 to print "B", then waits for each with <b>join</b>. Whether a new thread runs right away, later, or before an earlier-created one is up to the scheduler. So "A" may come before or after "B", interleaved with main's own progress in various ways. Thread creation is a bit like a function call, except the callee runs independently, perhaps before create returns, perhaps much later.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c26-orders" role="img" aria-label="Three possible executions of the same program: in the first, main creates both threads and waits, then T1 prints A and T2 prints B; in the second, T1 runs immediately after being created; in the third, T2 runs and prints B before T1 prints A"></svg></div>
+<figcaption><b>Figure 2.</b> Three legal orderings of one program, after the book's trace tables. Nothing says a thread created first runs first.</figcaption>
+</figure>
+
+<h2 id="c26-share-s">Sharing data: why it gets worse</h2>
+<p class="sub">Two threads, one counter, wrong and different answers.</p>
+<p>Now two workers each add 1 to a global counter ten million times. The right answer is 20,000,000, and sometimes that's what you get. Other runs print 19,345,221 or 19,221,041: wrong, and different each time, even on a single processor. Computers are supposed to be deterministic, so what happened? The authors' tip is to <b>know your tools</b>. A disassembler such as objdump shows what the compiler really generated; gdb, valgrind and the compiler itself are worth learning too.</p>
+
+<h2 id="c26-heart-s">The heart of the problem: uncontrolled scheduling</h2>
+<p class="sub">counter = counter + 1 is three instructions.</p>
+<p>The increment compiles to three x86 instructions: load the counter from memory into register eax, add 1 to eax, store eax back. Suppose the counter is 50. Thread 1 loads 50 and adds (eax = 51), then a timer interrupt saves its registers to its TCB. Thread 2 runs all three instructions: it loads 50, adds, and stores 51. Thread 1 resumes and stores its own 51. Two increments, one effect. Play scheduler yourself:</p>
+<figure class="panel">
+<div class="ctl"><button class="btn" id="c26-t1">Run T1's next instruction</button><button class="btn" id="c26-t2">Run T2's next instruction</button><button class="btn" id="c26-bad">Replay the book's trace</button><button class="btn" id="c26-reset">Reset</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c26-race" role="img" aria-label="Two threads each about to run load, add 1, store on a shared counter starting at 50: each thread's private eax register and program counter, the shared counter, and a log of the instructions run so far"></svg></div>
+<p class="log" id="c26-log" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> You are the scheduler. Each button runs one instruction of that thread; registers are private, the counter is shared. Interleave the loads and one increment is lost. Run either thread's three instructions without interruption and the counter correctly reaches 52.</figcaption>
+</figure>
+<p>This is a <b>race condition</b>: the result depends on the timing of execution, so the program is <b>indeterminate</b>, giving different output across runs. Code that touches a shared resource and must not be run by more than one thread at once is a <b>critical section</b>. What's needed is <b>mutual exclusion</b>: while one thread is inside, others are kept out. Nearly all these terms come from Edsger Dijkstra, whose 1968 paper "Cooperating Sequential Processes" lays out the problem with remarkable clarity.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c26-all" role="img" aria-label="All 20 possible interleavings of two three-instruction increments, each drawn as a row of six instruction cells, coloured by whether the final counter is the correct 52 or the wrong 51; only 2 of the 20 are correct"></svg></div>
+<figcaption><b>Figure 4.</b> Every way to interleave the two threads' six instructions, computed here. Only the 2 orderings where one thread finishes before the other starts give 52; the other 18 lose an update. Real schedulers interrupt rarely, which is why the real program is usually only slightly wrong.</figcaption>
+</figure>
+
+<h2 id="c26-atom-s">The wish for atomicity, and the other problem: waiting</h2>
+<p class="sub">Hardware primitives plus OS help.</p>
+<p>A hardware "add to memory atomically" instruction would solve this one case. <b>Atomic</b> means as a unit, all or nothing: an interrupt arrives either before the instruction or after it, never in the middle. But we can't have an atomic instruction for every operation, such as updating a B-tree. Instead the hardware offers a few general instructions, and with OS help we build <b>synchronization primitives</b> that make arbitrary code sequences behave atomically. The crux: <b>what hardware and OS support do we need to build synchronization primitives that are correct and efficient, and how do programs use them?</b> The authors' tip: <b>use atomic operations</b>. The all-or-nothing idea runs from hardware through file systems (journaling, copy-on-write) to databases, where a group of actions made atomic is a <b>transaction</b>.</p>
+<p>There's a second kind of interaction: one thread <b>waiting</b> for another to finish something, as a process sleeps on disk I/O and must be woken when it completes. That needs sleep and wake-up mechanisms, which are condition variables, Chapter 30.</p>
+<p>Why is this OS material? History: the OS was the first concurrent program. Two processes appending to the same file both update the free-block bitmap and the file's inode. An interrupt can strike at any moment, so those updates are critical sections. Page tables, process lists, file-system structures and nearly every kernel data structure need the same care. The authors warn this should make your head hurt a bit; if it doesn't, you don't understand it yet.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>A thread has its own PC, registers and stack but shares its process's address space; thread switches save state in TCBs.</li>
+<li>Creation order doesn't fix run order: the scheduler decides.</li>
+<li>counter++ is load, add, store; an interrupt in between loses updates: a race condition, with indeterminate output.</li>
+<li>Code touching shared data is a critical section and needs mutual exclusion.</li>
+<li>Goal: build synchronization primitives from a few atomic hardware instructions plus OS support.</li>
+<li>Threads also need to wait for each other: sleeping and waking, coming in Chapter 30.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../interlude-thread-api/">Chapter 27: Thread API</a>: creating, joining, locks and condition variables in POSIX threads.</p>
+<footer class="chapter-source">A standalone summary of Chapter 26 (with the summary dialogue on memory virtualization, Chapter 24, and the dialogue on concurrency, Chapter 25) of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 3 is interactive.</footer>

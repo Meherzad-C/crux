@@ -1,0 +1,110 @@
+<header class="reading-title">
+<p class="kick">Part I · Virtualization · Chapter 22 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 22</span>Beyond physical memory: policies</h1>
+<p class="lead">When memory is under pressure, the OS must decide which page to evict, and since disk is so slow, even a small miss rate dominates performance. This chapter measures policies against Belady's <b>optimal</b> (evict the page needed furthest in the future). It shows <b>FIFO</b> and <b>Random</b> ignoring history, and <b>LRU</b> exploiting locality. LRU is approximated cheaply with a hardware use bit and the <b>clock</b> algorithm. It ends with page selection, clustering, and what to do when memory is simply oversubscribed: <b>thrashing</b>.</p>
+<p class="meta">About 15 minutes to read · 6 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c22-cmp" role="img" aria-label="The reference stream 0 1 2 0 1 3 0 3 1 2 1 with a three-page cache under optimal, LRU and FIFO: optimal and LRU get 6 hits, FIFO gets 4"></svg></div>
+<figcaption><b>Figure 1.</b> The book's reference stream, a three-page cache, three policies. The first three misses are unavoidable (<b>compulsory</b>). Optimal and LRU then hit 6 of 11 (54.5%, or 85.7% ignoring compulsory misses). FIFO evicts page 0 just before it's needed and manages 4 (36.4%, or 57.1%).</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c22-amat-s">Cache management</a>
+<a href="#c22-opt-s">Optimal</a>
+<a href="#c22-simple-s">FIFO and Random</a>
+<a href="#c22-lru-s">Using history: LRU</a>
+<a href="#c22-wl-s">Workloads</a>
+<a href="#c22-clock-s">Approximating LRU</a>
+<a href="#c22-other-s">Other policies, thrashing</a>
+</nav>
+
+<h2 id="c22-amat-s">Memory as a cache, and average access time</h2>
+<p class="sub">Even a tiny miss rate is dominated by disk time.</p>
+<p>With plenty of free memory, a page fault just takes a free frame. Under <b>memory pressure</b>, the <b>replacement policy</b> decides what to page out; for early systems with little memory, this was among the most important VM decisions. The crux: <b>how should the OS decide which page to evict?</b> Treat main memory as a cache of the system's virtual pages. The goal is to minimise misses, that is, fetches from disk.</p>
+<p>The <b>average memory access time</b> is AMAT = P<sub>hit</sub> × T<sub>M</sub> + P<sub>miss</sub> × T<sub>D</sub>, where T<sub>M</sub> is the cost of a memory access, T<sub>D</sub> the cost of a disk access, and P<sub>hit</sub> + P<sub>miss</sub> = 1. The book's example touches ten pages with one miss. With T<sub>M</sub> = 100 ns and T<sub>D</sub> = 10 ms, a 90% hit rate gives about 1 ms per access; at 99.9% it's 10.1 µs, a hundred times better. Only near 100% does AMAT approach memory speed.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c22-amat" role="img" aria-label="Average memory access time on a log scale against hit rate from 90 to 100 percent: about 1 millisecond at 90 percent, about 100 microseconds at 99, 10 microseconds at 99.9 and close to 100 nanoseconds at 100"></svg></div>
+<figcaption><b>Figure 2.</b> AMAT against hit rate, with 100 ns memory and 10 ms disk. Each extra "nine" of hit rate buys roughly ten times the speed.</figcaption>
+</figure>
+
+<h2 id="c22-opt-s">The optimal policy</h2>
+<p class="sub">Evict the page that will be used furthest in the future.</p>
+<p>Belady showed (calling it MIN) that evicting the page whose next use is furthest away gives the fewest misses: every other page will be needed sooner. In the example, at the first replacement (page 3, cache 0, 1, 2), page 2 is needed last, so it goes. At the next replacement, page 2 returns, and either 0 or 3 can go, since neither is used again. The future is unknown, so optimal can't be built into a real OS. The authors joke that if someone manages it, they'll get rich together. But it's an essential <b>comparison point</b>: an 80% hit rate means little alone, and a lot next to optimal's 82%.</p>
+<p>Architects sort misses into the <b>three C's</b>. <b>Compulsory</b> (cold-start) misses are first references. <b>Capacity</b> misses happen because the cache was full. <b>Conflict</b> misses come from hardware placement limits; the OS page cache is fully associative, so it has none.</p>
+
+<h2 id="c22-simple-s">Simple policies: FIFO and Random</h2>
+<p class="sub">Easy to build, blind to importance.</p>
+<p><b>FIFO</b> evicts the page that came in first. It's trivial to implement but can't tell important pages apart: in the example it throws out heavily used page 0 just because it arrived first. <b>Random</b> evicts any page. Its result depends on luck: run the example 10,000 times and it matches optimal's 6 hits a little over 40% of the time, but sometimes gets 2 or fewer.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c22-rand" role="img" aria-label="Histogram of hits achieved by random replacement on the example stream over 10,000 seeded trials: most trials get 4, 5 or 6 hits, about 40 percent get 6, and a small share get 2 or 3"></svg></div>
+<figcaption><b>Figure 3.</b> Random replacement on the example stream, 10,000 trials, computed here. Six hits (optimal) is the most common outcome, but it's a gamble.</figcaption>
+</figure>
+<p><b>Belady's anomaly</b>: on the stream 1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5, FIFO gets <i>fewer</i> hits with 4 frames than with 3. LRU can't behave this way because it has the <b>stack property</b>: a cache of size N + 1 always contains what a cache of size N would. FIFO and Random lack it. Try it in Figure 4.</p>
+
+<h2 id="c22-lru-s">Using history: LRU</h2>
+<p class="sub">Recency and frequency as predictors.</p>
+<p>As with scheduling, the past guides the future. <b>Frequency</b> says a page used many times is valuable; <b>recency</b> says a page used recently will be used again. Both follow from the <b>principle of locality</b>: programs repeatedly touch certain code (loops) and data (the arrays they walk). That's spatial and temporal locality, a heuristic rather than a law. <b>LFU</b> evicts the least frequently used page and <b>LRU</b> the least recently used. In the example LRU matches optimal (the authors admit they cooked the example). The opposites, MFU and MRU, usually work badly because they fight locality.</p>
+<figure class="panel">
+<div class="ctl">
+<label>Stream <select id="c22-st"><option value="0">0 1 2 0 1 3 0 3 1 2 1 (book)</option><option value="1">1 2 3 4 1 2 5 1 2 3 4 5 (Belady)</option><option value="2">0 1 2 3 0 1 2 3 0 1 2 3 (loop)</option></select></label>
+<span class="grp-b" role="group" aria-label="Policy"><button class="btn" data-c22p="opt" aria-pressed="true">Optimal</button><button class="btn" data-c22p="fifo" aria-pressed="false">FIFO</button><button class="btn" data-c22p="rand" aria-pressed="false">Random</button><button class="btn" data-c22p="lru" aria-pressed="false">LRU</button><button class="btn" data-c22p="clock" aria-pressed="false">Clock</button></span>
+<label>Frames <input type="range" id="c22-n" min="1" max="5" value="3"> <output id="c22-nv">3</output></label>
+<button class="btn" id="c22-step">Step ▶</button><button class="btn" id="c22-all">Show all</button>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c22-trace" role="img" aria-label="Step-by-step page replacement trace: for each access, whether it hits or misses, which page is evicted, and the cache contents afterwards"></svg></div>
+<p class="log" id="c22-log" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Replacement, one access at a time. Cache contents are shown in each policy's own order: arrival order for FIFO, least recently used first for LRU, frame order for clock, where * marks a set use bit. On the Belady stream, compare FIFO with 3 and 4 frames. On the loop, LRU and FIFO with 3 frames never hit.</figcaption>
+</figure>
+
+<h2 id="c22-wl-s">Workloads</h2>
+<p class="sub">No locality, 80-20, and looping sequential.</p>
+<p>The book compares policies on three synthetic workloads, each with 100 distinct pages, varying the cache from 1 to 100 pages.</p>
+<ul>
+<li><b>No locality</b> (each reference a random page): all realistic policies score the same, set purely by cache size. All policies reach 100% once everything fits, and optimal is clearly better in between.</li>
+<li><b>80-20</b> (80% of references go to 20% "hot" pages): LRU beats FIFO and Random by keeping the hot pages. Whether that matters depends on how costly misses are; when misses are expensive, small gains count.</li>
+<li><b>Looping sequential</b> (pages 0 to 49 over and over, common in databases): LRU and FIFO's worst case. They keep evicting exactly the page needed soonest, so even a 49-page cache gets a 0% hit rate. Random does much better, and avoids corner cases.</li>
+</ul>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Workload"><button class="btn" data-c22w="0" aria-pressed="false">No locality</button><button class="btn" data-c22w="1" aria-pressed="true">80-20</button><button class="btn" data-c22w="2" aria-pressed="false">Looping (50 pages)</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c22-wl" role="img" aria-label="Hit rate against cache size for optimal, LRU, clock, FIFO and random on the chosen workload"></svg></div>
+<p class="log" id="c22-wlog" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> The three workloads, simulated here with 5,000 seeded references each, rather than the book's 10,000, to keep the page quick. The shapes match the book's graphs: identical curves without locality, LRU on top for 80-20 (clock just below it), and LRU and FIFO flat at zero on the loop until the whole loop fits.</figcaption>
+</figure>
+
+<h2 id="c22-clock-s">Implementing LRU, approximately</h2>
+<p class="sub">Use bits and the clock hand.</p>
+<p>Perfect LRU must update a data structure on <i>every</i> memory reference; FIFO touches its list only on page-in and eviction. Hardware could timestamp each page on access, but scanning a million timestamps (4 GB of 4 KB pages) to find the oldest is far too slow. The crux: <b>can LRU be approximated cheaply and still behave well?</b> Yes. The hardware sets a per-page <b>use bit</b> (reference bit, first on the Atlas) whenever a page is read or written, and only the OS clears it.</p>
+<p>Corbató's <b>clock algorithm</b> arranges pages in a circle with a hand. To evict, look at the page under the hand. If its use bit is 1, it was used recently: clear the bit and advance. If 0, evict it. Worst case, the hand goes round once, clearing everything. Any scheme that periodically clears use bits and prefers pages whose bit is 0 works; clock avoids repeatedly scanning all of memory. On the 80-20 workload a clock variant does a little worse than perfect LRU but better than history-blind policies.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c22-clock" role="img" aria-label="Eight pages arranged in a circle with use bits; the clock hand passes pages with use bit 1, clearing them, and stops at the first page with use bit 0, which is evicted"></svg></div>
+<figcaption><b>Figure 6.</b> The clock hand at work. Pages A and B were used recently (bit 1). The hand clears their bits and moves on, then evicts C, whose bit was already 0. A and B get a second chance.</figcaption>
+</figure>
+<p>A refinement, also from Corbató, considers <b>dirty pages</b>. Evicting a modified page means writing it to disk first; a clean page's frame can be reused for free. With a hardware <b>dirty (modified) bit</b>, clock can look for pages that are unused and clean first, then unused and dirty, and so on.</p>
+
+<h2 id="c22-other-s">Other VM policies, and thrashing</h2>
+<p class="sub">When to bring pages in, how to write them out, and what to do when there's no room.</p>
+<p><b>Page selection</b> (Denning's term) decides when to bring pages in. Most systems use <b>demand paging</b>, loading a page when it's touched, sometimes with <b>prefetching</b> when success is likely: page P+1 of code after page P, for instance. Writes to swap are <b>clustered</b> into fewer, larger disk writes, which disks handle much better than many small ones.</p>
+<p>When the running processes simply need more memory than exists, the system pages constantly: <b>thrashing</b>. Early systems used <b>admission control</b>: run only a subset of processes, so their <b>working sets</b> (the pages they actively use) fit and they make progress. Better to do less work well than everything badly. Some Linux versions take a blunter approach: an <b>out-of-memory killer</b> picks a memory-hungry process and kills it, which works unless it picks the X server.</p>
+<p>Modern algorithms such as ARC add <b>scan resistance</b> to LRU-like designs, to avoid the looping worst case. But as the gap between memory and disk speed has grown, paging has become so costly that replacement policy matters less than it used to. The best cure for heavy paging is often the simplest, if intellectually unsatisfying, one: buy more memory.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>AMAT = P<sub>hit</sub> × T<sub>M</sub> + P<sub>miss</sub> × T<sub>D</sub>: disk is so slow that even rare misses dominate.</li>
+<li>Optimal (evict the page needed furthest in the future) is unbuildable but the essential yardstick.</li>
+<li>FIFO and Random ignore history; FIFO even suffers Belady's anomaly. LRU exploits locality and has the stack property.</li>
+<li>No locality: all policies are equal. 80-20: LRU wins. Looping: LRU and FIFO score 0% and Random does better.</li>
+<li>Approximate LRU with hardware use bits and the clock algorithm; prefer clean pages to dirty ones.</li>
+<li>Demand paging with occasional prefetching, clustered writes, and admission control or an OOM killer under thrashing.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../the-vax-vms-virtual-memory-system/">Chapter 23: The VAX/VMS virtual memory system</a>: everything together in a real system.</p>
+<footer class="chapter-source">A standalone summary of Chapter 22 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figures 3 and 5 are seeded simulations computed in the page; Figures 4 and 5 are interactive.</footer>

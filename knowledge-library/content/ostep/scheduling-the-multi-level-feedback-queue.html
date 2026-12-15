@@ -1,0 +1,97 @@
+<header class="reading-title">
+<p class="kick">Part I · Virtualization · Chapter 8 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 8</span>Scheduling: the multi-level feedback queue</h1>
+<p class="lead">The scheduler wants SJF's turnaround and round robin's response time, but it can't know how long jobs will run. The <b>multi-level feedback queue</b> (MLFQ) learns instead. Every new job starts at top priority, as if it were short; jobs that keep using whole time slices sink; a periodic <b>boost</b> lifts everyone back up. Five rules, refined one failure at a time, give a scheduler that BSD, Solaris and Windows all build on.</p>
+<p class="meta">About 11 minutes to read · 3 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-queues" role="img" aria-label="Snapshot of eight priority queues: jobs A and B on the highest queue, C on a middle queue, D on the lowest; the scheduler alternates between A and B and never runs C or D"></svg></div>
+<figcaption><b>Figure 1.</b> A snapshot of MLFQ. Each ready job sits on exactly one queue. The highest non-empty queue runs, round robin within it (rules 1 and 2). Here A and B take turns, and C and D, left alone, would never run. The interesting part is how jobs move between queues over time.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c8-basic-s">Basic rules</a>
+<a href="#c8-change-s">Changing priority</a>
+<a href="#c8-boost-s">Boost and accounting</a>
+<a href="#c8-sim-s">Try it</a>
+<a href="#c8-tune-s">Tuning</a>
+</nav>
+
+<p>MLFQ dates to Corbató's Compatible Time-Sharing System in 1962, work that, with Multics, earned him the Turing Award. The crux: <b>how can a scheduler minimise response time for interactive jobs and turnaround time overall, without knowing job lengths in advance?</b> Its answer is to <b>learn from history</b>, like branch predictors and caches do. That works when programs have predictable phases, and can mislead when they don't.</p>
+
+<h2 id="c8-basic-s">The basic rules</h2>
+<p class="sub">Several queues, each a priority level.</p>
+<p>MLFQ keeps several queues, each with a priority. <b>Rule 1</b>: if A's priority is higher than B's, A runs and B doesn't. <b>Rule 2</b>: if they're equal, A and B run in round robin. The key is how priorities are set. Rather than fixing them, MLFQ varies them by <i>observed behaviour</i>. A job that keeps giving up the CPU to wait for the keyboard looks interactive and stays high. A job that computes for long stretches looks like a batch job and drifts down.</p>
+
+<h2 id="c8-change-s">Attempt 1: how priority changes</h2>
+<p class="sub">Assume every job is short until it proves otherwise.</p>
+<p>The workload mixes short, interactive jobs that often give up the CPU with long, CPU-bound jobs for which response time doesn't matter. The first attempt adds:</p>
+<ul>
+<li><b>Rule 3</b>: a new job starts at the highest priority.</li>
+<li><b>Rule 4a</b>: if it uses up a whole time slice, it moves down one queue.</li>
+<li><b>Rule 4b</b>: if it gives up the CPU before the slice ends, it stays where it is.</li>
+</ul>
+<p>A single long job enters at the top queue, drops after one 10 ms slice, drops again after another, and stays at the bottom. If a short job B (20 ms) arrives while long job A is at the bottom, B starts at the top, runs two slices and finishes before it ever sinks to A's level. Since MLFQ first assumes any job might be short, short jobs finish quickly and long ones prove themselves long. That's how it <b>approximates SJF</b> without knowing lengths. An interactive job that runs 1 ms and then waits for I/O never uses up a slice, so rule 4b keeps it at the top and it gets the CPU the moment it's ready.</p>
+<p>Three flaws remain:</p>
+<ul>
+<li><b>Starvation</b>: enough interactive jobs can together keep the top queue busy forever, and long jobs never run.</li>
+<li><b>Gaming</b>: a cunning program can run for 99% of a slice, then issue a pointless I/O to give up the CPU, keep its top priority and nearly monopolise the machine.</li>
+<li><b>Changing behaviour</b>: a job that was CPU-bound and becomes interactive is stuck at the bottom.</li>
+</ul>
+
+<h2 id="c8-boost-s">Attempts 2 and 3: priority boost and better accounting</h2>
+<p class="sub">Rule 5 and the rewritten Rule 4.</p>
+<p><b>Rule 5</b>: after some period <i>S</i>, move every job to the topmost queue. This fixes two problems at once. Long jobs can't starve, because once boosted they share the top queue in round robin. And a job that has turned interactive gets re-evaluated. But what should <i>S</i> be? Too long and long jobs starve; too short and interactive jobs lose their share. John Ousterhout called such values <b>voodoo constants</b>, and the authors' tip, <b>Ousterhout's Law</b>, is to avoid them where possible. In practice they end up as defaults in configuration files that hardly anyone changes.</p>
+<p>The gaming problem comes from rules 4a and 4b forgetting how much of a slice a job used each time it gives up the CPU. So the scheduler keeps proper accounting. <b>Rule 4</b> (replacing 4a and 4b): once a job uses up its <b>time allotment</b> at a level, however many times it gave up the CPU along the way, it moves down one queue. One long burst or many short ones make no difference, so a gamer sinks like everyone else.</p>
+<div class="card"><h4>The final rules</h4>
+<ol>
+<li>If Priority(A) &gt; Priority(B), A runs (B doesn't).</li>
+<li>If Priority(A) = Priority(B), A and B run in round robin, using the time slice of their queue.</li>
+<li>A new job enters at the highest priority.</li>
+<li>Once a job uses up its time allotment at a level (however many times it gave up the CPU), it moves down one queue.</li>
+<li>After some time period <i>S</i>, move every job to the topmost queue.</li>
+</ol></div>
+
+<h2 id="c8-sim-s">Try it</h2>
+<p class="sub">The book's scenarios, with boost and accounting switchable.</p>
+<figure class="panel">
+<div class="ctl">
+<label>Scenario <select id="c8-sc"><option value="0">One long job</option><option value="1" selected>Short job B arrives at 100 ms</option><option value="2">Interactive B (1 ms CPU, then I/O)</option><option value="3">Two interactive jobs starve A</option><option value="4">B games the scheduler (9 ms, I/O, repeat)</option></select></label>
+<span class="grp-b" role="group" aria-label="Priority boost"><button class="btn" data-c8b="0" aria-pressed="true">No boost</button><button class="btn" data-c8b="1" aria-pressed="false">Boost every 50 ms</button></span>
+<span class="grp-b" role="group" aria-label="Demotion rule"><button class="btn" data-c8r="old" aria-pressed="true">Rules 4a/4b</button><button class="btn" data-c8r="new" aria-pressed="false">Rule 4 (allotment)</button></span>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-sim" role="img" aria-label="Three-queue timeline showing which job runs at which priority level over time"></svg></div>
+<p class="log" id="c8-log" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> A three-queue MLFQ with 10 ms slices and a 10 ms allotment per level. Each bar shows who ran, and at which priority. Try "Two interactive jobs" without a boost (A starves) and with one (A gets a burst every 50 ms). Then try the gamer under the old rules (B grabs about 90% of the CPU) and under rule 4 (B sinks and can no longer hog the CPU).</figcaption>
+</figure>
+
+<h2 id="c8-tune-s">Tuning, and real schedulers</h2>
+<p class="sub">How many queues, what slices, how often to boost.</p>
+<p>How many queues, how long a slice per queue, how often to boost? There's no formula; you tune with experience of real workloads. Most variants give <b>high-priority queues short slices</b> (interactive jobs, around 10 ms or less) and <b>low queues long ones</b> (CPU-bound jobs, hundreds of milliseconds).</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-slices" role="img" aria-label="Two long jobs alternate on three queues with time slices growing from 10 ms at the top to 20 ms in the middle to 40 ms at the bottom"></svg></div>
+<figcaption><b>Figure 3.</b> Lower queue, longer slice. Two CPU-bound jobs alternate 10 ms slices at the top, 20 ms in the middle and 40 ms at the bottom. Fewer switches where response time no longer matters.</figcaption>
+</figure>
+<ul>
+<li><b>Solaris</b> (the time-sharing class) drives everything from a table that administrators can edit: by default 60 queues, slices growing from 20 ms to a few hundred, and boosts roughly every second.</li>
+<li><b>FreeBSD 4.3</b> computes priority from a formula based on recent CPU use, which <b>decays</b> over time. The decay plays the role of the boost. Epema's paper surveys these <i>decay-usage</i> schedulers.</li>
+<li>Many systems reserve the top priorities for OS work, and accept user <b>advice</b>: <code>nice</code> nudges a job's priority up or down. The general tip is to let users give hints that the OS may use: nice for scheduling, <code>madvise</code> for memory, informed prefetching for files.</li>
+</ul>
+<p>The name now makes sense: multiple <i>levels</i> of queues, with <i>feedback</i> from observed behaviour setting each job's level. It doesn't need to know job lengths in advance, yet it delivers SJF-like performance for short interactive jobs while staying fair to long CPU-bound ones.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>MLFQ: several priority queues; higher priority runs first, and equal priorities share in round robin.</li>
+<li>New jobs start at the top. Using up your allotment at a level moves you down: short jobs finish before sinking, which approximates SJF.</li>
+<li>Count total time used at a level, not per burst, or programs can game the scheduler with well-timed I/O.</li>
+<li>Periodically boost every job to the top, to prevent starvation and catch jobs that change behaviour.</li>
+<li>The parameters (queues, slices, boost period) are voodoo constants: tuned, tabled (Solaris) or replaced by decay formulas (BSD).</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../scheduling-proportional-share/">Chapter 9: Proportional share</a>: lottery and stride scheduling.</p>
+<footer class="chapter-source">A standalone summary of Chapter 8 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 2 is in the spirit of the book's mlfq.py homework.</footer>

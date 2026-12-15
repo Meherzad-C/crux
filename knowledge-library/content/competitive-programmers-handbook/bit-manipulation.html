@@ -1,0 +1,129 @@
+<header class="reading-title">
+<p class="kick">Part I · Basic techniques · Chapter 10 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 10</span>Bit manipulation</h1>
+<p class="lead">Every integer is a row of bits, and the processor can work on a whole row in a single instruction. This chapter covers how integers are stored (including negative ones), the bitwise operators and their standard tricks, and how an integer can serve as a tiny set. Two uses follow: speeding up algorithms by processing 32 or 64 items at once, and dynamic programming whose states are subsets, which often turns an n! search into a 2<sup>n</sup> one.</p>
+<p class="meta">About 16 minutes to read · 6 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl">
+<span class="grp-b" role="group" aria-label="Operation"><button class="btn" data-c10o="and" aria-pressed="true">x &amp; y</button><button class="btn" data-c10o="or" aria-pressed="false">x | y</button><button class="btn" data-c10o="xor" aria-pressed="false">x ^ y</button><button class="btn" data-c10o="not" aria-pressed="false">~x</button><button class="btn" data-c10o="shl" aria-pressed="false">x &lt;&lt; 2</button><button class="btn" data-c10o="shr" aria-pressed="false">x &gt;&gt; 2</button><button class="btn" data-c10o="low" aria-pressed="false">x &amp; −x</button><button class="btn" data-c10o="clr" aria-pressed="false">x &amp; (x−1)</button></span>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-bits" role="img" aria-label="The bits of x and y as rows of cells, and the result of the chosen bitwise operation; click a bit to flip it"></svg></div>
+<p class="log" id="c10-blog" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> The bitwise operators on the book's x = 22 and y = 26 (8-bit view; click any bit of x or y to flip it). Each operation works on every bit position at once. Bits are numbered from the right, starting at 0. The last two buttons are the tricks behind Fenwick trees: x &amp; −x keeps only the lowest 1 bit, and x &amp; (x−1) clears it.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c10-rep">Bit representation</a>
+<a href="#c10-ops">Bit operations</a>
+<a href="#c10-sets">Representing sets</a>
+<a href="#c10-opt">Bit optimizations</a>
+<a href="#c10-dp">Subset DP</a>
+<a href="#c10-perm">Permutations to subsets</a>
+<a href="#c10-sos-s">Counting subsets</a>
+</nav>
+
+<h2 id="c10-rep">How integers are stored</h2>
+<p class="sub">Positional binary, signed by two's complement, and what overflow really is.</p>
+<p>An n-bit integer is a binary number b<sub>n−1</sub>…b<sub>1</sub>b<sub>0</sub>, where bit k is worth 2<sup>k</sup>. An <code>int</code> has 32 bits. The number 43 is …00101011: 32 + 8 + 2 + 1. Bits are indexed from the right, starting at 0.</p>
+<ul>
+<li><b>Signed</b> types (the default) hold −2<sup>n−1</sup> … 2<sup>n−1</sup>−1. The first bit acts as the sign (1 means negative), and negatives use <b>two's complement</b>: to negate a number, invert all its bits and add 1. So −43 is 1111…11010101.</li>
+<li><b>Unsigned</b> types hold 0 … 2<sup>n</sup>−1. The same bit pattern read as unsigned means 2<sup>n</sup> − x for a signed −x: the <code>int</code> −43 reinterpreted as <code>unsigned int</code> is 2<sup>32</sup> − 43 = 4,294,967,253.</li>
+<li><b>Overflow</b> wraps around: one past 2<sup>31</sup>−1 in an <code>int</code> is −2<sup>31</sup>, and one past 2<sup>32</sup>−1 in an <code>unsigned int</code> is 0. That's why Chapter 1's product went negative.</li>
+</ul>
+
+<h2 id="c10-ops">The operators and their idioms</h2>
+<p class="sub">And, or, xor, not, shifts, and a handful of one-liners.</p>
+<div class="trio">
+<div><b>x &amp; y (and)</b>1 where both are 1. 22 &amp; 26 = 18. x is even exactly when x &amp; 1 = 0; more generally x is divisible by 2<sup>k</sup> when x &amp; (2<sup>k</sup>−1) = 0.</div>
+<div><b>x | y (or)</b>1 where at least one is 1. 22 | 26 = 30.</div>
+<div><b>x ^ y (xor)</b>1 where exactly one is 1. 22 ^ 26 = 12.</div>
+<div><b>~x (not)</b>Inverts every bit, and ~x = −x − 1, so ~29 = −30. The visible result depends on the width, since all 32 bits flip.</div>
+<div><b>x &lt;&lt; k, x &gt;&gt; k (shifts)</b>Left shift appends k zeros, multiplying by 2<sup>k</sup> (14 &lt;&lt; 2 = 56). Right shift drops the last k bits, dividing by 2<sup>k</sup> rounded down (49 &gt;&gt; 3 = 6).</div>
+</div>
+<p><code>1 &lt;&lt; k</code> has a single 1 in position k, which makes it the key for touching individual bits:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Goal</th><th>Expression</th></tr></thead>
+<tbody>
+<tr><td>Is bit k set?</td><td><code>x &amp; (1&lt;&lt;k)</code> is nonzero</td></tr>
+<tr><td>Set bit k / clear it / flip it</td><td><code>x | (1&lt;&lt;k)</code> · <code>x &amp; ~(1&lt;&lt;k)</code> · <code>x ^ (1&lt;&lt;k)</code></td></tr>
+<tr><td>Clear the lowest 1 bit</td><td><code>x &amp; (x−1)</code></td></tr>
+<tr><td>Keep only the lowest 1 bit</td><td><code>x &amp; −x</code> (Chapter 9's p(k))</td></tr>
+<tr><td>Turn on every bit below the lowest 1</td><td><code>x | (x−1)</code></td></tr>
+<tr><td>Is positive x a power of two?</td><td><code>(x &amp; (x−1)) == 0</code></td></tr>
+</tbody></table></div>
+<p>g++ adds fast built-ins: <code>__builtin_clz(x)</code> counts leading zeros, <code>__builtin_ctz(x)</code> trailing zeros, <code>__builtin_popcount(x)</code> the number of ones, and <code>__builtin_parity(x)</code> whether that number is odd. For the 32-bit x = 5328 (…1010011010000) they return 19, 4, 5 and 1. The <code>long long</code> versions end in <code>ll</code>.</p>
+
+<h2 id="c10-sets">An integer as a set</h2>
+<p class="sub">One bit per element; set operations become single instructions.</p>
+<p>Any subset of {0, 1, …, n−1} can be stored as an n-bit integer whose 1 bits mark the members. An <code>int</code> holds any subset of {0…31}. The set {1, 3, 4, 8} is 2<sup>8</sup> + 2<sup>4</sup> + 2<sup>3</sup> + 2<sup>1</sup> = 282. Adding element k is <code>x |= 1&lt;&lt;k</code>, the size is <code>__builtin_popcount(x)</code>, and listing the members is a loop over k testing each bit.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-set" role="img" aria-label="Sets x equal to 1 3 4 8 and y equal to 3 6 8 9 as ten-bit rows, with their intersection, union and difference computed bit by bit"></svg></div>
+<figcaption><b>Figure 2.</b> The book's sets x = {1, 3, 4, 8} and y = {3, 6, 8, 9} as bit rows (element 0 on the right). Intersection is &amp;, union is |, difference x \ y is x &amp; ~y, and complement is ~x. Each takes one machine instruction, however many elements are involved. The union {1, 3, 4, 6, 8, 9} has popcount 6.</figcaption>
+</figure>
+<p><b>Iterating.</b> <code>for (b = 0; b &lt; (1&lt;&lt;n); b++)</code> visits every subset; add <code>if (__builtin_popcount(b) == k)</code> to keep only those of size k. To visit just the subsets of a given set x, there's a neat trick: start with b = 0 and repeat <code>b = (b − x) &amp; x</code> until b returns to 0. Each step produces the next submask of x. Over all x, this enumerates submask pairs in O(3<sup>n</sup>) total rather than 4<sup>n</sup>.</p>
+
+<h2 id="c10-opt">Bit optimizations: 32 or 64 at a time</h2>
+<p class="sub">Same complexity, a big constant factor gone.</p>
+<p>Packing data into machine words doesn't change the big-O, but it can change the running time dramatically. Two examples from the book:</p>
+<p><b>Hamming distance.</b> The Hamming distance between two equal-length bit strings is the number of positions where they differ: hamming(01101, 11001) = 2. Given n strings of length k, find the smallest distance between any two; for [00111, 01101, 11110] it's 2. Comparing all pairs character by character is O(n²k). If k ≤ 32, store each string as an <code>int</code>. Then the distance is just <code>__builtin_popcount(a ^ b)</code>, because xor marks exactly the differing positions.</p>
+<p><b>Counting subgrids.</b> In an n×n grid of black and white squares, count the axis-aligned rectangles whose four corners are all black. For each of the O(n²) pairs of rows, count the columns c where both rows are black at c; any two such columns form a rectangle, giving count·(count−1)/2. That's O(n³). Now store each row as a sequence of N-bit words: the inner loop becomes a popcount of the and of two words, handling N columns per step, so O(n³/N).</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-speed" role="img" aria-label="Measured running times: Hamming distances on 10,000 strings take 13.5 seconds with string comparison and 0.5 seconds with xor and popcount; counting subgrids on a 2500 by 2500 grid takes 29.6 seconds plainly, 3.1 seconds with 32-bit words and 1.7 seconds with 64-bit words"></svg></div>
+<figcaption><b>Figure 3.</b> The book's measurements. Ten thousand random 30-bit strings: 13.5 s with string comparisons, 0.5 s with xor and popcount, almost 30× faster. A random 2500×2500 grid: 29.6 s plainly, 3.1 s with 32-bit words, 1.7 s with 64-bit words.</figcaption>
+</figure>
+
+<h2 id="c10-dp">Dynamic programming over subsets</h2>
+<p class="sub">When the state is "which items are done", store it as a bitmask.</p>
+<p>DP states that include a set of elements fit naturally into integers: use the mask as an array index. The book's first example, <b>optimal selection</b>: k products must each be bought once over n days, at most one purchase per day, with price[x][d] the price of product x on day d. Minimise the total cost.</p>
+<p>Let total(S, d) be the cheapest way to buy the product set S using days 0…d. On day d you either buy nothing, which costs total(S, d−1), or buy some product x in S, which costs total(S \ {x}, d−1) + price[x][d]. Take the minimum. The base cases are total(∅, d) = 0 and, on day 0, a single product at that day's price. Index the table by mask: <code>total[1&lt;&lt;K][N]</code>. With n days, 2<sup>k</sup> masks and k choices per state, it's O(n·2<sup>k</sup>·k).</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-sel" role="img" aria-label="Prices of three products over eight days; the optimal purchases, product 1 on day 1 for 2, product 0 on day 3 for 2 and product 2 on day 6 for 1, are highlighted for a total of 5"></svg></div>
+<figcaption><b>Figure 4.</b> The book's price table (k = 3 products, n = 8 days), with the purchases the bitmask DP finds. Each product is bought once and no two purchases share a day, for a minimum total of 5.</figcaption>
+</figure>
+
+<h2 id="c10-perm">From permutations to subsets</h2>
+<p class="sub">n! orders often collapse to 2<sup>n</sup> sets.</p>
+<p>Many problems that seem to require trying every <i>order</i> only need to know <i>which</i> elements have been handled so far. That's the big win: for n = 20, n! ≈ 2.4·10<sup>18</sup> but 2<sup>n</sup> ≈ 10<sup>6</sup>. (The book credits this technique to Held and Karp, 1962.)</p>
+<p>The book's example: an elevator with weight limit x must take n people to the top, and people can board in any order you like. What is the minimum number of rides? With x = 10 and weights 2, 3, 3, 5, 6 the answer is 2: {0, 2, 3} weighing 10, then {1, 4} weighing 9. Trying all orders is O(n!·n). Instead, for every subset S compute a pair: rides(S), the fewest rides for those people, and last(S), the smallest possible weight of the last ride given that many rides. To fill in S, try each person p in S as the last to board. Start from the best pair for S \ {p}; if p fits in that last ride, add p's weight; otherwise open a new ride containing just p. Keep the best (rides, last) pair, comparing rides first. Since every subset of S is a smaller number than S, looping masks upwards computes everything in the right order. Total time: O(2<sup>n</sup>·n).</p>
+<figure class="panel">
+<div class="ctl"><label>Weight limit x = <input type="range" id="c10-cap" min="6" max="19" value="10" aria-label="Elevator weight limit"><output id="c10-capv"></output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-elev" role="img" aria-label="The rides chosen by the subset dynamic program for five people weighing 2, 3, 3, 5 and 6, drawn as stacked bars against the weight limit"></svg></div>
+<p class="log" id="c10-elog" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> The elevator problem solved by the subset DP over all 2<sup>5</sup> = 32 groups of people. Each bar is one ride, split by passenger; the dashed line is the limit. At x = 10 you get the book's answer, two rides. Lower the limit and watch the number of rides grow.</figcaption>
+</figure>
+
+<h2 id="c10-sos-s">Counting subsets: sums over submasks</h2>
+<p class="sub">Add up the values of all subsets of every set, in O(2<sup>n</sup>·n).</p>
+<p>Last problem: every subset S of {0…n−1} has a value value[S]; compute, for every S, sum(S), the total of value[A] over all subsets A ⊆ S. Pairing every set with every set is O(2<sup>2n</sup>). The DP trick restricts which elements may be removed. Let partial(S, k) be the sum over subsets of S that differ from S only in elements 0…k. Then partial(S, −1) = value[S], sum(S) = partial(S, n−1), and for element k: if k ∉ S nothing changes, partial(S, k) = partial(S, k−1); if k ∈ S you may keep k or drop it, so partial(S, k) = partial(S, k−1) + partial(S \ {k}, k−1).</p>
+<p>The implementation is three lines, and it updates a single array in place, one element at a time:</p>
+<div class="pre"><pre tabindex="0"><code><span class="k">for</span> (<span class="k">int</span> s = 0; s &lt; (1&lt;&lt;n); s++) f[s] = value[s];
+<span class="k">for</span> (<span class="k">int</span> k = 0; k &lt; n; k++)
+    <span class="k">for</span> (<span class="k">int</span> s = 0; s &lt; (1&lt;&lt;n); s++)
+        <span class="k">if</span> (s &amp; (1&lt;&lt;k)) f[s] += f[s ^ (1&lt;&lt;k)];   <span class="c">// allow dropping element k</span></code></pre></div>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-sos" role="img" aria-label="Sums over subsets for n equal to 3: the value row and the array after allowing elements 0, 1 and 2 to be dropped; the final row gives sum of 0 and 2 equal to 10"></svg></div>
+<figcaption><b>Figure 6.</b> The book's example with n = 3, one column per subset (mask in binary). Each pass allows one more element to be dropped; red cells are those changed by that pass. After the last pass, every column holds the sum over its subsets. For example, sum({0, 2}) = 3 + 1 + 5 + 1 = 10.</figcaption>
+</figure>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Bit k is worth 2<sup>k</sup>; negatives are two's complement (invert, add 1); signed −x looks like unsigned 2<sup>n</sup>−x.</li>
+<li><code>x &amp; (1&lt;&lt;k)</code> tests bit k; |, &amp;~ and ^ set, clear and flip it.</li>
+<li><code>x &amp; (x−1)</code> clears the lowest 1; <code>x &amp; −x</code> isolates it; popcount, clz and ctz are built in.</li>
+<li>An n-bit integer is a subset: &amp; = ∩, | = ∪, &amp;~ = difference; <code>b = (b−x) &amp; x</code> walks the submasks of x.</li>
+<li>Packing 32 or 64 items per word speeds code up by a large constant (Hamming distance via xor and popcount).</li>
+<li>Bitmask DP turns order-dependent searches (n!) into set-dependent ones (2<sup>n</sup>·n).</li>
+<li>Sum over subsets: for each bit k, <code>f[s] += f[s ^ (1&lt;&lt;k)]</code> whenever s has bit k. O(2<sup>n</sup>·n).</li>
+</ul>
+</div>
+<p class="next">That completes Part I. Next, <a href="../basics-of-graphs/">Chapter 11: Basics of graphs</a>, opens Part II on graph algorithms.</p>
+<footer class="chapter-source">A standalone summary of Chapter 10 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams and original code examples. Figures 1 and 5 are interactive; Figure 3 charts the book's measurements.</footer>

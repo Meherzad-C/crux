@@ -1,0 +1,84 @@
+<header class="reading-title">
+<p class="kick">Part II · Concurrency · Chapter 33 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 33</span>Event-based concurrency (advanced)</h1>
+<p class="lead">Threads aren't the only way to be concurrent. GUIs, many internet servers and frameworks such as node.js use an <b>event loop</b>: wait for events, then handle them one at a time. With one handler running at a time there's no need for locks, and the application decides what runs next. The price is that <b>nothing may ever block</b>. That needs <code>select()</code> or <code>poll()</code> for network input, <b>asynchronous I/O</b> for disk, and hand-built <b>continuations</b> to remember what to do when I/O completes. Multicores, page faults and changing APIs erode the simplicity further.</p>
+<p class="meta">About 11 minutes to read · 4 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c33-loop" role="img" aria-label="An event loop: getEvents, implemented with select or poll, returns ready events such as a new network message or a completed disk read; the loop dispatches each to its handler, one at a time; handlers do a little work, may start asynchronous I/O, and return to the loop" viewBox="0 0 700 272"></svg></div>
+<figcaption><b>Figure 1.</b> The event loop. <code>while (1) { events = getEvents(); for (e in events) processEvent(e); }</code>. Only one handler runs at a time, so choosing which event to handle next <i>is</i> scheduling, now under the application's control.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c33-idea-s">The basic idea</a>
+<a href="#c33-sel-s">select() and poll()</a>
+<a href="#c33-block-s">The blocking problem</a>
+<a href="#c33-aio-s">Asynchronous I/O and signals</a>
+<a href="#c33-state-s">State management</a>
+<a href="#c33-hard-s">What's still hard</a>
+</nav>
+
+<h2 id="c33-idea-s">The basic idea: an event loop</h2>
+<p class="sub">Wait for an event, then do a small amount of work.</p>
+<p>Threads bring two problems: getting concurrency right (missing locks, deadlock) and having almost no control over scheduling, which is left to an OS scheduler that can't suit every workload. The crux: <b>how can a concurrent server be built without threads, keeping control over concurrency and avoiding those problems?</b> The event-based answer: wait for something to happen, look at what kind of event it is, and do the small amount of work it needs. That may include issuing I/O or scheduling further events. The code for each event is its <b>event handler</b>.</p>
+
+<h2 id="c33-sel-s">An important API: select() and poll()</h2>
+<p class="sub">Which descriptors are ready?</p>
+<p>How does the server learn that a network message has arrived? With <code>select()</code> (or the similar <code>poll()</code>). You pass sets of file descriptors to check for reading, writing and exceptional conditions, covering descriptors 0 through nfds − 1, plus a timeout. select replaces each set with the subset that is ready and returns how many there are. Readiness for reading means a packet needs processing; readiness for writing means it's OK to reply, because the outbound queue isn't full. A NULL timeout blocks until something is ready; robust servers often use a timeout of zero, so select returns at once. A server loop clears a descriptor set, adds every socket, calls select, then checks each socket with <code>FD_ISSET</code> and processes those with data.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c33-select" role="img" aria-label="select on descriptors 3 to 7: the read set passed in contains all five sockets; after select returns, the set has been reduced to sockets 4 and 6, the ones with data ready, and the return value is 2"></svg></div>
+<figcaption><b>Figure 2.</b> select rewrites the descriptor set in place. The server then loops over the descriptors and handles only those still set.</figcaption>
+</figure>
+<p>A <b>blocking</b> (synchronous) call does all its work before returning. A <b>non-blocking</b> (asynchronous) call starts the work and returns immediately, letting it finish in the background. Threads can use either, but event-based programs depend on non-blocking calls, because a call that blocks halts all progress. With a single CPU and one handler at a time, the classic thread bugs disappear: no locks are needed, because nothing can interrupt the handler.</p>
+
+<h2 id="c33-block-s">Why simpler? And the problem of blocking calls</h2>
+<p class="sub">One blocked handler stalls the whole server.</p>
+<p>The authors' tip: <b>don't block in event-based servers</b>, or you'll get a stalled server, frustrated clients, and questions about whether you read this chapter. Consider an HTTP-like request to read a file: the handler must <code>open()</code> and <code>read()</code> it, and both may wait for disk. In a threaded server, that thread sleeps and others run, a natural overlap of I/O and computation. In an event server there are no other threads, so the whole loop sits idle until the disk responds.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Server design"><button class="btn" data-c33m="block" aria-pressed="true">Event loop, blocking read</button><button class="btn" data-c33m="aio" aria-pressed="false">Event loop, async I/O</button><button class="btn" data-c33m="thr" aria-pressed="false">Thread per request</button></span>
+<label>Disk requests <input type="range" id="c33-d" min="0" max="6" value="3"> <output id="c33-dv">3</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c33-sim" role="img" aria-label="Timeline of ten requests arriving every 2 milliseconds, some needing a 10 millisecond disk read: the CPU row shows which request's handler runs, the disk row shows reads in flight, and each request's response time is listed"></svg></div>
+<p class="log" id="c33-log" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Ten requests on one CPU, a toy model: each needs 1 ms of CPU, and some also need a 10 ms disk read. A blocking handler freezes the loop for every disk read. Asynchronous I/O and threads both overlap the reads with other work. The event loop does it without locks, but at the cost of the bookkeeping described below.</figcaption>
+</figure>
+
+<h2 id="c33-aio-s">Asynchronous I/O, and signals</h2>
+<p class="sub">Issue now, check later, or be told.</p>
+<p>Many OSes now offer <b>asynchronous I/O</b>. On macOS, you fill in an <code>aiocb</code> (AIO control block) with the file descriptor, offset, length and buffer, then call <code>aio_read()</code>, which returns immediately. To find out whether the read has finished, call the confusingly named <code>aio_error()</code>: 0 means done, EINPROGRESS means not yet. Polling hundreds of outstanding I/Os that way is painful, so some systems use <b>interrupts</b> instead, delivering a UNIX <b>signal</b> on completion. That's the same polling-versus-interrupts choice that devices face.</p>
+<p>Signals are a large subsystem for communicating with a process. A delivered signal pauses the program, runs its <b>signal handler</b>, then resumes. Each has a name: HUP (hang up), INT (interrupt), SEGV (segmentation violation). The book's toy program installs a handler for HUP and spins forever; each <code>kill -HUP</code> from the shell (an aggressive name for sending a signal) runs the handler. Where asynchronous I/O doesn't exist, Pai and colleagues' hybrid uses events for the network and a thread pool for outstanding disk I/O.</p>
+
+<h2 id="c33-state-s">Another problem: state management</h2>
+<p class="sub">Manual stack management via continuations.</p>
+<p>A threaded server reading from file <code>fd</code> and writing the data to socket <code>sd</code> just calls read and then write. When read returns, <code>sd</code> is still sitting on the thread's stack. An event server issues an asynchronous read and returns to the loop. When the read completes, how does it know which socket to write to? Adya and colleagues call this <b>manual stack management</b>. The fix is a <b>continuation</b>: record the information needed to finish the work (here, <code>sd</code>) in a data structure such as a hash table keyed by <code>fd</code>. When the I/O completes, look it up and carry on.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c33-cont" role="img" aria-label="Left: a thread calls read on fd, sleeps, and when read returns its stack still holds sd, so it writes to sd. Right: an event handler records fd → sd in a hash table and issues aio_read; later, the completion handler looks up fd in the table, finds sd, and writes the data"></svg></div>
+<figcaption><b>Figure 4.</b> The thread's stack remembers <code>sd</code> for free. The event server has to stash it explicitly as a continuation and fetch it back when the read completes.</figcaption>
+</figure>
+
+<h2 id="c33-hard-s">What is still difficult with events</h2>
+<p class="sub">Multicores, page faults, changing APIs, uneven I/O interfaces.</p>
+<ul>
+<li><b>Multiple CPUs</b>: to use them, handlers must run in parallel, and then critical sections and locks are back.</li>
+<li><b>Implicit blocking</b>: a handler that page-faults blocks the whole server until the fault is serviced. It's hard to avoid, and costly if it happens often.</li>
+<li><b>Evolving code</b>: if a routine changes from non-blocking to blocking, every handler calling it must be split in two. Programmers must keep watching the semantics of every API they use.</li>
+<li><b>Uneven I/O interfaces</b>: asynchronous disk I/O took a long time to arrive and doesn't integrate neatly with network I/O, so servers end up combining select for networking with AIO calls for disk.</li>
+</ul>
+<p>Event-based servers hand scheduling to the application, at a cost in complexity and in fit with things like paging. Neither style has won, and threads and events will likely coexist as two answers to the same problem. The authors recommend the research papers (Adya, Pai, von Behren, Welsh), or better, writing some event-based code.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Event-based concurrency: one loop gets ready events (via select or poll) and runs one handler at a time, so no locks are needed on one CPU.</li>
+<li>Choosing which event to handle next is scheduling, under the application's control.</li>
+<li>Never block: use non-blocking calls, and asynchronous I/O (aio_read, then aio_error or a signal) for disk.</li>
+<li>Continuations replace the thread stack: stash what's needed to finish (fd → sd) and look it up on completion.</li>
+<li>Multicore parallelism, page faults, APIs that start blocking, and mismatched network and disk interfaces all complicate events; threads and events will likely coexist.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../i-o-devices/">Chapter 36: I/O devices</a>: persistence begins.</p>
+<footer class="chapter-source">A standalone summary of Chapter 33 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 3 is a toy simulation.</footer>

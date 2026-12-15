@@ -1,0 +1,102 @@
+<header class="reading-title">
+<p class="kick">Part III · Advanced topics · Chapter 23 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 23</span>Matrices</h1>
+<p class="lead">A matrix is a 2D array with its own arithmetic, and two of its operations earn a place in contest programming. Matrix <b>powers</b>, computed by repeated squaring, evaluate any linear recurrence (Fibonacci numbers being the classic) in O(log n), and count or minimise paths of exactly n edges in a graph. <b>Determinants</b> decide whether a matrix can be inverted, and through Kirchhoff's theorem they count spanning trees.</p>
+<p class="meta">About 13 minutes to read · 4 figures, 3 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c23-mul" role="img" aria-label="Multiplying a 3 by 2 matrix A by a 2 by 2 matrix B; clicking a cell of the product highlights the row of A and column of B whose products sum to it"></svg></div>
+<p class="log" id="c23-mlog" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> Matrix multiplication with the book's example. Each entry of AB pairs a row of A with a column of B, multiplying matching entries and adding the products. Click any cell of AB to see which row and column produce it. A must be as wide as B is tall; the product is as tall as A and as wide as B.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c23-basics">Matrices and operations</a>
+<a href="#c23-pow">Matrix powers</a>
+<a href="#c23-det">Determinant and inverse</a>
+<a href="#c23-rec">Linear recurrences</a>
+<a href="#c23-graph">Graphs and matrices</a>
+<a href="#c23-kirch">Kirchhoff's theorem</a>
+</nav>
+
+<h2 id="c23-basics">Matrices and their operations</h2>
+<p class="sub">Sizes, transposes, sums, and the multiplication that matters.</p>
+<p>An a × b <b>matrix</b> has a rows and b columns; A[i, j] is the entry in row i, column j. A <b>vector</b> is an n × 1 matrix. The <b>transpose</b> A<sup>T</sup> swaps rows and columns, so A<sup>T</sup>[i, j] = A[j, i]. A <b>square</b> matrix has as many rows as columns.</p>
+<ul>
+<li><b>Sum</b> A + B (same size): add entry by entry. <b>Scalar multiple</b> xA: multiply every entry by x.</li>
+<li><b>Product</b> AB, defined when A is a × n and B is n × b: the result is a × b with AB[i, j] = Σ<sub>k</sub> A[i, k]·B[k, j], row i of A against column j of B (Figure 1). It is <b>associative</b>, A(BC) = (AB)C, but <b>not commutative</b>: usually AB ≠ BA.</li>
+<li>The <b>identity matrix</b> I has 1s on the diagonal and 0s elsewhere; multiplying by it changes nothing, so it plays the role of 1.</li>
+</ul>
+<p>The direct method multiplies two n × n matrices in O(n³). Asymptotically faster algorithms exist (Strassen's, from 1969, was the first, at about O(n<sup>2.81</sup>), and later ones go lower), but Laaksonen notes they are mostly of theoretical interest and not needed in contests.</p>
+
+<h2 id="c23-pow">Matrix powers by squaring</h2>
+<p class="sub">A<sup>k</sup> in O(n³ log k).</p>
+<p>For a square matrix, A<sup>k</sup> = A·A⋯A (k times), with A<sup>0</sup> = I. Because multiplication is associative, the fast exponentiation of Chapter 21 works unchanged: A<sup>8</sup> = A<sup>4</sup>·A<sup>4</sup>, and so on. That's O(log k) matrix multiplications, each O(n³), for O(n³ log k) total. For example, with A = [[2, 5], [1, 4]], A³ = [[48, 165], [33, 114]].</p>
+<div class="pre"><pre tabindex="0"><code><span class="k">typedef</span> vector&lt;vector&lt;<span class="k">long long</span>&gt;&gt; Mat;
+Mat mul(<span class="k">const</span> Mat&amp; A, <span class="k">const</span> Mat&amp; B, <span class="k">long long</span> m) {
+    <span class="k">int</span> n = A.size(); Mat C(n, vector&lt;<span class="k">long long</span>&gt;(n, 0));
+    <span class="k">for</span> (<span class="k">int</span> i = 0; i &lt; n; i++) <span class="k">for</span> (<span class="k">int</span> k = 0; k &lt; n; k++) <span class="k">for</span> (<span class="k">int</span> j = 0; j &lt; n; j++)
+        C[i][j] = (C[i][j] + A[i][k] * B[k][j]) % m;
+    <span class="k">return</span> C;
+}
+Mat power(Mat A, <span class="k">long long</span> k, <span class="k">long long</span> m) {         <span class="c">// A^k mod m</span>
+    <span class="k">int</span> n = A.size(); Mat R(n, vector&lt;<span class="k">long long</span>&gt;(n, 0));
+    <span class="k">for</span> (<span class="k">int</span> i = 0; i &lt; n; i++) R[i][i] = 1;          <span class="c">// identity</span>
+    <span class="k">for</span> (; k &gt; 0; k &gt;&gt;= 1, A = mul(A, A, m)) <span class="k">if</span> (k &amp; 1) R = mul(R, A, m);
+    <span class="k">return</span> R;
+}</code></pre></div>
+<p>Since results are usually wanted modulo something like 10<sup>9</sup>+7, entries are reduced after every product (Chapter 1's rule), so the numbers never outgrow <code>long long</code>.</p>
+
+<h2 id="c23-det">Determinant and inverse</h2>
+<p class="sub">Cofactor expansion, and when an inverse exists.</p>
+<p>The <b>determinant</b> det(A) of a square matrix is defined recursively. For a 1 × 1 matrix it is the single entry; otherwise expand along the first row: det(A) = Σ<sub>j</sub> A[1, j]·C[1, j], where the <b>cofactor</b> C[i, j] = (−1)<sup>i+j</sup>·det(M[i, j]) and M[i, j] is A with row i and column j removed. So the terms alternate in sign. For a 2 × 2 matrix [[3, 4], [1, 6]] it's 3·6 − 4·1 = 14. The book's 3 × 3 example [[2, 4, 3], [5, 1, 6], [7, 2, 4]] expands to 2·det[[1,6],[2,4]] − 4·det[[5,6],[7,4]] + 3·det[[5,1],[7,2]] = 2·(−8) − 4·(−22) + 3·3 = 81.</p>
+<p>A matrix has an <b>inverse</b> A<sup>−1</sup> with A·A<sup>−1</sup> = I exactly when det(A) ≠ 0, and then A<sup>−1</sup>[i, j] = C[j, i] / det(A): the transposed cofactors divided by the determinant. (Recursive expansion is exponential; for larger matrices, Gaussian elimination computes determinants in O(n³).)</p>
+
+<h2 id="c23-rec">Linear recurrences in O(k³ log n)</h2>
+<p class="sub">A matrix that shifts a window of values forward one step.</p>
+<p>A <b>linear recurrence</b> has k initial values f(0), …, f(k−1) and then f(n) = c<sub>1</sub>f(n−1) + c<sub>2</sub>f(n−2) + … + c<sub>k</sub>f(n−k) with constant coefficients. DP computes f(n) in O(kn), too slow for n = 10<sup>18</sup>. Instead, build a k × k matrix X that maps the window (f(i), …, f(i+k−1)) to (f(i+1), …, f(i+k)). Its first k − 1 rows each contain a single 1 that shifts the window up by one, and its last row holds the coefficients c<sub>k</sub>, …, c<sub>1</sub>, which compute the new value. Then (f(n), …) = X<sup>n</sup>·(f(0), …, f(k−1)), and X<sup>n</sup> takes O(k³ log n).</p>
+<p>For <b>Fibonacci</b> numbers (f(0) = 0, f(1) = 1, f(n) = f(n−1) + f(n−2)), X = [[0, 1], [1, 1]]: X·(f(i), f(i+1)) = (f(i+1), f(i) + f(i+1)). For example X·(5, 8) = (8, 13). So (f(n), f(n+1)) = X<sup>n</sup>·(0, 1).</p>
+<figure class="panel">
+<div class="ctl"><label>n = <input type="range" id="c23-n" min="0" max="90" value="10" aria-label="Fibonacci index n"><output id="c23-nv"></output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c23-fib" role="img" aria-label="The matrix X to the power n built from repeated squarings, and the Fibonacci number f of n read from it"></svg></div>
+<p class="log" id="c23-flog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Fibonacci numbers by matrix power. The squarings X, X², X⁴, X⁸, … are computed once; the ones matching the 1 bits of n (red) are multiplied together into X<sup>n</sup>, whose top-right entry is f(n). Even f(90), a 19-digit number, takes only a handful of 2 × 2 multiplications.</figcaption>
+</figure>
+
+<h2 id="c23-graph">Graphs and matrices</h2>
+<p class="sub">Matrix powers count paths, or, with (min, +), minimise them.</p>
+<p><b>Counting paths.</b> If V is the adjacency matrix of an unweighted graph, then V<sup>n</sup>[a, b] is the number of paths with exactly n edges from a to b. Multiplying by V once more extends every path by one edge: V<sup>n+1</sup>[a, b] = Σ<sub>c</sub> V<sup>n</sup>[a, c]·V[c, b]. In the book's example V<sup>4</sup>[2, 5] = 2: 2 → 1 → 4 → 2 → 5 and 2 → 6 → 3 → 2 → 5.</p>
+<p><b>Shortest paths with exactly n edges.</b> In a weighted graph, put edge weights in the matrix and ∞ where there's no edge, and redefine multiplication with <b>min in place of sum and + in place of ×</b>: AB[i, j] = min<sub>k</sub>(A[i, k] + B[k, j]). This "(min, +)" product is still associative, so fast powering still works, and V<sup>n</sup>[a, b] becomes the length of the shortest path with exactly n edges. In the example, V<sup>4</sup>[2, 5] = 8, via 2 → 1 → 4 → 2 → 5.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Algebra"><button class="btn" data-c23a="cnt" aria-pressed="true">Count paths (+, ×)</button><button class="btn" data-c23a="min" aria-pressed="false">Shortest (min, +)</button></span><label>n = <input type="range" id="c23-k" min="1" max="6" value="4" aria-label="Number of edges n"><output id="c23-kv"></output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c23-paths" role="img" aria-label="The book's six-node directed graph and the n-th power of its adjacency matrix, either counting paths of n edges or giving the shortest path of exactly n edges" viewBox="0 0 690 262"></svg></div>
+<p class="log" id="c23-plog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> The book's graph and V<sup>n</sup>. In counting mode each entry is the number of n-edge paths; in (min, +) mode, the shortest total weight over paths of exactly n edges (∞ if none). Row 2, column 5 (red) with n = 4 gives the book's 2 paths and minimum length 8.</figcaption>
+</figure>
+
+<h2 id="c23-kirch">Kirchhoff's theorem: counting spanning trees</h2>
+<p class="sub">A determinant of the Laplacian.</p>
+<p><b>Kirchhoff's theorem</b> counts the spanning trees of a graph (Chapter 15) with a determinant. Build the <b>Laplacian matrix</b> L: L[i, i] is the degree of node i, L[i, j] = −1 if i and j are adjacent, and 0 otherwise. Delete any one row and the column with the same index; the determinant of what remains is the number of spanning trees, whichever row you chose. Cayley's formula from Chapter 22 is the special case of a complete graph, whose Laplacian minor has determinant n<sup>n−2</sup>.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c23-kir" role="img" aria-label="A four-node graph with edges 1-2, 1-3, 1-4 and 3-4, its three spanning trees, and the Laplacian minor whose determinant is 3" viewBox="0 0 680 250"></svg></div>
+<figcaption><b>Figure 4.</b> The book's example. The graph (left) has exactly three spanning trees: drop one edge of the triangle 1–3–4. Its Laplacian with the first row and column removed is [[1, 0, 0], [0, 2, −1], [0, −1, 2]], whose determinant is 1·(2·2 − (−1)(−1)) = 3.</figcaption>
+</figure>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>AB[i, j] = Σ A[i, k]B[k, j]; associative, not commutative; O(n³) for n × n.</li>
+<li>A<sup>k</sup> by repeated squaring: O(n³ log k).</li>
+<li>Linear recurrence of order k: shift matrix with the coefficients in the last row; f(n) in O(k³ log n). Fibonacci uses [[0,1],[1,1]].</li>
+<li>V<sup>n</sup>[a, b] counts n-edge paths; with (min, +) it gives the shortest n-edge path.</li>
+<li>det via cofactors; the inverse exists iff det ≠ 0, A<sup>−1</sup>[i, j] = C[j, i]/det(A).</li>
+<li>Kirchhoff: spanning trees = determinant of the Laplacian with one row and column removed.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../probability/">Chapter 24: Probability</a>: events, expected values, distributions, Markov chains and randomized algorithms.</p>
+<footer class="chapter-source">A standalone summary of Chapter 23 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams. Figures 1–3 are interactive; Figure 3 reproduces the book's V<sup>4</sup> values.</footer>

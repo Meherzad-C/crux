@@ -1,0 +1,95 @@
+<header class="reading-title">
+<p class="kick">Part III · Persistence · Chapter 36 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 36</span>I/O devices</h1>
+<p class="lead">Persistence starts with devices. A device presents a few registers (status, command, data) and hides a small computer inside. The naive way to drive one, <b>polling</b> its status and copying data word by word with the CPU (<b>programmed I/O</b>), wastes the CPU. <b>Interrupts</b> let the CPU do other work while a slow device works; <b>DMA</b> takes over the copying. The OS reaches device registers through special I/O instructions or <b>memory-mapped I/O</b>, and hides each device's quirks in a <b>device driver</b> behind a generic interface.</p>
+<p class="meta">About 11 minutes to read · 4 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c36-arch" role="img" aria-label="Prototypical system architecture: the CPU and main memory sit on a fast memory bus; a general I/O bus such as PCI connects graphics and other high-performance devices; a slower peripheral bus such as SCSI, SATA or USB connects disks, mice and keyboards" viewBox="0 0 700 280"></svg></div>
+<figcaption><b>Figure 1.</b> A hierarchy of buses. Fast buses must be short and are costly to engineer, so only the components that need speed sit close to the CPU. A slow peripheral bus can hold many devices.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c36-dlg-s">The dialogues</a>
+<a href="#c36-dev-s">A canonical device</a>
+<a href="#c36-int-s">Interrupts</a>
+<a href="#c36-dma-s">DMA</a>
+<a href="#c36-comm-s">Talking to devices</a>
+<a href="#c36-drv-s">Device drivers</a>
+<a href="#c36-ide-s">A real example: IDE</a>
+</nav>
+
+<h2 id="c36-dlg-s">Two dialogues: concurrency in review, persistence ahead</h2>
+<p class="sub">Keep it simple, and make the peach last.</p>
+<p>The Student's head hurts from all the ways threads interleave. The Professor consoles them: even early published concurrent algorithms by professors were sometimes wrong. Three rules follow. Keep it simple: use well-known patterns such as simple locking and producer/consumer queues. Use concurrency only when it's truly needed, since premature optimization is the worst. And when you do need parallelism, seek simpler forms such as MapReduce, which avoids locks and condition variables entirely. Expertise, the Professor adds, takes far more practice than class time allows.</p>
+<p>Then comes the third pillar, persistence. Pick a lot of peaches and make them last through a Wisconsin winter: pickle them, bake a pie, make jam. It's more work. Making <i>information</i> persist despite crashes, disk failures and power outages is the same kind of challenge.</p>
+
+<h2 id="c36-dev-s">A canonical device and its protocol</h2>
+<p class="sub">An interface of registers, an implementation inside.</p>
+<p>I/O matters: a program with no input always gives the same answer, and one with no output has no purpose. The crux: <b>how should I/O be integrated into systems, by what general mechanisms, and efficiently?</b> A device has two parts. Its <b>interface</b> is how system software controls it. Its <b>internal structure</b> implements the abstraction: a few chips in a simple device, or a CPU, memory and <b>firmware</b> in a complex one (a RAID controller may run hundreds of thousands of lines).</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c36-dev" role="img" aria-label="A canonical device: its interface is three registers, status, command and data; its internals are a microcontroller, memory and other hardware-specific chips"></svg></div>
+<figcaption><b>Figure 2.</b> The canonical device. The OS reads <b>status</b>, writes <b>data</b>, and writes <b>command</b> to start work; everything below the line is the device's own business.</figcaption>
+</figure>
+<p>The simple protocol: (1) spin reading status until the device isn't busy (<b>polling</b>); (2) write the data to the data register, a word at a time, which is <b>programmed I/O</b> (PIO) because the CPU moves the data; (3) write a command, which starts the device; (4) poll again until it's done. It's simple and it works, but it's wasteful.</p>
+
+<h2 id="c36-int-s">Lowering CPU overhead with interrupts</h2>
+<p class="sub">Sleep, and let the device wake you.</p>
+<p>The crux: <b>how can the OS check device status without frequent polling?</b> Issue the request, put the caller to sleep and run another process. When the device finishes, it raises a hardware <b>interrupt</b>, and the CPU jumps to the OS's <b>interrupt service routine</b> (ISR), which completes the request (for example, reading the data and any error code) and wakes the waiting process. Computation and I/O now overlap.</p>
+<p>The authors' tip: <b>interrupts aren't always better than PIO</b>. If the device is fast and the first poll usually finds it done, a context switch plus an interrupt costs more than polling. For unknown or variable speed, a <b>two-phase</b> hybrid polls briefly, then falls back to an interrupt. A flood of network packets each raising an interrupt can cause <b>livelock</b>, where the OS only handles interrupts and never runs the web server that would serve the requests (think of a sudden "slashdot effect"). Occasional polling gives the OS back control. <b>Coalescing</b> delays an interrupt briefly so several completions share one, trading latency for lower overhead.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="I/O method"><button class="btn" data-c36m="poll" aria-pressed="true">Polling + PIO</button><button class="btn" data-c36m="int" aria-pressed="false">Interrupts + PIO</button><button class="btn" data-c36m="dma" aria-pressed="false">Interrupts + DMA</button></span>
+<span class="grp-b" role="group" aria-label="Device speed"><button class="btn" data-c36s="slow" aria-pressed="true">Slow device</button><button class="btn" data-c36s="fast" aria-pressed="false">Fast device</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c36-tl" role="img" aria-label="Timeline in the style of the book's: CPU row showing process 1, process 2, polling and copying, a DMA row, and a disk row, for the chosen I/O method and device speed, plus how much useful work process 2 got done"></svg></div>
+<p class="log" id="c36-log" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> The book's timelines, generalised. 1 and 2 are the two processes, p is polling, c is the CPU copying data, and i is interrupt and context-switch overhead. With a slow device, interrupts let process 2 run during the disk work, and DMA frees the copy time too. With a fast device, polling wins, because the switching overhead outweighs the short wait.</figcaption>
+</figure>
+
+<h2 id="c36-dma-s">More efficient data movement with DMA</h2>
+<p class="sub">Let a dedicated engine copy the data.</p>
+<p>With PIO, the CPU copies a large block word by word, a trivial job that wastes CPU time. The crux: <b>how can PIO overheads be lowered by offloading the copying?</b> A <b>Direct Memory Access</b> (DMA) engine is a specialised device that moves data between devices and memory without the CPU. The OS tells it where the data is in memory, how much to copy and which device to send it to, then gets on with other work. The DMA controller raises an interrupt when it's done.</p>
+
+<h2 id="c36-comm-s">Methods of device interaction</h2>
+<p class="sub">I/O instructions or memory-mapped registers.</p>
+<p>The crux: <b>how should hardware communicate with a device: explicit instructions, or something else?</b> The older way, long used on IBM mainframes, is <b>explicit I/O instructions</b>: x86's <code>in</code> and <code>out</code> send data to a named port. They're privileged, because if any program could drive the disk, it could take over the machine. The other way is <b>memory-mapped I/O</b>: device registers appear at memory addresses, and ordinary loads and stores are routed to the device instead of RAM. Neither has a decisive advantage, although memory mapping needs no new instructions, and both remain in use.</p>
+
+<h2 id="c36-drv-s">Fitting into the OS: the device driver</h2>
+<p class="sub">Abstraction keeps the rest of the kernel device-neutral.</p>
+<p>The crux: <b>how can most of the OS stay device-neutral, hiding device details from major subsystems?</b> Through abstraction. Only the <b>device driver</b> knows a device's specifics. In Linux, a file system (and the application above it) just issues block reads and writes to the <b>generic block layer</b>, which routes them to the right driver.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c36-stack" role="img" aria-label="The Linux file system stack: the application uses the POSIX API in user mode; in the kernel, the file system issues generic block reads and writes to the generic block layer; the block layer passes protocol-specific requests to the device driver for SCSI, ATA and so on, which talks to the hardware" viewBox="0 0 700 330"></svg></div>
+<figcaption><b>Figure 4.</b> The file-system stack. Everything above the block layer is oblivious to what kind of disk is underneath.</figcaption>
+</figure>
+<p>Encapsulation has a downside. A device with special capabilities must still present the generic interface, so those extras go unused. SCSI's rich error reports, for example, reach the file system only as a generic EIO. Drivers are also most of the kernel: over 70% of Linux code is in drivers, and since many are written by non-specialists, they are a major source of kernel crashes.</p>
+
+<h2 id="c36-ide-s">A case study: a simple IDE disk driver</h2>
+<p class="sub">Ports, polling, and an interrupt per request.</p>
+<p>An IDE disk exposes control, command-block, status and error registers at fixed I/O addresses, read and written with <code>in</code> and <code>out</code>. To use it: wait until the drive isn't busy and is ready (status at 0x1F7); write the sector count, the <b>logical block address</b> (LBA) and the drive number into the command registers (0x1F2–0x1F6); issue READ or WRITE to the command register; for writes, wait for READY and DRQ, then send the data to the data port; take an interrupt per sector (or one per batch, in fancier versions); afterwards, check the ERROR bit and read the error register for details such as a bad block or an uncorrectable error.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>xv6 IDE driver routine</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>ide_rw()</code></td><td>Queues a request, or issues it directly if the disk is idle, then sleeps the caller until it completes</td></tr>
+<tr><td><code>ide_start_request()</code></td><td>Writes the sector count, LBA and command with out instructions (plus the data, for a write)</td></tr>
+<tr><td><code>ide_wait_ready()</code></td><td>Polls the status register until the drive is ready</td></tr>
+<tr><td><code>ide_intr()</code></td><td>On interrupt, reads data in for a read, wakes the waiting process, and starts the next queued request</td></tr>
+</tbody></table></div>
+<p>History: interrupts date to at least the UNIVAC of the early 1950s. DMA's origin is disputed: Knuth and others credit the DYSEAC, a machine "mobile" in the sense that it could be towed in a trailer; others credit IBM's SAGE. By the mid-1950s, devices that wrote directly to memory and interrupted the CPU when done already existed. The authors suggest that asking who came first may miss the point: with fast CPUs and slow devices, these ideas were bound to occur to whoever built the machines.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Buses form a hierarchy: memory bus, general I/O bus (PCI), peripheral bus (SATA, USB), fastest closest to the CPU.</li>
+<li>A device exposes status, command and data registers; the simple protocol polls and copies with the CPU (programmed I/O).</li>
+<li>Interrupts overlap computation with slow I/O, but for fast devices polling (or a poll-then-interrupt hybrid) is better; interrupt floods can livelock, and coalescing trades latency for overhead.</li>
+<li>DMA engines copy data between memory and devices without the CPU.</li>
+<li>Devices are reached through privileged I/O instructions or memory-mapped registers.</li>
+<li>Device drivers encapsulate specifics behind a generic block interface; they make up most of the kernel's code and cause many of its crashes.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../hard-disk-drives/">Chapter 37: Hard disk drives</a>: geometry, seek and rotation, and disk scheduling.</p>
+<footer class="chapter-source">A standalone summary of Chapter 36 (with the summary dialogue on concurrency, Chapter 34, and the dialogue on persistence, Chapter 35) of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 3 is interactive.</footer>

@@ -1,0 +1,123 @@
+<header class="reading-title">
+<p class="kick">Part I · Basic techniques · Chapter 9 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 9</span>Range queries</h1>
+<p class="lead">A range query asks for something about a subarray: its sum, its minimum, its maximum. Looping over the range costs O(n) per query, far too slow when there are a hundred thousand queries. Laaksonen builds faster structures in order of power: prefix sums and sparse tables for arrays that never change, then binary indexed (Fenwick) trees and segment trees, which allow updates in between queries at O(log n) each. Two small tricks finish the chapter: index compression and difference arrays.</p>
+<p class="meta">About 16 minutes to read · 5 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl">
+<span class="grp-b" role="group" aria-label="Query type"><button class="btn" data-c9m="sum" aria-pressed="true">Sum tree</button><button class="btn" data-c9m="min" aria-pressed="false">Min tree</button></span>
+<label>a <input type="range" id="c9-a" min="0" max="7" value="2" aria-label="Query start a"><output id="c9-av"></output></label>
+<label>b <input type="range" id="c9-b" min="0" max="7" value="7" aria-label="Query end b"><output id="c9-bv"></output></label>
+<span class="grp-b"><button class="btn" id="c9-up">array[a] + 1</button><button class="btn" id="c9-dn">array[a] − 1</button></span>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-seg" role="img" aria-label="Segment tree over eight values, with the nodes that answer the range query a to b highlighted, and the tree's array layout underneath"></svg></div>
+<p class="log" id="c9-slog" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> A segment tree on the book's array 5 8 6 3 2 7 2 6. Each internal node stores the sum (or minimum) of the range below it. Any query range is covered by at most two nodes per level (red), and an update only changes the path from a leaf to the root (blue), so both take O(log n). The bottom row is how the tree is stored: node k has children 2k and 2k+1.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c9-intro">Range queries</a>
+<a href="#c9-prefix">Prefix sums</a>
+<a href="#c9-sparse">Sparse table</a>
+<a href="#c9-bit">Binary indexed tree</a>
+<a href="#c9-seg-s">Segment tree</a>
+<a href="#c9-more">Compression and range updates</a>
+</nav>
+
+<h2 id="c9-intro">The problem: many questions about subarrays</h2>
+<p class="sub">sum<sub>q</sub>, min<sub>q</sub> and max<sub>q</sub> over a range [a, b].</p>
+<p>Write sum<sub>q</sub>(a, b), min<sub>q</sub>(a, b) and max<sub>q</sub>(a, b) for the sum, minimum and maximum of array positions a through b inclusive. In the array [1, 3, 8, 4, 6, 1, 3, 4], the range [3, 6] holds 4, 6, 1, 3, so sum<sub>q</sub>(3, 6) = 14, min<sub>q</sub>(3, 6) = 1 and max<sub>q</sub>(3, 6) = 6. A loop over the range answers one query in O(n), so q queries cost O(nq). With n and q both around 10<sup>5</sup> that's 10<sup>10</sup> steps. The goal of this chapter is to get each query down to O(1) or O(log n).</p>
+
+<h2 id="c9-prefix">Static sums: prefix sums, in one or two dimensions</h2>
+<p class="sub">Two lookups answer any range sum.</p>
+<p>If the array never changes, precompute a <b>prefix sum array</b> whose entry k is sum<sub>q</sub>(0, k), the total of everything up to position k. It takes one O(n) pass to build. Any range sum is then a difference of two entries:</p>
+<p data-appearance="center-label">sum<sub>q</sub>(a, b) = sum<sub>q</sub>(0, b) − sum<sub>q</sub>(0, a−1), with sum<sub>q</sub>(0, −1) = 0</p>
+<p>The same idea works in two dimensions. Store, for every cell, the sum of the rectangle from the top-left corner to that cell. Any rectangle's sum is then four lookups combined by inclusion–exclusion: take the big rectangle, subtract the strip above and the strip to the left, and add back the corner piece that was subtracted twice.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-pre" role="img" aria-label="Top: array 1 3 4 8 6 1 4 2 and its prefix sums 1 4 8 16 22 23 27 29; the sum of positions 3 to 6 is 27 minus 8, which is 19. Bottom: a grid where a rectangle's sum is S of A minus S of B minus S of C plus S of D"></svg></div>
+<figcaption><b>Figure 2.</b> Top: the book's prefix-sum example. sum<sub>q</sub>(3, 6) = 8 + 6 + 1 + 4 = 19, read off as 27 − 8 from two prefix entries. Bottom: in 2D, each S(X) is the sum of the rectangle from the top-left corner to cell X. The shaded rectangle is S(A) − S(B) − S(C) + S(D).</figcaption>
+</figure>
+
+<h2 id="c9-sparse">Static minimums: the sparse table</h2>
+<p class="sub">O(n log n) preprocessing, then any minimum in O(1).</p>
+<p>Minimums can't be subtracted, so prefix sums don't help. The <b>sparse table</b> instead precomputes min<sub>q</sub>(a, b) for every range whose length is a power of two. There are O(log n) such lengths and n starting points, so O(n log n) values. Each comes from two half-length values already computed: a range of length 2w is the minimum of its first half and its second half.</p>
+<p>The O(1) query uses a neat overlap trick. Let k be the largest power of two that fits in the range [a, b]. Then [a, a+k−1] and [b−k+1, b] are two precomputed ranges that together cover [a, b], possibly overlapping. Overlap doesn't matter for a minimum, since counting an element twice doesn't change the result. (It would matter for sums, which is why this trick is for min and max.) Maximum queries work identically. The book notes that more sophisticated methods reach O(n) preprocessing but aren't needed in contests.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-sp" role="img" aria-label="Sparse table for 1 3 4 8 6 1 4 2: minima of every range of length 1, 2, 4 and 8; the query from 1 to 6 is covered by ranges 1 to 4 with minimum 3 and 3 to 6 with minimum 1"></svg></div>
+<figcaption><b>Figure 3.</b> Each row of the sparse table stores the minimum of the range of that length starting at each position. For min<sub>q</sub>(1, 6), the length is 6 and the largest power of two that fits is 4. The query reads two overlapping length-4 entries, [1, 4] with minimum 3 and [3, 6] with minimum 1, and returns 1.</figcaption>
+</figure>
+
+<h2 id="c9-bit">Binary indexed tree: prefix sums that allow updates</h2>
+<p class="sub">Fenwick's array of power-of-two ranges.</p>
+<p>A prefix-sum array is useless once values change, because one update forces an O(n) rebuild. A <b>binary indexed tree</b>, or <b>Fenwick tree</b> (P. M. Fenwick, 1994), is a dynamic version of prefix sums: both "sum of positions 1…k" and "add x to position k" take O(log n). Despite the name it's stored as a plain array, and it's easiest one-indexed.</p>
+<p>Let p(k) be the largest power of two dividing k: p(6) = 2, p(4) = 4, p(7) = 1. Entry k of the tree stores the sum of the p(k) array values ending at position k, so tree[k] = sum<sub>q</sub>(k − p(k) + 1, k). For example, tree[6] holds positions 5 and 6.</p>
+<ul>
+<li><b>Prefix query</b> sum(1, k): add tree[k], jump to k − p(k), and repeat until k is 0. Each jump removes the lowest set bit of k, so there are at most log₂ n jumps. sum(1, 7) = tree[7] + tree[6] + tree[4] = 4 + 7 + 16 = 27. A general range uses sum(1, b) − sum(1, a−1).</li>
+<li><b>Update</b> at k: every range containing position k must change. Those are tree[k], then tree[k + p(k)], and so on upwards, again O(log n) of them.</li>
+</ul>
+<p>The trick that makes it tiny to code: in two's-complement arithmetic, <code>k &amp; -k</code> isolates the lowest set bit, which is exactly p(k).</p>
+<div class="pre"><pre tabindex="0"><code><span class="k">long long</span> prefix(<span class="k">int</span> k) {                <span class="c">// sum of a[1..k]</span>
+    <span class="k">long long</span> s = 0;
+    <span class="k">for</span> (; k &gt; 0; k -= k &amp; -k) s += fen[k];
+    <span class="k">return</span> s;
+}
+<span class="k">void</span> add(<span class="k">int</span> k, <span class="k">long long</span> x) {          <span class="c">// a[k] += x</span>
+    <span class="k">for</span> (; k &lt;= n; k += k &amp; -k) fen[k] += x;
+}</code></pre></div>
+<figure class="panel">
+<div class="ctl">
+<span class="grp-b" role="group" aria-label="Operation"><button class="btn" data-c9f="q" aria-pressed="true">Query sum(1, k)</button><button class="btn" data-c9f="u" aria-pressed="false">Update position k</button></span>
+<label>k = <input type="range" id="c9-k" min="1" max="8" value="7" aria-label="Position k"><output id="c9-kv"></output></label>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-fen" role="img" aria-label="Fenwick tree for the array 1 3 4 8 6 1 4 2: each entry covers a range of length equal to the lowest set bit of its index; the entries visited by the chosen operation are highlighted"></svg></div>
+<p class="log" id="c9-flog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> The book's Fenwick tree. Each bar is one entry, labelled "index: value", spanning the array positions it sums. A query walks down by subtracting the lowest set bit (k = 7 → 6 → 4 → 0); an update walks up by adding it (k = 3 → 4 → 8). Either way it touches at most log₂ n + 1 bars.</figcaption>
+</figure>
+
+<h2 id="c9-seg-s">Segment tree: any combinable query, with updates</h2>
+<p class="sub">More general than Fenwick, a little more code and memory.</p>
+<p>A <b>segment tree</b> handles a range query and a point update, each in O(log n), for sums, minimums, maximums and much more. Compared with a Fenwick tree it is more general but uses more memory and is a bit harder to write. Picture a binary tree whose bottom level holds the array (padded to a power-of-two length). Each internal node stores the combined value (say, the sum) of the range beneath it, computed from its two children.</p>
+<p><b>Why queries are fast.</b> Any range [a, b] splits into O(log n) nodes: take nodes as high as possible, and you never need more than two per level. In Figure 1 the range [2, 7] is just two nodes, 9 and 17, so the answer is 26. <b>Why updates are fast.</b> Changing one value affects only the nodes on its path to the root, one per level.</p>
+<p><b>Storage.</b> Keep the tree in an array of 2n entries: tree[1] is the root, node k's children are 2k and 2k+1, and its parent is ⌊k/2⌋. The leaves (the original array) sit at positions n through 2n−1. Left children have even indices and right children odd ones, which the bottom-up query relies on. It starts with a = a+n and b = b+n at the leaves and climbs. If a is a right child (odd), its parent covers too much, so add tree[a] and step a right. If b is a left child (even), add tree[b] and step b left. Then move both up a level, and stop when they cross:</p>
+<div class="pre"><pre tabindex="0"><code><span class="k">long long</span> query(<span class="k">int</span> a, <span class="k">int</span> b) {         <span class="c">// sum of a..b, 0-indexed</span>
+    <span class="k">long long</span> s = 0;
+    <span class="k">for</span> (a += n, b += n; a &lt;= b; a /= 2, b /= 2) {
+        <span class="k">if</span> (a % 2 == 1) s += seg[a++];       <span class="c">// a is a right child: take it</span>
+        <span class="k">if</span> (b % 2 == 0) s += seg[b--];       <span class="c">// b is a left child: take it</span>
+    }
+    <span class="k">return</span> s;
+}
+<span class="k">void</span> update(<span class="k">int</span> k, <span class="k">long long</span> x) {        <span class="c">// a[k] += x, then fix ancestors</span>
+    <span class="k">for</span> (seg[k += n] += x, k /= 2; k &gt;= 1; k /= 2) seg[k] = seg[2*k] + seg[2*k+1];
+}</code></pre></div>
+<p><b>Other queries.</b> A segment tree works for any operation where you can split a range in two, answer each half, and combine the halves quickly: minimum, maximum, greatest common divisor, bitwise and/or/xor. Switch Figure 1 to "Min tree" to see the minimum version. A min tree also supports a binary search downwards: to find <i>where</i> the minimum is, start at the root and always step into a child holding the same value. That takes O(log n). Chapter 28 extends segment trees further, with lazy propagation for range updates, dynamic trees and more.</p>
+
+<h2 id="c9-more">Two extra tricks: index compression and difference arrays</h2>
+<p class="sub">Huge indices, and updates to whole ranges.</p>
+<p><b>Index compression.</b> These structures are arrays, so their indices must be small consecutive integers. If the problem uses indices up to 10<sup>9</sup> but you know all of them in advance, replace each with its rank: sort the distinct indices and map them to 1, 2, 3… in order. The mapping c must preserve order (a &lt; b implies c(a) &lt; c(b)) so range queries still mean the same thing. With indices 555, 10<sup>9</sup> and 8, the new indices are c(8) = 1, c(555) = 2 and c(10<sup>9</sup>) = 3. In C++: sort, remove duplicates, then <code>lower_bound</code> to look up a rank.</p>
+<p><b>Range updates with point queries.</b> Now flip the problem: add x to every element in [a, b], and ask for single values. Store a <b>difference array</b> d, where d[i] = array[i] − array[i−1], so the original array is the prefix sum of d. Adding x to a whole range [a, b] changes only two differences: d[a] += x and d[b+1] −= x. Reading array[k] is then a prefix sum of d. Put d in a Fenwick or segment tree and both operations are O(log n).</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-diff" role="img" aria-label="Array 3 3 1 1 1 5 2 2 and its difference array 3 0 minus 2 0 0 4 minus 3 0; adding 5 to positions 1 to 4 changes only two entries of the difference array, to 5 and minus 1"></svg></div>
+<figcaption><b>Figure 5.</b> The book's difference-array example. To add 5 to positions 1–4 of the array, change just d[1] (+5) and d[5] (−5), the red cells. Prefix sums of the new d give the updated array (blue cells changed). Doing both range updates and range queries at once needs a cleverer structure, which comes in Chapter 28.</figcaption>
+</figure>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Static sums: prefix sums, sum(a, b) = P[b] − P[a−1]; in 2D, S(A) − S(B) − S(C) + S(D).</li>
+<li>Static min/max: a sparse table of power-of-two ranges; answer with two overlapping ranges in O(1).</li>
+<li>Fenwick tree: tree[k] covers p(k) = k &amp; −k positions ending at k; query by k −= k&amp;−k, update by k += k&amp;−k. O(log n), sums only.</li>
+<li>Segment tree: stored in an array of 2n entries, children 2k and 2k+1; any combinable operation, O(log n) query and update.</li>
+<li>Any range splits into at most two segment-tree nodes per level.</li>
+<li>Compress huge indices to ranks; turn range updates into two point updates on a difference array.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../bit-manipulation/">Chapter 10: Bit manipulation</a>, the binary representation behind <code>k &amp; -k</code>, and how to use integers as sets.</p>
+<footer class="chapter-source">A standalone summary of Chapter 9 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams and original code examples. Figures 1 and 4 are interactive.</footer>

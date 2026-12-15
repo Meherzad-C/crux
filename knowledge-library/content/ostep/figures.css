@@ -1,0 +1,17 @@
+@import url('../../assets/interactive-figures.css');
+
+.chapter-text {
+  --olive-ink: light-dark(#fff, #f3eef8);
+  --red-soft: light-dark(#fbe6dc, #4a2617);
+  --blue-soft: light-dark(#dcebf3, #17303d);
+  --code: light-dark(#f4f5f9, #171922);
+}
+
+.chapter-text .diagram-surface > .dg { min-width: 620px; }
+.chapter-text .dg [data-appearance~="paper-ink"] { fill: var(--olive-ink); }
+.chapter-text .dg [data-appearance~="orange-fill"] { fill: var(--red); }
+.chapter-text .dg [data-appearance~="bold"] { font-weight: 700; }
+.chapter-text .dg [data-appearance~="opacity-25"] { opacity: .25; }
+.chapter-text .dg [data-appearance~="opacity-45"] { opacity: .45; }
+.chapter-text .dg [data-appearance~="opacity-55"] { opacity: .55; }
+.chapter-text .dg [data-appearance~="opacity-60"] { opacity: .6; }

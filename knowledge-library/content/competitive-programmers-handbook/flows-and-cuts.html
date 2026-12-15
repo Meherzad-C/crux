@@ -1,0 +1,113 @@
+<header class="reading-title">
+<p class="kick">Part II · Graph algorithms · Chapter 20 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 20</span>Flows and cuts</h1>
+<p class="lead">How much can be pushed through a network of pipes from a source to a sink? And what is the cheapest set of pipes to cut so that nothing gets through? These questions always have the same answer, and the Ford–Fulkerson algorithm finds both at once. The real power of flow comes from reductions: disjoint paths, bipartite matchings, vertex covers and path covers all turn into "compute a maximum flow" on a cleverly built graph.</p>
+<p class="meta">About 17 minutes to read · 4 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl"><span class="grp-b"><button class="btn" id="c20-back">◂ Back</button><button class="btn go" id="c20-step">Step ▸</button><button class="btn" id="c20-reset">Reset</button></span><span class="grp-b" role="group" aria-label="View"><button class="btn" data-c20v="flow" aria-pressed="true">Flow / capacity</button><button class="btn" data-c20v="res" aria-pressed="false">Residual weights</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c20-ff" role="img" aria-label="The book's flow network from node 1 to node 6, with the current flow on each edge, the augmenting path being used, and finally the minimum cut" viewBox="0 0 680 300"></svg></div>
+<p class="log" id="c20-log" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> Ford–Fulkerson on the book's network, using the book's four augmenting paths (red). The last path goes backwards along edge 3 → 5, which cancels flow sent earlier. The final flow is 7. The nodes still reachable through positive residual weights, {1, 2, 4} (blue), define the minimum cut: edges 2 → 3 and 4 → 5, capacity 6 + 1 = 7. "Residual weights" shows the algorithm's own view of the graph.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c20-def">Flows and cuts</a>
+<a href="#c20-ff-s">Ford–Fulkerson</a>
+<a href="#c20-paths">Choosing paths</a>
+<a href="#c20-cut">Why max flow = min cut</a>
+<a href="#c20-disj-s">Disjoint paths</a>
+<a href="#c20-match">Matchings</a>
+<a href="#c20-cover">Path covers</a>
+</nav>
+
+<h2 id="c20-def">Maximum flow and minimum cut</h2>
+<p class="sub">Two problems on a directed graph with capacities.</p>
+<p>The input is a directed graph with a <b>source</b> (no incoming edges) and a <b>sink</b> (no outgoing edges), where each edge weight is a <b>capacity</b>.</p>
+<ul>
+<li><b>Maximum flow:</b> send as much as possible from source to sink. The flow on each edge may not exceed its capacity, and at every node other than the source and sink, flow in equals flow out. In the book's example the maximum is 7: the source sends 3 + 4 and the sink receives 5 + 2. It can't be more, since the edges into the sink have total capacity 7.</li>
+<li><b>Minimum cut:</b> delete a set of edges so that no path leads from source to sink, with the smallest possible total capacity. Here removing 2 → 3 (capacity 6) and 4 → 5 (capacity 1) does it, for a total of 7.</li>
+</ul>
+<p>That both answers are 7 is no coincidence. In every network the maximum flow equals the minimum cut. The algorithm below shows why.</p>
+
+<h2 id="c20-ff-s">Ford–Fulkerson: augment along paths, allow undoing</h2>
+<p class="sub">Residual edges make greedy choices reversible.</p>
+<p>The <b>Ford–Fulkerson algorithm</b> starts with no flow and repeatedly finds a path from source to sink that can carry more. It works on a special representation of the graph. Each edge gets a <b>reverse edge</b>. An edge's weight is how much <i>more</i> flow it can take: initially its capacity, with weight 0 on its reverse.</p>
+<p>Each round: find any source-to-sink path using only positive-weight edges (an <b>augmenting path</b>). Let x be the smallest weight on it. Increase the flow by x: subtract x from every edge on the path and add x to each of their reverse edges. Stop when no such path exists.</p>
+<p>The reverse edges are the clever part. Sending flow along a → b makes the reverse b → a positive, so a later path can travel b → a, which effectively cancels some of the earlier flow and reroutes it. Greedy choices are never final. In the book's run the first two paths carry 2 and 3 units. The last one, 1 → 4 → 5 → 3 → 6, uses the reverse of 3 → 5, pulling back one unit of the flow the first path sent that way.</p>
+<div class="pre"><pre tabindex="0"><code><span class="c">// cap[a][b] = remaining capacity (residual weight); BFS from s each round</span>
+<span class="k">long long</span> maxflow = 0;
+<span class="k">while</span> (bfs(s, t, parent)) {                  <span class="c">// finds a shortest augmenting path</span>
+    <span class="k">long long</span> x = INF;
+    <span class="k">for</span> (<span class="k">int</span> v = t; v != s; v = parent[v]) x = min(x, cap[parent[v]][v]);
+    <span class="k">for</span> (<span class="k">int</span> v = t; v != s; v = parent[v]) { cap[parent[v]][v] -= x; cap[v][parent[v]] += x; }
+    maxflow += x;
+}</code></pre></div>
+
+<h2 id="c20-paths">How to pick the augmenting paths</h2>
+<p class="sub">Any choice is correct; some are much faster.</p>
+<p>Any augmenting path works, and the algorithm always ends with a maximum flow. But speed depends on the choice. A plain DFS usually does fine, yet in the worst case every path adds just 1 unit, and with large capacities that's hopeless. Two standard fixes:</p>
+<div class="trio">
+<div><b>Edmonds–Karp</b>Always augment along a path with the fewest edges, found by BFS. This guarantees O(m²n) regardless of the capacities.</div>
+<div><b>Capacity scaling</b>Use DFS, but only along edges with weight at least a threshold. Start the threshold large (say the sum of all capacities) and halve it whenever no path is found. O(m² log c), where c is the initial threshold. It's easier to code, since it's just DFS with a filter.</div>
+</div>
+<p>Laaksonen notes that both are efficient enough for typical contest problems.</p>
+
+<h2 id="c20-cut">Why the maximum flow equals the minimum cut</h2>
+<p class="sub">Every cut bounds every flow; the algorithm finds a pair that meet.</p>
+<p>Take any cut that splits the nodes into a set A containing the source and B containing the sink. All flow must at some point cross from A to B, so no flow can exceed the total capacity of the edges from A to B. <b>Every flow ≤ every cut.</b></p>
+<p>When Ford–Fulkerson stops, let A be the nodes still reachable from the source through positive-weight edges. The sink isn't in A, or there would be another augmenting path. Every original edge from A to B must be completely full (otherwise its endpoint would be reachable), and every edge from B back to A must carry no flow (otherwise its reverse edge would be positive). So the flow exactly equals the capacity of this cut. A flow and a cut of equal size must be a maximum flow and a minimum cut. In the example, A = {1, 2, 4}, and the full edges leaving it are 2 → 3 and 4 → 5, giving 6 + 1 = 7. As a bonus, the algorithm hands you the minimum cut.</p>
+
+<h2 id="c20-disj-s">Disjoint paths</h2>
+<p class="sub">Unit capacities count edge-disjoint paths; node splitting counts node-disjoint ones.</p>
+<p><b>Edge-disjoint paths.</b> The maximum number of source-to-sink paths that share no edge equals the maximum flow when every edge has capacity 1. After computing the flow, the paths can be read off greedily by following flow-carrying edges from the source.</p>
+<p><b>Node-disjoint paths</b> may not share any node other than the source and sink, so there may be fewer of them. Limit the flow through each node by <b>splitting</b> it into two nodes: an "in" node that receives all incoming edges and an "out" node that sends all outgoing edges, joined by one edge of capacity 1. The maximum flow in the split graph is the answer.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c20-disj" role="img" aria-label="Left: two edge-disjoint paths 1 to 2 to 4 to 3 to 6 and 1 to 4 to 5 to 6 that share node 4. Right: after splitting node 4 into an in-node and out-node joined by a capacity-1 edge, only one path fits" viewBox="0 0 780 250"></svg></div>
+<figcaption><b>Figure 2.</b> The book's example. Left: two edge-disjoint paths (red and blue), 1 → 2 → 4 → 3 → 6 and 1 → 4 → 5 → 6. Both pass through node 4, so only one node-disjoint path exists. Right: splitting node 4 into 4<sub>in</sub> → 4<sub>out</sub> with capacity 1 (dashed) makes the maximum flow 1, the node-disjoint answer.</figcaption>
+</figure>
+
+<h2 id="c20-match">Bipartite matching, Hall's theorem and Kőnig's theorem</h2>
+<p class="sub">Add a source and a sink, and matching becomes flow.</p>
+<p>A <b>matching</b> is a set of edges, no two sharing a node: pairs like workers and jobs. Maximum matching in general graphs has polynomial algorithms, but they are complex and rare in contests. In a <b>bipartite</b> graph (left group, right group, edges only between them) it reduces neatly to flow: add a source with a capacity-1 edge to every left node and a sink with a capacity-1 edge from every right node, direct the original edges left to right, and compute the maximum flow. Its value is the size of a maximum matching.</p>
+<p><b>Hall's theorem</b> says when every left node can be matched: exactly when every set X of left nodes has at least |X| neighbours, |f(X)| ≥ |X|. When it fails, the violating X is the explanation: in the book's example, X = {2, 4} has only one neighbour, node 7, so 2 and 4 can't both be matched. With equally sized sides, the same condition decides whether a <b>perfect matching</b> exists.</p>
+<p><b>Kőnig's theorem</b>: in a bipartite graph, the size of a <b>minimum node cover</b> (fewest nodes touching every edge) equals the size of a maximum matching. In general graphs finding a minimum node cover is NP-hard; in bipartite ones it's a flow computation. The complement of a minimum node cover is a <b>maximum independent set</b>, the largest set of nodes with no edges between them, which is likewise NP-hard in general but easy here.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Overlay"><button class="btn" data-c20m="g" aria-pressed="false">Graph</button><button class="btn" data-c20m="m" aria-pressed="true">Maximum matching</button><button class="btn" data-c20m="f" aria-pressed="false">As a flow</button><button class="btn" data-c20m="h" aria-pressed="false">Hall violation</button><button class="btn" data-c20m="k" aria-pressed="false">Kőnig cover</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c20-bip" role="img" aria-label="The book's bipartite graph with left nodes 1 to 4 and right nodes 5 to 8, overlaid with a maximum matching, the flow network, a set violating Hall's condition, or a minimum node cover" viewBox="0 0 680 270"></svg></div>
+<p class="log" id="c20-mlog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> One bipartite graph, four views. Its maximum matching has size 3 (1–5, 2–7, 3–8). As a flow, every edge has capacity 1 and the flow is 3. Nodes 2 and 4 share their only neighbour, 7, which violates Hall's condition, so no perfect matching exists. A minimum node cover also has 3 nodes (Kőnig), and the other 5 nodes form a maximum independent set.</figcaption>
+</figure>
+
+<h2 id="c20-cover">Path covers in DAGs, and Dilworth's theorem</h2>
+<p class="sub">Each matched edge saves one path.</p>
+<p>A <b>path cover</b> of a directed acyclic graph is a set of paths such that every node lies on at least one of them. Two versions:</p>
+<ul>
+<li><b>Node-disjoint path cover</b> (each node on exactly one path). Build a <b>matching graph</b>: two copies of the nodes, left and right, with an edge from left a to right b whenever the DAG has an edge a → b. Each matched edge joins two paths into one, so the minimum number of paths is <b>n − c</b>, where c is the size of a maximum matching. In the book's 7-node example the matching has size 4, so 3 paths suffice, and one of them is a single node with no edges.</li>
+<li><b>General path cover</b> (nodes may be shared). Do the same, but add an edge from left a to right b whenever there is <i>any</i> path from a to b, i.e. use the transitive closure. Paths can now pass through nodes already covered, and in the example the answer drops to 2.</li>
+</ul>
+<p>An <b>antichain</b> is a set of nodes with no path between any two of them. <b>Dilworth's theorem</b>: in a DAG, the size of a minimum general path cover equals the size of a maximum antichain. In the book's example two nodes (3 and 7) form a largest antichain, matching the two-path cover.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c20-pc" role="img" aria-label="A DAG on seven nodes covered by three node-disjoint paths, shown beside its matching graph of left and right copies with four matched edges" viewBox="0 0 720 262"></svg></div>
+<figcaption><b>Figure 4.</b> A node-disjoint path cover (my own seven-node example). Left: the DAG covered by three paths, 1 → 2 → 3 (red), 4 → 5 → 6 (blue) and the lone node 7; grey edges are unused. Right: the matching graph; its maximum matching has 4 edges, one per edge used by the paths, so 7 − 4 = 3 paths.</figcaption>
+</figure>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Maximum flow = minimum cut, always.</li>
+<li>Ford–Fulkerson: augment along positive residual paths; reverse edges let later paths cancel earlier flow.</li>
+<li>Use BFS (Edmonds–Karp, O(m²n)) or capacity scaling (O(m² log c)) to choose paths.</li>
+<li>After the last round, the nodes reachable from the source define a minimum cut.</li>
+<li>Edge-disjoint paths = flow with unit capacities; node-disjoint = split each node with a capacity-1 edge.</li>
+<li>Bipartite matching = flow with a source and a sink; Hall's |f(X)| ≥ |X| for perfect matchings; Kőnig: min node cover = max matching.</li>
+<li>DAG path cover: n − (maximum matching); add transitive edges for the general version; Dilworth: equals the maximum antichain.</li>
+</ul>
+</div>
+<p class="next">That completes Part II. Next, <a href="../number-theory/">Chapter 21: Number theory</a>, opens Part III on advanced topics.</p>
+<footer class="chapter-source">A standalone summary of Chapter 20 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams and original code examples. Figures 1 and 3 are interactive and use the book's graphs; Figure 4 uses an example of my own.</footer>

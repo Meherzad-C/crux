@@ -1,0 +1,131 @@
+<header class="reading-title">
+<p class="kick">Part I · Basic techniques · Chapter 2 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 2</span>Time complexity</h1>
+<p class="lead">A slow algorithm is usually easy to find; the contest is about finding a fast one. Time complexity lets you judge speed with pencil and paper, before you write any code: count how the work grows with the input size, compare it with the roughly 10<sup>8</sup> simple operations a computer does per second, and you know whether the idea will pass. The chapter ends with a classic problem solved three times, in O(n³), O(n²) and O(n).</p>
+<p class="meta">About 12 minutes to read · 4 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-hero" role="img" aria-label="Largest input size that fits in about one second for each complexity class, on a logarithmic scale: n factorial about 10, two to the n about 20, n cubed about 500, n squared about 5000, n log n and n about a million, log n and constant: anything"></svg></div>
+<figcaption><b>Figure 1.</b> Read the input limits, then pick the algorithm. Each bar is the largest n the book suggests a class can handle within a one-second limit (log scale). A problem with n ≤ 20 is hinting at subsets; n ≤ 10<sup>5</sup> rules out anything quadratic.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c2-rules">Calculation rules</a>
+<a href="#c2-rec">Recursion</a>
+<a href="#c2-classes">Complexity classes</a>
+<a href="#c2-est">Estimating efficiency</a>
+<a href="#c2-mss">Maximum subarray sum</a>
+</nav>
+
+<h2 id="c2-rules">Count loops, keep only the order of magnitude</h2>
+<p class="sub">The O(…) notation and the handful of rules that compute it.</p>
+<p>The <b>time complexity</b> of an algorithm describes how its running time grows as a function of the input size, written O(…), "big O of …". By convention <b>n</b> is the input size: the length of the array, the length of the string, the number of nodes. The notation deliberately ignores constant factors and lower-order terms, because what decides whether a program finishes in one second or one hour is the <i>shape</i> of the growth, not whether each step costs 3 or 5 machine instructions.</p>
+<div class="trio">
+<div><b>Nested loops multiply</b>One loop over the input is O(n); a loop inside a loop is O(n²); k nested loops give O(n<sup>k</sup>).</div>
+<div><b>Constants vanish</b>A loop that runs 3n times, n+5 times or n/2 times is still O(n). A double loop where j starts at i+1 does about n²/2 steps: still O(n²).</div>
+<div><b>Phases: the slowest wins</b>Code that runs an O(n) phase, then an O(n²) phase, then another O(n) phase is O(n²) overall. The bottleneck phase dominates.</div>
+<div><b>Several variables</b>If an outer loop runs n times and an inner loop m times, the cost is O(nm). Don't collapse two independent sizes into one n.</div>
+</div>
+<p>One way to see why constants are dropped: doubling the speed of each step helps an O(n²) algorithm by a factor of 2. Doubling n slows it down by a factor of 4. Growth always wins in the end.</p>
+
+<h2 id="c2-rec">Recursion: number of calls × cost per call</h2>
+<p class="sub">Draw the call tree and count its nodes.</p>
+<p>For a recursive function, the total time is the number of calls made times the work done in a single call (not counting the recursive calls themselves). A function that does O(1) work and then calls itself once on n−1 makes n calls in total, so it is O(n).</p>
+<p>Change it so that each call makes <i>two</i> calls on n−1, and the picture changes completely:</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-tree" role="img" aria-label="Call tree of a function that calls itself twice on n minus 1, started with n equal to 4: one call at the top level, two at the next, four, then eight at the bottom, fifteen in total" viewBox="0 0 780 296"></svg></div>
+<figcaption><b>Figure 2.</b> Every call on n−1 spawns two more, so each level of the call tree is twice as wide as the one above. With n = 4 that is 1 + 2 + 4 + 8 = 15 calls. In general it's 1 + 2 + … + 2<sup>n−1</sup> = 2<sup>n</sup> − 1 calls, the geometric sum from Chapter 1, so the function is O(2<sup>n</sup>).</figcaption>
+</figure>
+
+<h2 id="c2-classes">The complexity classes you'll keep meeting</h2>
+<p class="sub">Each one hints at a kind of algorithm.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Class</th><th>Name</th><th>What it usually means</th></tr></thead>
+<tbody>
+<tr><td>O(1)</td><td>constant</td><td>A direct formula computes the answer; input size doesn't matter.</td></tr>
+<tr><td>O(log n)</td><td>logarithmic</td><td>The algorithm halves the remaining work at each step (log₂ n counts the halvings).</td></tr>
+<tr><td>O(√n)</td><td>square root</td><td>Between log n and n. Since n = √n · √n, the square root sits "in the middle" of the input, which Chapter 27 exploits by splitting arrays into √n blocks.</td></tr>
+<tr><td>O(n)</td><td>linear</td><td>A constant number of passes over the input. Often optimal, since you usually must look at every element at least once.</td></tr>
+<tr><td>O(n log n)</td><td></td><td>The algorithm sorts, or does n operations on a data structure that costs O(log n) each.</td></tr>
+<tr><td>O(n²)</td><td>quadratic</td><td>Two nested loops; every pair of elements.</td></tr>
+<tr><td>O(n³)</td><td>cubic</td><td>Three nested loops; every triple.</td></tr>
+<tr><td>O(2<sup>n</sup>)</td><td>exponential</td><td>Trying every subset: {1,2,3} has 8 of them, from ∅ to {1,2,3}.</td></tr>
+<tr><td>O(n!)</td><td>factorial</td><td>Trying every ordering (permutation): (1,2,3) has 6.</td></tr>
+</tbody></table></div>
+<p>An algorithm is <b>polynomial</b> if it runs in O(n<sup>k</sup>) for some constant k. Everything in the table except the last two rows is polynomial, and since k is small in practice, "polynomial" roughly means "efficient". Most of the book's algorithms are polynomial. The important exception is the family of <b>NP-hard</b> problems, for which nobody knows any polynomial algorithm. When you meet one with small n, exponential search (Chapter 5) is the honest approach.</p>
+
+<h2 id="c2-est">Estimating efficiency before you code</h2>
+<p class="sub">About 10<sup>8</sup> simple operations per second is the yardstick.</p>
+<p>A modern computer does some hundreds of millions of simple operations per second. So with a one-second limit and n = 10<sup>5</sup>, an O(n²) algorithm needs about 10<sup>10</sup> operations, which is tens of seconds at least. Too slow, and you can tell before typing anything.</p>
+<p>The same arithmetic run backwards is even more useful. The input limits in a problem statement tell you what complexity the setters intended (Figure 1): n ≤ 10 suggests O(n!), n ≤ 20 suggests O(2<sup>n</sup>), n ≤ 500 allows O(n³), n ≤ 5000 allows O(n²), n ≤ 10<sup>6</sup> needs O(n log n) or O(n), and an enormous n means O(1) or O(log n). Seeing n = 10<sup>5</sup> immediately rules out every quadratic idea and points you towards sorting, a clever data structure or a single pass. Try it:</p>
+
+<figure class="panel">
+<div class="ctl"><label>Input size n = <input type="range" id="c2-n" min="0" max="90" value="50" aria-label="Input size n, logarithmic slider"><output id="c2-nv"></output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-calc" role="img" aria-label="For the chosen n, the estimated number of operations and running time of each complexity class, and whether it fits in one second"></svg></div>
+<p class="log" id="c2-log" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> A one-second budget at about 10<sup>8</sup> operations per second. Drag n and watch the classes drop out. These are estimates: the time column assumes one simple operation per counted step.</figcaption>
+</figure>
+
+<p>A few worked readings of problem statements, using the same yardstick:</p>
+<ul>
+<li><b>n ≤ 2,000.</b> O(n²) is 4·10<sup>6</sup> operations: comfortable. O(n³) is 8·10<sup>9</sup>: dead. Look for a solution that considers every pair, maybe after sorting.</li>
+<li><b>n ≤ 200,000 with q ≤ 200,000 queries.</b> Answering each query by scanning the array costs n·q = 4·10<sup>10</sup>. The setters expect each query in O(log n) after some preprocessing, which is exactly what the range-query structures of Chapter 9 provide.</li>
+<li><b>n ≤ 18.</b> 2<sup>18</sup> is only about 262,000. Even 2<sup>n</sup>·n, about 4.7 million, is fine. That's an invitation to try every subset, possibly with the bitmask tricks of Chapter 10.</li>
+<li><b>n ≤ 10<sup>18</sup>.</b> You can't even loop to n. The answer must come from a formula, a logarithmic method such as binary search on the answer, or fast exponentiation.</li>
+</ul>
+<p>Two variables deserve separate thought. A grid of n rows and m columns with n·m ≤ 10<sup>6</sup> allows O(nm) but not O(n²m). A string of length n searched for a pattern of length m allows O(n+m), and that difference is the whole of Chapter 26.</p>
+<p>Remember that complexity hides constants. One O(n) algorithm may do n/2 operations and another 5n, a tenfold difference. When the estimate lands near the limit, constants (and cache behaviour, and fast I/O from Chapter 1) start to matter.</p>
+
+<h2 id="c2-mss">One problem, three algorithms: maximum subarray sum</h2>
+<p class="sub">From O(n³) to O(n) by asking a better question.</p>
+<p>Given an array of n numbers, find the largest sum of a <b>subarray</b>, a run of consecutive elements. The problem is only interesting when negatives are allowed. In the book's example array [−1, 2, 4, −3, 5, 2, −5, 2], the best run is 2, 4, −3, 5, 2 with sum 10: including the −3 pays off because of what follows it. An empty subarray is allowed, so the answer is never below 0. (Jon Bentley's <i>Programming Pearls</i> made this problem famous.)</p>
+
+<h3>Algorithm 1: try every subarray, add it up. O(n³)</h3>
+<p>Choose a start a and an end b, then loop from a to b summing. Three nested loops, so O(n³).</p>
+<h3>Algorithm 2: extend the sum as the end moves. O(n²)</h3>
+<p>For a fixed start, the sum of a…b+1 is just the sum of a…b plus one more element. Keep a running sum while b moves right and the innermost loop disappears.</p>
+<h3>Algorithm 3: best sum ending here. O(n)</h3>
+<p>Ask a different question: for each position k, what is the best sum of a subarray that <i>ends exactly at k</i>? Such a subarray either is the single element at k, or it is the best subarray ending at k−1 with element k appended. (If you're extending, you'd obviously extend the best one.) So:</p>
+<p data-appearance="center-label">best ending at k = max( x[k], best ending at k−1 + x[k] )</p>
+<p>The overall answer is the maximum over all k. One loop, so O(n), and that's optimal because any algorithm must at least read every element. This is usually credited to J. B. Kadane and called <b>Kadane's algorithm</b>. It is also a first taste of dynamic programming (Chapter 7): the answer for k is built from the answer for k−1.</p>
+<div class="pre"><pre tabindex="0"><code><span class="k">long long</span> endHere = 0, answer = 0;     <span class="c">// empty subarray allowed</span>
+<span class="k">for</span> (<span class="k">int</span> x : v) {
+    endHere = max((<span class="k">long long</span>)x, endHere + x);  <span class="c">// start fresh or extend</span>
+    answer  = max(answer, endHere);
+}</code></pre></div>
+
+<figure class="panel">
+<div class="ctl"><span class="grp-b"><button class="btn" id="c2-back">◂ Back</button><button class="btn go" id="c2-step">Step ▸</button><button class="btn" id="c2-reset">Reset</button></span><span class="grp-b"><button class="btn" id="c2-arr1" aria-pressed="true">Book's array</button><button class="btn" id="c2-arr2" aria-pressed="false">Random array</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-kad" role="img" aria-label="Kadane's algorithm stepping through the array, showing the best sum ending at each position and the best subarray found so far"></svg></div>
+<p class="log" id="c2-klog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Kadane's algorithm one element at a time. The second row is "best sum ending here"; it restarts (blue) whenever the running sum would be worse than the element alone. The red outline marks the best subarray so far. The counters compare how many element visits each of the three algorithms needs for this array.</figcaption>
+</figure>
+
+<p>The book's timing experiment, with random input and input reading excluded, makes the point concrete:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>n</th><th>10²</th><th>10³</th><th>10⁴</th><th>10⁵</th><th>10⁶</th><th>10⁷</th></tr></thead>
+<tbody>
+<tr><td>Algorithm 1, O(n³)</td><td>0.0 s</td><td>0.1 s</td><td>&gt; 10 s</td><td>&gt; 10 s</td><td>&gt; 10 s</td><td>&gt; 10 s</td></tr>
+<tr><td>Algorithm 2, O(n²)</td><td>0.0 s</td><td>0.0 s</td><td>0.1 s</td><td>5.3 s</td><td>&gt; 10 s</td><td>&gt; 10 s</td></tr>
+<tr><td>Algorithm 3, O(n)</td><td>0.0 s</td><td>0.0 s</td><td>0.0 s</td><td>0.0 s</td><td>0.0 s</td><td>0.0 s</td></tr>
+</tbody></table></div>
+<p>For small inputs all three are instant; the differences only appear as n grows. The cubic version gives up around n = 10<sup>4</sup>, the quadratic one around 10<sup>5</sup>, and the linear one handles ten million elements without registering on the clock.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Time complexity is the growth rate of the work as n grows; constants and smaller terms are dropped.</li>
+<li>Nested loops multiply, consecutive phases take the maximum, recursion costs calls × work per call.</li>
+<li>A function that calls itself twice on n−1 is O(2<sup>n</sup>).</li>
+<li>Budget about 10<sup>8</sup> simple operations per second.</li>
+<li>Input limits reveal the intended complexity: 10 → n!, 20 → 2<sup>n</sup>, 500 → n³, 5000 → n², 10<sup>6</sup> → n log n.</li>
+<li>Maximum subarray sum: best ending at k = max(x[k], previous + x[k]). One pass, O(n).</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../sorting/">Chapter 3: Sorting</a>, the O(n log n) workhorse behind countless solutions, and binary search on sorted data.</p>
+<footer class="chapter-source">A standalone summary of Chapter 2 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams and original code examples. Figure 3 is a live estimator; Figure 4 is a step-through simulation. The timing table reports the book's measurements.</footer>

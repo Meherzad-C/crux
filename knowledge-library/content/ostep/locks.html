@@ -1,0 +1,109 @@
+<header class="reading-title">
+<p class="kick">Part II · Concurrency · Chapter 28 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 28</span>Locks</h1>
+<p class="lead">A lock makes a critical section behave as if it were a single atomic instruction. Building one takes hardware help: disabling interrupts is too trusting and fails on multiprocessors, and a plain flag is racy. Atomic instructions (<b>test-and-set</b>, <b>compare-and-swap</b>, <b>load-linked/store-conditional</b>, <b>fetch-and-add</b>) give correct <b>spin locks</b> and a fair <b>ticket lock</b>. Spinning wastes whole time slices, though, so real locks also need the OS: <b>yield</b>, then queues with <b>park/unpark</b> or Linux's <b>futex</b>, often in a two-phase spin-then-sleep design.</p>
+<p class="meta">About 16 minutes to read · 6 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c28-map" role="img" aria-label="Table of lock designs against three criteria, mutual exclusion, fairness and avoiding wasted spinning: disabling interrupts, a plain flag, test-and-set spin lock, compare-and-swap and LL/SC spin locks, ticket lock, spin then yield, queue with park, and futex two-phase lock"></svg></div>
+<figcaption><b>Figure 1.</b> The chapter's progression, scored on the three criteria for a lock. Hardware atomics deliver correctness, the ticket lock adds fairness, and OS support (sleeping in a queue) stops the waste.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c28-basic-s">The basic idea</a>
+<a href="#c28-int-s">Disabling interrupts</a>
+<a href="#c28-tas-s">Test-and-set</a>
+<a href="#c28-more-s">CAS, LL/SC, fetch-and-add</a>
+<a href="#c28-spin-s">Too much spinning</a>
+<a href="#c28-q-s">Queues and sleeping</a>
+<a href="#c28-linux-s">Futexes and two-phase locks</a>
+</nav>
+
+<h2 id="c28-basic-s">Locks: the basic idea, and how to judge one</h2>
+<p class="sub">Free or held; correct, fair and fast.</p>
+<p>A lock is a variable that is either <b>available</b> (free) or <b>acquired</b> (held) by exactly one thread, its <b>owner</b>. <code>lock()</code> acquires it if it's free, and otherwise doesn't return until it can. <code>unlock()</code> frees it, and a waiting thread eventually notices and takes it. Locks hand programmers back a little control over the chaos of OS scheduling: at most one thread is ever active inside the protected code. POSIX calls a lock a <b>mutex</b>. Passing different mutexes for different data gives <b>fine-grained</b> locking and more concurrency; one big lock is <b>coarse-grained</b>.</p>
+<p>The crux: <b>how can we build an efficient lock, and what hardware and OS support does it need?</b> Judge a lock on three things. <b>Mutual exclusion</b>: does it keep others out? <b>Fairness</b>: does every contender get a turn, or can one starve? <b>Performance</b>: what overhead does it add with no contention, with several threads on one CPU, and with threads on several CPUs?</p>
+
+<h2 id="c28-int-s">Controlling interrupts, and the load/store-only algorithms</h2>
+<p class="sub">Simple on one CPU, and wrong almost everywhere else.</p>
+<p>The earliest solution, on single-processor systems: disable interrupts on lock, re-enable on unlock. It's simple, but the flaws are many. It requires trusting any program with a privileged operation, so a greedy one could monopolise the CPU and a buggy one could loop forever with only a reboot to save you. It doesn't work on multiprocessors. Interrupts disabled too long get lost; imagine missing a disk completion. And masking interrupts is slow. The OS still uses it internally, where trust isn't an issue.</p>
+<p>In the 1960s Dijkstra posed the problem and Dekker solved it using only loads and stores; Peterson later refined that. Such algorithms became a theorist's playground. They became moot once a little hardware support was taken for granted, and they don't even work on modern hardware with relaxed memory consistency.</p>
+
+<h2 id="c28-tas-s">A failed attempt, then test-and-set</h2>
+<p class="sub">Testing and setting must be one atomic step.</p>
+<p>First try: a <code>flag</code>. Lock spins while the flag is 1, then sets it to 1; unlock sets it to 0. It has two problems. <b>Correctness</b>: if a thread is interrupted between seeing flag = 0 and setting it, another thread can see 0 too, and both enter. <b>Performance</b>: waiting threads <b>spin-wait</b>, burning CPU; on one processor, the holder can't even run while they spin.</p>
+<p>The authors' tip: think of concurrency as a <b>malicious scheduler</b> that interrupts at the worst possible moment. If a bad interleaving is merely possible, the design is broken. The fix is hardware: <b>test-and-set</b> (atomic exchange: xchg on x86, ldstub on SPARC) returns the old value and writes the new one in one atomic step. Lock is <code>while (TestAndSet(&amp;flag, 1) == 1) ;</code>. The first caller gets back 0 and owns the lock; everyone else gets 1 and keeps spinning until the flag is cleared.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Lock implementation"><button class="btn" data-c28l="flag" aria-pressed="true">Plain flag</button><button class="btn" data-c28l="tas" aria-pressed="false">Test-and-set</button></span>
+<button class="btn" id="c28-a">Run thread 1 one step</button><button class="btn" id="c28-b">Run thread 2 one step</button><button class="btn" id="c28-evil">Malicious schedule</button><button class="btn" id="c28-r">Reset</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c28-mx" role="img" aria-label="Two threads stepping through lock acquisition; with a plain flag, testing and setting are separate steps, so an interrupt between them lets both threads enter the critical section; with test-and-set they are one atomic step and only one thread gets in"></svg></div>
+<p class="log" id="c28-mlog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Be the malicious scheduler. With the plain flag, stop thread 1 just after it sees flag = 0, and both threads end up in the critical section. With test-and-set the test and the set can't be separated, so whatever order you choose, only one thread gets in.</figcaption>
+</figure>
+<p>This is a <b>spin lock</b>, the simplest lock there is. On a single CPU it needs a preemptive scheduler, or a spinning thread never yields. Judged by the criteria: it's correct. It's <b>not fair</b>: a thread may spin forever while others keep winning. On one CPU, performance is painful: if the holder is preempted, each of the other N − 1 threads may spin away a whole time slice. On several CPUs, with roughly one thread per CPU and short critical sections, spinning is cheap and works well.</p>
+
+<h2 id="c28-more-s">Compare-and-swap, load-linked/store-conditional, fetch-and-add</h2>
+<p class="sub">Other atomic primitives, and a fair lock.</p>
+<p><b>Compare-and-swap</b> (compare-and-exchange on x86) sets <code>*ptr = new</code> only if <code>*ptr == expected</code>, and returns the actual old value either way. A spin lock is <code>while (CompareAndSwap(&amp;flag, 0, 1) == 1) ;</code>. As a lock it behaves exactly like test-and-set, but CAS is more powerful: it's the basis of wait-free synchronization.</p>
+<p><b>Load-linked / store-conditional</b> (MIPS, Alpha, PowerPC, ARM): load-linked reads a value. Store-conditional writes only if no one has stored to that address since, and returns whether it succeeded. A lock spins until the flag reads 0, then tries a store-conditional of 1. If two threads both load 0, only one store succeeds, and the other retries. A student, David Capel, condensed the lock into a single short-circuit loop condition. The authors' tip, <b>Lauer's Law</b>: less code is better code. Brag about how little you wrote; short code is easier to understand and has fewer bugs.</p>
+<p><b>Fetch-and-add</b> atomically increments a value and returns the old one. Mellor-Crummey and Scott's <b>ticket lock</b> uses two counters. To lock, take a ticket (my turn = fetch-and-add on <code>ticket</code>) and spin until <code>turn</code> equals it. To unlock, increment <code>turn</code>. Every thread that takes a ticket is guaranteed to get in eventually, in order. That's <b>fairness</b>, which test-and-set can't promise.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c28-ticket" role="img" aria-label="Ticket lock: threads A, B, C and D took tickets 4, 5, 6 and 7 in that order; the turn counter is 5, so B is in the critical section, C and D spin waiting, A has finished; the next ticket to hand out is 8"></svg></div>
+<figcaption><b>Figure 3.</b> The ticket lock is a bakery queue. Arrivals take the next number from <code>ticket</code>, the lock serves <code>turn</code>, and each unlock advances turn by one, so every waiter's turn comes, in arrival order.</figcaption>
+</figure>
+
+<h2 id="c28-spin-s">Too much spinning: what now?</h2>
+<p class="sub">Hardware alone can't stop the waste.</p>
+<p>Hardware locks are simple and correct, but with two threads on one CPU, a preempted holder makes the other thread spin for a whole time slice; with N threads, N − 1 slices may be wasted. The crux: <b>how can a lock avoid needlessly spinning on the CPU?</b> That needs the OS.</p>
+<p>First try: <b>just yield</b>. When the lock is held, call <code>yield()</code>, which moves the caller from running to ready and lets someone else run. With two threads on one CPU that works well. With 100 threads and a preempted holder, the other 99 each run, find the lock held and yield. That's better than 99 slices of spinning, but 99 context switches still cost a lot. And starvation remains: a thread can yield forever while others keep entering.</p>
+<figure class="panel">
+<div class="ctl"><label>Threads contending <input type="range" id="c28-n" min="2" max="100" value="10"> <output id="c28-nv">10</output></label>
+<label>Context switch <input type="range" id="c28-cs" min="1" max="20" value="5"> <output id="c28-csv">5 µs</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c28-waste" role="img" aria-label="Bar chart of CPU time wasted while the preempted lock holder waits to run again, for spinning, yielding and sleeping in a queue, given the number of contending threads and the context switch cost"></svg></div>
+<p class="log" id="c28-wlog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> CPU time wasted, on one CPU with 10 ms time slices, from when the lock holder is preempted until it runs again. A simple model in the spirit of the book's argument: spinners each burn a whole slice, yielders each burn a context switch, and sleepers in a queue burn nothing because they aren't scheduled at all.</figcaption>
+</figure>
+
+<h2 id="c28-q-s">Using queues: sleeping instead of spinning</h2>
+<p class="sub">park, unpark, and a guard lock.</p>
+<p>The real problem is leaving too much to chance: the scheduler may run a thread that can only spin or yield. So take explicit control over who gets the lock next, with a <b>queue</b> of waiters and OS calls to sleep and wake: Solaris's <code>park()</code> puts the caller to sleep, and <code>unpark(tid)</code> wakes a particular thread. The book's lock combines test-and-set with a queue:</p>
+<ul>
+<li>A small <b>guard</b> spin lock protects the lock's own flag and queue. Threads may still spin, but only for the few instructions inside lock and unlock, never for the user's whole critical section.</li>
+<li>If the lock is held, the thread adds its ID to the queue, releases the guard, and parks. Releasing the guard <i>after</i> parking would be bad: nobody could ever get in to wake it.</li>
+<li>Unlock with waiters doesn't clear the flag. It unparks the next thread in line and <b>hands the lock straight over</b>, because the woken thread doesn't hold the guard and couldn't set the flag itself.</li>
+<li>There's a <b>wakeup/waiting race</b>: if a thread is interrupted just before park and the holder releases and unparks it in that window, the later park could sleep forever. Solaris adds <code>setpark()</code>: announce you're about to park, and a park after an unpark returns immediately. Alternatively, pass the guard into the kernel to release it atomically.</li>
+</ul>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c28-queue" role="img" aria-label="Queue lock: a guard spin lock protects a flag and a queue of sleeping thread IDs; lock adds the caller to the queue and parks it; unlock removes the head of the queue and unparks it, passing the lock directly without clearing the flag" viewBox="0 0 700 250"></svg></div>
+<figcaption><b>Figure 5.</b> A lock built from test-and-set, a queue and park/unpark. Waiters sleep, so no CPU is wasted. The queue makes the order fair, so nobody starves.</figcaption>
+</figure>
+
+<h2 id="c28-linux-s">Different OS, different support: futexes and two-phase locks</h2>
+<p class="sub">One integer for "held" and "how many waiters".</p>
+<p>Linux provides the <b>futex</b>: an in-kernel queue tied to a memory address. <code>futex_wait(addr, expected)</code> sleeps only if <code>*addr</code> still equals <code>expected</code>, which closes the wakeup/waiting race. <code>futex_wake(addr)</code> wakes one waiter. The glibc (nptl) mutex packs everything into one integer: the high bit means held, so a held lock's value is negative, and the remaining bits count waiters. The uncontended case is optimised: one atomic bit test-and-set to lock and one atomic add to unlock, with no system call.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c28-futex" role="img" aria-label="The 32-bit futex lock word: bit 31 set means the lock is held, making the integer negative; bits 0 to 30 count waiting threads. The fast path takes the lock with an atomic bit test-and-set; only contention calls futex_wait or futex_wake"></svg></div>
+<figcaption><b>Figure 6.</b> Linux's lock word. Without contention, lock and unlock are single atomic instructions. The kernel gets involved only when a thread must actually sleep or be woken.</figcaption>
+</figure>
+<p>This resembles an old idea, the <b>two-phase lock</b>, going back to Dahm locks in the 1960s. Spinning helps if the lock is about to be released, so spin briefly first, then sleep via the OS. The Linux lock spins just once; a generalisation spins for a fixed time before sleeping. It's another hybrid, and whether it wins depends on the hardware, the number of threads and the workload. Real locks combine a powerful hardware instruction with OS support such as park/unpark or futex, carefully tuned. The Solaris and Linux sources, and David and colleagues' comparison of locking on modern multiprocessors, are well worth reading.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Judge locks on mutual exclusion, fairness and performance (uncontended, one CPU, many CPUs).</li>
+<li>Disabling interrupts and plain-flag locks fail; testing and setting must be a single atomic instruction.</li>
+<li>Test-and-set, compare-and-swap and LL/SC build correct but unfair spin locks; fetch-and-add builds the fair ticket lock.</li>
+<li>Spinning wastes whole time slices on one CPU (fine on multiprocessors with short critical sections); yield helps but still churns and can starve.</li>
+<li>Queue plus park/unpark (with setpark against the wakeup/waiting race) sleeps waiters and hands the lock over in order.</li>
+<li>Linux futexes do the same with one integer and a fast uncontended path; two-phase locks spin briefly, then sleep.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../lock-based-concurrent-data-structures/">Chapter 29: Lock-based concurrent data structures</a>: counters, lists, queues and hash tables.</p>
+<footer class="chapter-source">A standalone summary of Chapter 28 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figures 2 and 4 are interactive; Figure 4's costs come from a simple model.</footer>

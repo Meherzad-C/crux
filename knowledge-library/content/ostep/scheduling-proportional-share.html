@@ -1,0 +1,90 @@
+<header class="reading-title">
+<p class="kick">Part I · Virtualization · Chapter 9 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 9</span>Scheduling: proportional share</h1>
+<p class="lead">A different goal: instead of optimising turnaround or response time, guarantee each job a <b>share</b> of the CPU. <b>Lottery scheduling</b> hands out tickets and draws a random winner each time slice, so a job holding 75% of the tickets gets about 75% of the CPU. <b>Stride scheduling</b> achieves the same shares deterministically. Both are elegant; neither became a general-purpose CPU scheduler, but they shine where shares are easy to assign, such as virtual machines.</p>
+<p class="meta">About 9 minutes to read · 5 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-draw" role="img" aria-label="Lottery decision: jobs A with 100 tickets, B with 50 and C with 250 in a list; winning ticket 300; a counter walks the list reaching 100, then 150, then 400, which exceeds 300, so C wins"></svg></div>
+<figcaption><b>Figure 1.</b> One lottery decision. There are 400 tickets in total; the random winner is 300. Walk the list adding each job's tickets to a counter. A brings it to 100 and B to 150, both not past 300; C brings it to 400, so C runs. Sorting the list with the biggest holders first shortens the walk without changing the outcome.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c9-tix-s">Tickets</a>
+<a href="#c9-mech-s">Ticket mechanisms</a>
+<a href="#c9-fair-s">How fair is lottery?</a>
+<a href="#c9-stride-s">Stride scheduling</a>
+<a href="#c9-use-s">Where it's used</a>
+</nav>
+
+<p>The crux: <b>how can a scheduler share the CPU in proportion, with what mechanisms, and how well?</b> The idea is older than the 1994 Waldspurger and Weihl paper that revived it, but that paper made it famous.</p>
+
+<h2 id="c9-tix-s">Tickets represent shares</h2>
+<p class="sub">Draw a winner every time slice.</p>
+<p>A <b>ticket</b> represents a share of a resource: the fraction of all tickets a process holds is the fraction of the CPU it should get. If A holds 75 tickets and B 25, the scheduler picks a winning number from 0 to 99 each time slice. A holds 0–74 and B holds 75–99, and the winner runs. Over 20 slices B might win only 4 times (20%, not 25%): the guarantee is <i>probabilistic</i>, and gets closer the longer the jobs compete. (Counting from 0, the authors note, puzzled enough people that Dijkstra wrote a note defending it.)</p>
+<p>The authors' tip: <b>use randomness</b>. It avoids awkward corner cases (LRU, for example, does pessimally on some cyclic access patterns, and random never does). It needs almost no state: just ticket counts, not per-process accounting of CPU received. And it's fast. The ticket itself is a general tool too: Waldspurger later used tickets for a guest OS's share of memory in a hypervisor.</p>
+
+<h2 id="c9-mech-s">Ticket mechanisms</h2>
+<p class="sub">Currency, transfer, inflation.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-cur" role="img" aria-label="Ticket currency: user A has 100 global tickets and gives jobs A1 and A2 500 each of its own 1000; each converts to 50 global tickets. User B has 100 global tickets and gives B1 10 of its 10, which converts to 100 global tickets" viewBox="0 0 680 270"></svg></div>
+<figcaption><b>Figure 2.</b> Ticket <b>currency</b>. Each user splits its tickets among its jobs in whatever units it likes, and the system converts them to the global currency. A's two jobs get 50 global tickets each, B's single job gets 100, and the lottery runs over 200 global tickets.</figcaption>
+</figure>
+<ul>
+<li><b>Transfer</b>: a process can hand its tickets to another temporarily. A client waiting on a server passes its tickets to the server so the work done on its behalf runs faster; the server returns them afterwards.</li>
+<li><b>Inflation</b>: a process can raise or lower its own ticket count. Among mutually distrustful processes this would let one take over the machine. Within a trusting group it's a cheap way to signal "I need more CPU" without negotiating.</li>
+</ul>
+<p>Implementation is almost trivially simple: a random number generator, a list of processes, and the total ticket count. Each decision draws a winner from the total and walks the list summing tickets until the running total passes the winner (Figure 1). Even generating a uniformly random number in a range correctly takes some care, as a reader pointed out to the authors.</p>
+
+<h2 id="c9-fair-s">How fair is lottery?</h2>
+<p class="sub">Unfairness shrinks only with long jobs.</p>
+<p>Take two jobs with the same tickets and the same run time R, measured in time slices. Ideally they finish together. Define <b>unfairness</b> <i>U</i> as the time the first job finishes divided by the time the second finishes. If R = 10 and the first finishes at 10 while the second finishes at 20, U = 0.5. A perfectly fair scheduler gives U = 1. For short jobs, lottery's randomness makes U quite poor; only as jobs run for many slices does U approach 1.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-unfair" role="img" aria-label="Line chart of average unfairness against job length on a log scale from 1 to 1000; it starts at 0.5 for one-slice jobs and climbs towards 1 for long ones"></svg></div>
+<figcaption><b>Figure 3.</b> Average unfairness over 30 trials, computed here by simulation as in the book's figure. Short jobs often finish far apart; by a thousand slices the two finish almost together.</figcaption>
+</figure>
+<p>An open problem remains: <b>how should tickets be assigned?</b> "Let users decide" just moves the question. The ticket-assignment problem has no general answer.</p>
+
+<h2 id="c9-stride-s">Stride scheduling: shares without randomness</h2>
+<p class="sub">Run whoever has the lowest pass value.</p>
+<p>Randomness gets close to the right proportions but can miss over short intervals, so Waldspurger also devised <b>stride scheduling</b>, which is deterministic. Each job's <b>stride</b> is a large number divided by its tickets. With 10,000, jobs A, B and C holding 100, 50 and 250 tickets get strides 100, 200 and 40. Each job also has a <b>pass</b> value, starting at 0. The rule: run the job with the lowest pass, then add its stride to its pass.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-stride" role="img" aria-label="Stride trace table: pass values of A, B and C over eight decisions, and who runs each time; at the end all are 200 and C has run five times, A twice, B once"></svg></div>
+<figcaption><b>Figure 4.</b> The book's stride trace. After eight decisions all pass values are 200 again. C has run 5 times, A twice and B once: exactly 250 : 100 : 50. Lottery reaches these proportions only on average; stride hits them exactly at the end of every cycle.</figcaption>
+</figure>
+<p>So why use lottery at all? Because it has <b>no global state</b>. If a new job joins a stride scheduler, what pass should it start with? Zero would let it monopolise the CPU. Lottery just adds the newcomer's tickets to the total.</p>
+<figure class="panel">
+<div class="ctl">
+<label>A tickets <input type="range" id="c9-ta" min="10" max="300" step="10" value="100"> <output id="c9-tav">100</output></label>
+<label>B tickets <input type="range" id="c9-tb" min="10" max="300" step="10" value="50"> <output id="c9-tbv">50</output></label>
+<label>C tickets <input type="range" id="c9-tc" min="10" max="300" step="10" value="250"> <output id="c9-tcv">250</output></label>
+<button class="btn" id="c9-again">New lottery draws</button>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-cmp" role="img" aria-label="The first 40 time slices under lottery and under stride scheduling, and each job's share after 40 and 400 slices compared with its ticket share"></svg></div>
+<p class="log" id="c9-log" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> Lottery against stride. Each row shows who won each of the first 40 slices. The bars compare each job's CPU share after 40 and after 400 slices with its share of tickets. Draw again to see lottery's short-run wobble; stride never wobbles.</figcaption>
+</figure>
+
+<h2 id="c9-use-s">Where proportional share is used</h2>
+<p class="sub">Not general CPUs, but virtualized data centres.</p>
+<p>Neither lottery nor stride became a mainstream CPU scheduler. They don't fit well with I/O, and they leave the hard ticket-assignment problem open: how many tickets should a browser get? General-purpose schedulers such as MLFQ handle that more gracefully. Proportional share fits where shares are easy to state, as when a virtualized data centre gives a quarter of its CPU to a Windows VM and the rest to Linux. VMware's ESX server used the same idea to share memory.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Proportional-share scheduling aims for a fixed share of the CPU per job, not good turnaround or response.</li>
+<li>Lottery: tickets = shares; draw a random winner each slice. Correct on average, simple, nearly stateless.</li>
+<li>Currency, transfer and inflation let users and processes manipulate tickets.</li>
+<li>Short jobs see real unfairness under lottery; it evens out over many slices.</li>
+<li>Stride: run the lowest pass value, then add its stride (big number ÷ tickets). Exact, but new jobs complicate the global state.</li>
+<li>Ticket assignment is the unsolved part. Proportional share suits VMs and other places where shares are clear.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../multiprocessor-scheduling-advanced/">Chapter 10: Multiprocessor scheduling</a>: caches, affinity, and one queue versus many.</p>
+<footer class="chapter-source">A standalone summary of Chapter 9 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figures 3 and 5 are computed live in the page with a seeded random generator.</footer>

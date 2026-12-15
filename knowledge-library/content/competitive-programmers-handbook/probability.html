@@ -1,0 +1,102 @@
+<header class="reading-title">
+<p class="kick">Part III · Advanced topics · Chapter 24 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 24</span>Probability</h1>
+<p class="lead">Probability problems in contests reward a few habits: count outcomes or simulate the process step by step, work through the complement when "at least one" is involved, and above all use linearity of expectation, which works even for dependent variables. This chapter covers events, random variables, three standard distributions, Markov chains (simulated by DP or matrix powers), and randomized algorithms that are either usually fast or usually right.</p>
+<p class="meta">About 14 minutes to read · 3 figures, 3 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl">
+<span class="grp-b" role="group" aria-label="Distribution"><button class="btn" data-c24d="dice" aria-pressed="true">Two dice</button><button class="btn" data-c24d="bin" aria-pressed="false">Binomial</button><button class="btn" data-c24d="geo" aria-pressed="false">Geometric</button></span>
+<label id="c24-nl">n = <input type="range" id="c24-n" min="1" max="20" value="10" aria-label="Number of attempts n"><output id="c24-nv"></output></label>
+<label id="c24-pl">p = <input type="range" id="c24-p" min="1" max="99" step="1" value="17" aria-label="Success probability p, in percent"><output id="c24-pv"></output></label>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c24-dist" role="img" aria-label="Bar chart of the chosen probability distribution with its expected value marked"></svg></div>
+<p class="log" id="c24-dlog" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> Three distributions and their expected values (red line). The sum of two dice peaks at 7 with probability 6/36. A binomial distribution counts successes in n attempts and has mean np; the book's example, a six (p ≈ 1/6) exactly three times in ten throws, is the bar at 3. A geometric distribution counts attempts up to the first success and has mean 1/p.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c24-calc">Calculating probabilities</a>
+<a href="#c24-events">Events</a>
+<a href="#c24-rv">Random variables</a>
+<a href="#c24-dist-s">Distributions</a>
+<a href="#c24-markov">Markov chains</a>
+<a href="#c24-rand">Randomized algorithms</a>
+</nav>
+
+<h2 id="c24-calc">Two ways to calculate a probability</h2>
+<p class="sub">Count outcomes, or multiply step probabilities.</p>
+<p>A probability is a number from 0 (impossible) to 1 (certain). One throw of a die gives each face probability 1/6, so P(not a six) = 5/6 and P(even) = 1/2. The book's example: draw three cards from a shuffled 52-card deck; what is the chance they share a value (like three eights)?</p>
+<ul>
+<li><b>Count:</b> P = desired outcomes / all outcomes. There are 13·C(4, 3) desired triples (a value, then 3 of its 4 suits) out of C(52, 3), giving 1/425.</li>
+<li><b>Simulate the process:</b> the first card is free; the second matches with probability 3/51; the third with 2/50. Multiply: 1·(3/51)·(2/50) = 1/425.</li>
+</ul>
+
+<h2 id="c24-events">Events as sets</h2>
+<p class="sub">Complement, union, conditional probability, independence.</p>
+<p>An <b>event</b> is a set A of outcomes from the set X of all outcomes; its probability is the sum of its outcomes' probabilities, and P(X) = 1. "Even" on a die is A = {2, 4, 6}, so P(A) = 3·(1/6) = 1/2. Set operations give the rules:</p>
+<ul>
+<li><b>Complement</b> ("A doesn't happen"): P(Ā) = 1 − P(A). It's often the easy way in. The chance of at least one six in ten throws is 1 − (5/6)<sup>10</sup>, because "no six at all" is simple to compute.</li>
+<li><b>Union</b> ("A or B"): P(A ∪ B) = P(A) + P(B) − P(A ∩ B), inclusion–exclusion from Chapter 22. Even or less than 4: 1/2 + 1/2 − 1/6 = 5/6. For disjoint events, simply add.</li>
+<li><b>Conditional probability</b> P(A | B) = P(A ∩ B)/P(B), the chance of A if we know B happened: restrict attention to B's outcomes. If the result is in {1, 2, 3}, the chance it's even is 1/3.</li>
+<li><b>Intersection</b> ("A and B"): P(A ∩ B) = P(A)·P(B | A). A and B are <b>independent</b> when knowing one doesn't change the other's probability, and then P(A ∩ B) = P(A)·P(B). A card being a club (1/4) and being a four (1/13) are independent, so P(four of clubs) = 1/52.</li>
+</ul>
+
+<h2 id="c24-rv">Random variables and expected value</h2>
+<p class="sub">Linearity of expectation needs no independence.</p>
+<p>A <b>random variable</b> is a number produced by a random process, such as X = the sum of two dice. P(X = x) is the probability it takes value x: P(X = 10) = 3/36, from (4, 6), (5, 5) and (6, 4). Its <b>expected value</b> E[X] = Σ x·P(X = x) is its average in the long run. For one die it's (1 + 2 + … + 6)/6 = 7/2.</p>
+<p><b>Linearity of expectation</b>, E[X<sub>1</sub> + … + X<sub>n</sub>] = E[X<sub>1</sub>] + … + E[X<sub>n</sub>], holds <i>even when the variables depend on each other</i>. That makes it the most useful trick in the chapter: two dice average 7/2 + 7/2 = 7 without any table. The book's showcase: throw n balls into n boxes at random; how many boxes stay empty on average? Computing the full distribution is messy. But each single box is empty with probability ((n−1)/n)<sup>n</sup>, since every ball misses it. Summing those indicator variables over the n boxes gives n·((n−1)/n)<sup>n</sup>; for n = 2 that's 1/2, matching the four equally likely placements with 0, 0, 1 and 1 empty boxes. (For large n it tends to n/e ≈ 0.37n.)</p>
+
+<h2 id="c24-dist-s">Uniform, binomial and geometric distributions</h2>
+<p class="sub">Three shapes that come up again and again.</p>
+<p>The <b>distribution</b> of X lists P(X = x) for every value x (Figure 1). Three standard ones:</p>
+<div class="trio">
+<div><b>Uniform</b>n equally likely values a, a+1, …, b, each with probability 1/n. E[X] = (a + b)/2.</div>
+<div><b>Binomial</b>n independent attempts, each succeeding with probability p; X counts successes. P(X = x) = C(n, x)·p<sup>x</sup>(1−p)<sup>n−x</sup>, the binomial coefficient counting which attempts succeed. E[X] = np. Exactly three sixes in ten throws: C(10, 3)(1/6)³(5/6)⁷ ≈ 0.155.</div>
+<div><b>Geometric</b>Repeat attempts until the first success; X counts attempts. P(X = x) = (1−p)<sup>x−1</sup>p. E[X] = 1/p. The first six arrives on throw 4 with probability (5/6)³(1/6), and on average you wait 6 throws.</div>
+</div>
+
+<h2 id="c24-markov">Markov chains</h2>
+<p class="sub">Random walks on states, simulated by DP or matrix powers.</p>
+<p>A <b>Markov chain</b> is a set of states with fixed probabilities for moving from each state to the others, so it can be drawn as a graph with probabilities on the edges. The book's example: start on floor 1 of an n-floor building; each step goes one floor up or down with probability 1/2 each, except that from floor 1 you always go up and from floor n always down. What is the chance of being on floor m after k steps?</p>
+<p>Keep a <b>distribution vector</b> [p<sub>1</sub>, …, p<sub>n</sub>] of current probabilities, always summing to 1. It starts at [1, 0, 0, 0, 0], then becomes [0, 1, 0, 0, 0], then [1/2, 0, 1/2, 0, 0], and so on. One step of DP pushes each state's probability along its outgoing edges, so m steps cost O(n²m). Alternatively, write the transitions as an n × n matrix: multiplying the distribution by it advances one step, so Chapter 23's matrix powers give the distribution after m steps in O(n³ log m).</p>
+<figure class="panel">
+<div class="ctl"><label>Steps k = <input type="range" id="c24-k" min="0" max="20" value="2" aria-label="Number of steps k"><output id="c24-kv"></output></label><label>Floors n = <input type="range" id="c24-fl" min="3" max="8" value="5" aria-label="Number of floors n"><output id="c24-flv"></output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c24-mk" role="img" aria-label="The floors as a chain of states with transition probabilities, and the probability of being on each floor after k steps"></svg></div>
+<p class="log" id="c24-mlog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> The book's random walk on floors. The bars show the distribution after k steps, starting from floor 1. After k = 2 steps it's [1/2, 0, 1/2, 0, 0], as in the book. Notice the parity: after an even number of steps you're always on an odd floor.</figcaption>
+</figure>
+
+<h2 id="c24-rand">Randomized algorithms</h2>
+<p class="sub">Las Vegas: always right, usually fast. Monte Carlo: always fast, usually right.</p>
+<p>Randomness can help with problems that have nothing to do with probability. A <b>Las Vegas</b> algorithm always gives the correct answer, but its running time is random. A <b>Monte Carlo</b> algorithm runs in fixed time but can occasionally be wrong, so the error probability must be small. Three examples:</p>
+<h3>Quickselect: the k-th smallest without sorting</h3>
+<p>The <b>k-th order statistic</b> is the element at position k of the sorted array. Sorting finds it in O(n log n), but <b>quickselect</b> (Hoare, 1961, alongside quicksort) does better on average. Pick a random pivot x, move smaller elements to its left and the rest to its right (O(n)), then recurse only into the side that contains position k. With random pivots the part being searched roughly halves each time, so the expected work is n + n/2 + n/4 + … &lt; 2n = O(n). The worst case is O(n²), if the pivot is always an extreme element, but with random pivots that essentially never happens. It's a Las Vegas algorithm.</p>
+<figure class="panel">
+<div class="ctl"><label>k = <input type="range" id="c24-qk" min="0" max="11" value="5" aria-label="Order statistic k"><output id="c24-qkv"></output></label><span class="grp-b"><button class="btn go" id="c24-qstep">Partition ▸</button><button class="btn" id="c24-qnew">New random pivots</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c24-qs" role="img" aria-label="Quickselect on twelve numbers: each round picks a random pivot, partitions the active range, and keeps only the side that contains position k"></svg></div>
+<p class="log" id="c24-qlog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Quickselect. Each round picks a random pivot (red), places smaller elements left of it and larger ones right, and discards the side that can't contain position k (greyed out). The active range shrinks fast. Try "New random pivots": the number of rounds varies, but the answer never does.</figcaption>
+</figure>
+<h3>Verifying a matrix product in O(n²)</h3>
+<p>Given n × n matrices A, B and C, is AB = C? Recomputing AB costs O(n³). <b>Freivalds' algorithm</b> (1977) picks a random vector X and checks whether A(BX) = CX. That's three matrix–vector products, O(n²). If AB = C the check always passes. If not, it passes only by bad luck, which a cleverly chosen X can produce, as the book's small example shows. Repeating with several independent random vectors drives the error probability down quickly. This is a Monte Carlo algorithm.</p>
+<h3>A good-enough colouring at random</h3>
+<p>Colour a graph's nodes with two colours so that at least m/2 of its m edges join different colours. Colour every node randomly: each edge is "good" with probability 1/2, so by linearity the expected number of good edges is exactly m/2, and a valid colouring turns up after very few attempts. In the book's example, 5 of 7 edges come out good. Repeating until valid makes it a Las Vegas algorithm.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Probability = desired/total outcomes, or the product of step probabilities.</li>
+<li>"At least one" → 1 − P(none). P(A ∪ B) = P(A) + P(B) − P(A ∩ B); independent means P(A ∩ B) = P(A)P(B).</li>
+<li>Linearity of expectation holds even for dependent variables: sum over indicators (empty boxes: n((n−1)/n)<sup>n</sup>).</li>
+<li>Uniform mean (a+b)/2; binomial C(n,x)p<sup>x</sup>(1−p)<sup>n−x</sup>, mean np; geometric (1−p)<sup>x−1</sup>p, mean 1/p.</li>
+<li>Markov chains: DP on the distribution vector, or matrix powers for many steps.</li>
+<li>Las Vegas (quickselect, expected O(n)) vs Monte Carlo (Freivalds, O(n²) per check, repeat to cut errors).</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../game-theory/">Chapter 25: Game theory</a>: winning and losing states, Nim, and the Sprague–Grundy theorem.</p>
+<footer class="chapter-source">A standalone summary of Chapter 24 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams. All three figures are interactive.</footer>

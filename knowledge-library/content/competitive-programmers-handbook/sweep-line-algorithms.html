@@ -1,0 +1,88 @@
+<header class="reading-title">
+<p class="kick">Part III · Advanced topics · Chapter 30 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 30</span>Sweep line algorithms</h1>
+<p class="lead">A sweep line algorithm turns a geometric problem into a sequence of <b>events</b>, sorted by coordinate, and processes them in order while maintaining a small summary of everything already passed, much as a vertical line sweeps across the plane. Sorting costs O(n log n), and with a good data structure for the summary the whole algorithm does too. The book's final chapter applies the idea to overlapping intervals, segment intersections, the closest pair of points and convex hulls.</p>
+<p class="meta">About 12 minutes to read · 4 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl"><span class="grp-b"><button class="btn" id="c30-back">◂ Back</button><button class="btn go" id="c30-step">Next event ▸</button><button class="btn" id="c30-reset">Reset</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c30-office" role="img" aria-label="Four employees' presence as horizontal bars on a timeline; a sweep line moves from event to event, adding one at each arrival and subtracting one at each departure"></svg></div>
+<p class="log" id="c30-olog" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> The book's office example. Each arrival is a + event and each departure a − event. Sweep them in time order with a counter: 1, 2, 3, 2, 1, 2, 1, 0. The peak, 3 people, holds between John's arrival at 10 and Maria's departure at 12.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c30-events">Events</a>
+<a href="#c30-int-s">Intersection points</a>
+<a href="#c30-close-s">Closest pair</a>
+<a href="#c30-hull-s">Convex hull</a>
+</nav>
+
+<h2 id="c30-events">Events and a counter</h2>
+<p class="sub">The simplest sweep: how many intervals overlap at once?</p>
+<p>A company records when each of its n employees arrived and left on one day; what is the largest number present at the same time? Turn every employee into two events, an arrival and a departure, and sort all 2n events by time. Walk through them with a counter: +1 at an arrival, −1 at a departure. The answer is the counter's maximum. With John 10–15, Maria 6–12, Peter 14–16 and Lisa 5–13, the counter goes 1, 2, 3, 2, 1, 2, 1, 0, so the answer is 3. Sorting is O(n log n) and the sweep O(n). (If someone can leave at the exact moment another arrives, decide which event to process first at equal times; the problem statement determines that.)</p>
+<div class="pre"><pre tabindex="0"><code>vector&lt;pair&lt;<span class="k">int</span>,<span class="k">int</span>&gt;&gt; ev;                 <span class="c">// (time, +1 or −1)</span>
+<span class="k">for</span> (<span class="k">auto</span> [in, out] : people) { ev.push_back({in, +1}); ev.push_back({out, -1}); }
+sort(ev.begin(), ev.end());                   <span class="c">// at equal times, −1 sorts first</span>
+<span class="k">int</span> cur = 0, best = 0;
+<span class="k">for</span> (<span class="k">auto</span> [t, d] : ev) best = max(best, cur += d);</code></pre></div>
+<p>The pattern is the general shape of every sweep. Choose what an "event" is, choose the order, and choose the smallest summary of the past that lets each event be handled quickly: here a single counter, below a Fenwick tree, a set ordered by y, and a stack.</p>
+
+<h2 id="c30-int-s">Counting intersections of horizontal and vertical segments</h2>
+<p class="sub">Active y-coordinates in a Fenwick tree.</p>
+<p>Given n segments, each horizontal or vertical, count their intersection points. All pairs is O(n²); a sweep does it in O(n log n). Process three kinds of events from left to right: (1) a horizontal segment begins, (2) a horizontal segment ends, (3) a vertical segment. Keep the set of y-coordinates of horizontal segments that are currently "open". At event 1 add its y, at event 2 remove it, and at event 3, a vertical segment from y<sub>1</sub> to y<sub>2</sub>, count the open y-values between y<sub>1</sub> and y<sub>2</sub>. Every one of them is a horizontal segment crossing this vertical one.</p>
+<p>That count is a range query on y-values, so store them in a Fenwick or segment tree (Chapter 9), with index compression if the coordinates are large. Each event then costs O(log n), for O(n log n) overall.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c30-int" role="img" aria-label="Three horizontal and two vertical segments with their sweep events numbered 1, 2 and 3 and the three intersection points marked"></svg></div>
+<figcaption><b>Figure 2.</b> A small instance in the spirit of the book's (my own coordinates). Horizontal segments open at event 1 and close at event 2; at each vertical segment (event 3) the sweep counts the open horizontals whose y lies in its range. That's 2 at the first vertical and 1 at the second, so 3 intersections (red dots).</figcaption>
+</figure>
+
+<h2 id="c30-close-s">The closest pair of points</h2>
+<p class="sub">Only a d × 2d box to the left can hold a closer point.</p>
+<p>To find the two points at minimum Euclidean distance, sweep from left to right, maintaining d, the smallest distance found so far. When the sweep reaches point (x, y), any point to its left closer than d must have its x in [x − d, x] and its y in [y − d, y + d]. That box holds only O(1) points, because points already processed are at least d apart from each other, so few fit. Keep the points with x in [x − d, x] in a set ordered by y (dropping points from the left as the sweep moves on), and look up just the y-range [y − d, y + d]. Each point costs O(log n), giving O(n log n) in total. (A divide-and-conquer algorithm also achieves O(n log n).)</p>
+<p>Why only O(1) points? Split the d × 2d box into eight squares of side d/2. Two points in the same small square would be less than d apart, which is impossible, because d is the smallest distance among points already processed. So the box holds at most eight points, however many points there are in total. The data structure does the rest: a <code>set</code> of (y, x) pairs, with <code>lower_bound(y − d)</code> to start the scan and a pointer that removes points once they drop more than d behind the sweep line (the two-pointer idea from Chapter 8).</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c30-close" role="img" aria-label="A set of points with the closest pair highlighted, and the d by 2d search box to the left of one point during the sweep"></svg></div>
+<figcaption><b>Figure 3.</b> The closest pair (red), and the search region at one moment of the sweep. When the sweep line reaches the blue point, only points in the dashed box, at most d to the left and within d above or below, could beat the current best distance d, so only those few are checked.</figcaption>
+</figure>
+
+<h2 id="c30-hull-s">Convex hull with Andrew's algorithm</h2>
+<p class="sub">Sort, then build the upper and lower chains with a stack.</p>
+<p>The <b>convex hull</b> of a point set is the smallest convex polygon containing all the points. Convex means the segment between any two of its points stays inside it; think of a rubber band snapped around nails. <b>Andrew's algorithm</b> builds it in O(n log n). Sort the points by x, breaking ties by y; the first and last points are on the hull. Build the <b>upper hull</b> by adding points left to right. After each addition, while the last three hull points make a left turn (a positive cross product, Chapter 29), the middle one can't be on the upper hull, so remove it. Then build the <b>lower hull</b> the same way, going right to left. Every point is pushed and popped at most once per chain, so after sorting the work is linear, the amortized argument of Chapter 8 once more.</p>
+<div class="pre"><pre tabindex="0"><code>sort(p.begin(), p.end());                      <span class="c">// by x, then y</span>
+vector&lt;P&gt; hull;
+<span class="k">for</span> (<span class="k">int</span> pass = 0; pass &lt; 2; pass++) {             <span class="c">// upper, then lower</span>
+    <span class="k">int</span> start = hull.size();
+    <span class="k">for</span> (P q : p) {
+        <span class="k">while</span> (hull.size() &gt;= start + 2 &amp;&amp;
+               cross(hull[hull.size()-2], hull.back(), q) &gt; 0)   <span class="c">// left turn</span>
+            hull.pop_back();
+        hull.push_back(q);
+    }
+    hull.pop_back();                               <span class="c">// endpoint repeats in the other chain</span>
+    reverse(p.begin(), p.end());
+}</code></pre></div>
+<figure class="panel">
+<div class="ctl"><span class="grp-b"><button class="btn" id="c30-hback">◂ Back</button><button class="btn go" id="c30-hstep">Step ▸</button><button class="btn" id="c30-hall">Finish</button><button class="btn" id="c30-hnew">New points</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c30-hull" role="img" aria-label="Andrew's algorithm building the convex hull: points sorted left to right, the current chain, and points removed when the last three make a left turn"></svg></div>
+<p class="log" id="c30-hlog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Andrew's algorithm step by step on random points, numbered in sorted order. Each step either adds the next point (blue chain) or removes a point that made a left turn (red). The upper hull is built left to right, then the lower hull right to left; together they close the hull.</figcaption>
+</figure>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Sweep line: turn the input into events, sort them (O(n log n)), process them in order while maintaining a summary.</li>
+<li>Maximum overlap of intervals: +1 at starts, −1 at ends, take the counter's maximum.</li>
+<li>Horizontal/vertical intersections: keep open y-values in a Fenwick tree and range-count at each vertical segment.</li>
+<li>Closest pair: maintain d and check only the d × 2d box to the left, using a set ordered by y.</li>
+<li>Convex hull (Andrew): sort, then build the upper and lower chains, popping while the last turn is left. O(n log n).</li>
+</ul>
+</div>
+<p class="next">That completes the book. Back to the start: <a href="../introduction/">Chapter 1: Introduction</a>.</p>
+<footer class="chapter-source">A standalone summary of Chapter 30 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams and original code examples. Figures 1 and 4 are interactive; Figure 1 uses the book's office example, Figures 2 and 3 use my own coordinates.</footer>

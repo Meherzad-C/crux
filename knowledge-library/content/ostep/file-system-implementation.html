@@ -1,0 +1,95 @@
+<header class="reading-title">
+<p class="kick">Part III · Persistence · Chapter 40 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 40</span>File system implementation</h1>
+<p class="lead">A file system is pure software, which is why so many exist, from AFS to ZFS. To understand one, know its <b>data structures</b> on disk and its <b>access methods</b>: which structures each call reads and writes. The book's <b>vsfs</b> (Very Simple File System) has a superblock, inode and data <b>bitmaps</b>, an <b>inode table</b>, and a data region. Inodes find their blocks through a <b>multi-level index</b>; directories are files of name-to-inode entries. Even simple operations need many scattered I/Os, so <b>caching</b> and <b>write buffering</b> are essential.</p>
+<p class="meta">About 16 minutes to read · 5 figures, 3 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c40-layout" role="img" aria-label="The vsfs layout on a 64-block disk: block 0 is the superblock, block 1 the inode bitmap, block 2 the data bitmap, blocks 3 to 7 the inode table holding 80 inodes, and blocks 8 to 63 the data region"></svg></div>
+<figcaption><b>Figure 1.</b> vsfs on a tiny 64-block (4 KB each) partition. Most space is user data (56 blocks). Five blocks of 256-byte inodes give 80 inodes, the maximum number of files. A whole block per bitmap is overkill (each could track 32K objects), but it keeps things simple. The <b>superblock</b> records the layout and is read first at mount time.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c40-way-s">The way to think</a>
+<a href="#c40-org-s">Overall organisation</a>
+<a href="#c40-inode-s">The inode</a>
+<a href="#c40-dir-s">Directories and free space</a>
+<a href="#c40-path-s">Access paths</a>
+<a href="#c40-cache-s">Caching and buffering</a>
+</nav>
+
+<h2 id="c40-way-s">The way to think</h2>
+<p class="sub">Data structures plus access methods equals a mental model.</p>
+<p>The crux: <b>how can we build a simple file system: what structures are needed on disk, what must they track, and how are they accessed?</b> Unlike CPU and memory virtualization, there's no new hardware here; a file system is all software, though it must respect device characteristics. Think about two things. Its <b>data structures</b>: simple arrays of blocks and objects in vsfs, B-trees in fancier systems such as SGI's XFS. And its <b>access methods</b>: how open, read and write map onto those structures, which ones each call touches, and how efficiently. Together they make a <b>mental model</b>, which the authors argue is what you are really trying to learn: answers to questions like "what is read during open?"</p>
+
+<h2 id="c40-org-s">Overall organisation</h2>
+<p class="sub">Blocks, data region, inode table, bitmaps, superblock.</p>
+<p>Divide the partition into 4 KB blocks, numbered 0 to N − 1. Reserve the last 56 of 64 for the <b>data region</b> and 5 for the <b>inode table</b>, an array of on-disk inodes. Track what's free with <b>bitmaps</b>, one bit per inode (the inode bitmap) and one per data block (the data bitmap), rather than with a free list. The remaining block holds the <b>superblock</b>: counts of inodes and data blocks (80 and 56), where the inode table starts (block 3), and a magic number identifying the file system type.</p>
+
+<h2 id="c40-inode-s">File organisation: the inode</h2>
+<p class="sub">Find it by number; find its blocks by pointers.</p>
+<p>"Inode" is short for <b>index node</b>: it is found by indexing into an array with its <b>i-number</b>, the file's low-level name. In vsfs the location is pure arithmetic. The inode table starts at 12 KB, so inode 32 is at 12 KB + 32 × 256 bytes = 20 KB. Since disks are addressed in 512-byte sectors, that's sector 40. The inode holds nearly all metadata: type, size, blocks allocated, owner and permissions, times, link count, and where the data blocks are. ext2's inode is the book's example.</p>
+<figure class="panel">
+<div class="ctl"><label>i-number <input type="range" id="c40-i" min="0" max="79" value="32"> <output id="c40-iv">32</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c40-itab" role="img" aria-label="The inode table: five 4 KB blocks of 16 inodes each, with the chosen inode highlighted, and the arithmetic giving its block, byte address and sector"></svg></div>
+<p class="log" id="c40-ilog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Locating an inode by arithmetic: block = (i × 256) ÷ 4096 within the table, byte = 12 KB + i × 256, sector = byte ÷ 512. The file system reads the whole 4 KB block containing it.</figcaption>
+</figure>
+<p>How should an inode point to data? A few <b>direct pointers</b> limit files to (pointers × block size). Add an <b>indirect pointer</b> to a block full of pointers: with 4 KB blocks and 4-byte addresses, that's 1,024 more blocks. A <b>double indirect</b> pointer adds 1,024 × 1,024 more, and a triple indirect pointer more still. With 12 direct, one indirect and one double indirect, a file can reach (12 + 1,024 + 1,024²) × 4 KB, just over 4 GB. This imbalanced tree, the <b>multi-level index</b>, is used by ext2, ext3, NetApp's WAFL and the original UNIX file system.</p>
+<figure class="panel">
+<div class="ctl"><label>File block number <input type="range" id="c40-b" min="0" max="23" value="0"> <output id="c40-bv">0</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c40-idx" role="img" aria-label="An inode with 12 direct pointers, one indirect pointer and one double-indirect pointer; for the chosen file block number, the path from the inode through any indirect blocks to the data block is highlighted, with the number of extra block reads needed"></svg></div>
+<p class="log" id="c40-blog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Which pointer serves a given file block. Blocks 0–11 are direct, the next 1,024 go through the indirect block, and beyond that through two levels. The slider samples representative blocks: the first few, the boundaries, and some very large offsets.</figcaption>
+</figure>
+<p>Why imbalanced? Measurements across decades keep finding the same "truths" (Agrawal and colleagues): <b>most files are small</b> (about 2 KB is the most common size), average file size is growing (almost 200 KB), most bytes are in a few large files, file systems hold many files (almost 100K on average) and stay about half full as disks grow, and directories are small (most have 20 or fewer entries). Twelve direct pointers cover 48 KB with no indirection.</p>
+<p>Alternatives: <b>extents</b>, a pointer plus a length, are compact and work well when files can be laid out contiguously, and multiple extents add flexibility (XFS, ext4). Pointers are the most flexible but use more metadata for big files. <b>Linked allocation</b> keeps one pointer per block to the next, which makes random access slow, so the <b>FAT</b> file system keeps those links in an in-memory table instead. FAT has no inodes, so hard links are impossible.</p>
+
+<h2 id="c40-dir-s">Directory organisation, and free-space management</h2>
+<p class="sub">Directories are files of entries; bitmaps track what's free.</p>
+<p>A vsfs directory is a special file (its inode type is "directory") whose data blocks hold entries: inode number, record length, string length, name. Directory <i>dir</i> (inode 5) containing foo (12), bar (13) and foobar (24) also has "." (5) and ".." (the root, 2). Deleting leaves a gap, marked with a reserved inode number such as 0, and the record length lets a new entry reuse a larger old one. A linear list isn't the only option: XFS uses B-trees, so checking that a new name is unused doesn't mean scanning the whole directory.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>inum</th><th>reclen</th><th>strlen</th><th>name</th></tr></thead>
+<tbody><tr><td>5</td><td>4</td><td>2</td><td>.</td></tr><tr><td>2</td><td>4</td><td>3</td><td>..</td></tr><tr><td>12</td><td>4</td><td>4</td><td>foo</td></tr><tr><td>13</td><td>4</td><td>4</td><td>bar</td></tr><tr><td>24</td><td>8</td><td>7</td><td>foobar</td></tr></tbody></table></div>
+<p>To create a file, the file system finds a 0 in the inode bitmap, sets it to 1, and eventually writes the bitmap back; data blocks work the same way. Early systems used free lists threaded through free blocks; XFS uses a B-tree of free extents. ext2 and ext3 <b>pre-allocate</b> about 8 contiguous blocks for a new file, so at least part of it is sequential on disk.</p>
+
+<h2 id="c40-path-s">Access paths: reading and writing</h2>
+<p class="sub">Count the I/Os.</p>
+<p>Assume the superblock is in memory and nothing else is. To <code>open("/foo/bar")</code>, the file system traverses the path. The root's inode number is well known (2 in most UNIX file systems), so it reads the root inode, then the root directory's data to find foo (say inode 44), then foo's inode, foo's data to find bar, and finally bar's inode. It checks permissions, allocates a descriptor and returns. Each read() reads bar's inode for the block location, reads the block, and writes the inode to update the access time. Close does no I/O. <b>Reads never touch the bitmaps</b>: allocation structures are only consulted when allocating. Open costs grow with path length and directory size.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Operation"><button class="btn" data-c40o="read" aria-pressed="true">open + read /foo/bar</button><button class="btn" data-c40o="create" aria-pressed="false">create /foo/bar + 3 writes</button></span>
+<span class="grp-b" role="group" aria-label="Cache"><button class="btn" data-c40c="cold" aria-pressed="true">Cold cache</button><button class="btn" data-c40c="warm" aria-pressed="false">Directories cached</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c40-tl" role="img" aria-label="Timeline of disk reads and writes, by system call, across the data bitmap, inode bitmap, root, foo and bar inodes, root and foo directory data, and bar's data blocks, for the chosen operation and cache state"></svg></div>
+<p class="log" id="c40-tlog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> The book's read and create timelines (time runs down; R = read, W = write). Creating /foo/bar costs 10 I/Os before any data is written; each allocating write then costs 5: read and write the inode, read and write the data bitmap, write the data. With the directories cached, path traversal disappears.</figcaption>
+</figure>
+<p>Writes are worse. Each allocating write reads the data bitmap, writes it with the new block marked, writes the data, and reads and writes the inode. Creating a file reads the inode bitmap and writes it back, initialises the new inode, writes the directory's data to add the entry, and reads and writes the directory's inode; growing the directory costs more. The crux: <b>even simple operations incur many scattered I/Os, so how can a file system reduce them?</b></p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c40-ops" role="img" aria-label="Bar chart of disk I/Os per operation without caching: opening /foo/bar needs 5, each 4 KB read needs 3, creating /foo/bar needs 10, each allocating 4 KB write needs 5; opening a file 100 directories deep would need about 200"></svg></div>
+<figcaption><b>Figure 5.</b> The cost of naive file-system operations, in disk I/Os. Opening a file 100 directories deep would take around 200 reads without a cache.</figcaption>
+</figure>
+
+<h2 id="c40-cache-s">Caching and buffering</h2>
+<p class="sub">Reads can be absorbed; writes can only be delayed.</p>
+<p>File systems cache popular blocks in DRAM. Early systems used a <b>fixed-size cache</b>, about 10% of memory, allocated at boot, which wasted memory when the file system didn't need it. Modern systems use a <b>unified page cache</b> shared dynamically between virtual memory and file data. The authors' tip: <b>understand static versus dynamic partitioning</b>. Static gives each user a guaranteed, predictable share and is easier to build. Dynamic achieves better utilisation, but a user can suffer when its idle share is lent out and slow to reclaim. With a warm cache, repeated opens of a file, or of files in the same directory, need no I/O.</p>
+<p>A cache can absorb reads entirely, but writes must eventually reach disk to be durable. <b>Write buffering</b> still helps. Several updates to one bitmap block batch into one write. Buffered writes can be scheduled well. And some writes vanish: a file created and deleted within the buffering window never touches disk, laziness as a virtue again. File systems buffer for 5 to 30 seconds and risk losing those updates in a crash. The authors' tip: <b>understand the durability/performance trade-off</b>. Applications that can't accept it, notably databases, use fsync, direct I/O that bypasses the cache, or the raw disk. The authors gently tease database people for always distrusting the OS.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Understand a file system through its on-disk structures and its access methods (which structures each call touches).</li>
+<li>vsfs: superblock, inode bitmap, data bitmap, inode table, data region; an inode's location is computed from its number.</li>
+<li>Inodes hold metadata and a multi-level index: 12 direct pointers plus single, double (and triple) indirect blocks, tuned for mostly small files. Extents and FAT-style linking are alternatives.</li>
+<li>Directories are files of (inode number, record length, string length, name) entries; bitmaps track free inodes and blocks, with pre-allocation for contiguity.</li>
+<li>open walks the path (about 2 reads per level); each read is about 3 I/Os; create is about 10; each allocating write is 5. Reads never touch bitmaps.</li>
+<li>A unified page cache absorbs reads; write buffering batches, schedules and sometimes avoids writes, at a durability cost that fsync and direct I/O sidestep.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../locality-and-the-fast-file-system/">Chapter 41: Locality and the Fast File System</a>: making the file system disk-aware.</p>
+<footer class="chapter-source">A standalone summary of Chapter 40 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figures 2, 3 and 4 are interactive.</footer>

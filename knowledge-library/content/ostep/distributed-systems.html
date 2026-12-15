@@ -1,0 +1,84 @@
+<header class="reading-title">
+<p class="kick">Part III · Persistence · Chapter 47 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 47</span>Distributed systems</h1>
+<p class="lead">A web service like Google is thousands of machines that, together, seem never to fail even though parts fail constantly. The central problem is <b>failure</b>, and the most basic new mechanism is <b>communication</b>, which is inherently unreliable: packets get lost, corrupted or dropped by full buffers. On top of an unreliable layer like UDP we build reliability with <b>acknowledgments</b>, <b>timeouts</b> with retry, and <b>sequence counters</b> to suppress duplicates. The winning abstraction is the <b>remote procedure call</b> (RPC), which makes running code elsewhere look like calling a function.</p>
+<p class="meta">About 14 minutes to read · 5 figures, 1 interactive · includes the two dialogues before this chapter</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c47-stack" role="img" aria-label="Layers of a distributed service: client and server applications call through RPC stubs and an RPC run-time, which sends messages over UDP or TCP across an unreliable network where packets are corrupted, lost on broken links, or dropped by routers whose buffers overflow"></svg></div>
+<figcaption><b>Figure 1.</b> The layers this chapter builds, from an unreliable network up to remote procedure calls. Each layer decides how much reliability to add, and the end-to-end argument says the application often has to check anyway.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c47-dlg-s">Two dialogues</a>
+<a href="#c47-unrel-s">Unreliable communication</a>
+<a href="#c47-rel-s">Reliable communication</a>
+<a href="#c47-abs-s">Abstractions: DSM and RPC</a>
+<a href="#c47-rpc-s">Inside RPC</a>
+</nav>
+
+<h2 id="c47-dlg-s">Two dialogues: a look back and a look ahead</h2>
+<p class="sub">Persistence is hard; distribution is harder.</p>
+<p>Looking back at persistence, the student's main lesson is that keeping data for a long time is much harder than keeping it in memory: a crash wipes memory, but files must survive, so even simple updates need care. Will disk-awareness still matter with flash? Yes, says the professor: <b>flash translation layers</b> use log-structuring internally, and thinking about locality is always useful. Looking ahead, distributed systems are like peaches far away, many of them, some rotten, and yet every bite should be delicious. Messages get lost, machines go down, disks corrupt data. Still, people use distributed systems constantly, because their builders add machinery (replication, retry, failure detection) to keep the whole running while parts fail.</p>
+<p>The crux: <b>how can we build a working system out of parts that don't always work?</b> It's like RAID, but harder. Failure is also an opportunity: a collection of machines can rarely fail even though its parts fail regularly. Performance (fewer messages, low latency, high bandwidth) and security (authentication, privacy from eavesdroppers) matter too, but this chapter focuses on communication.</p>
+
+<h2 id="c47-unrel-s">Unreliable communication</h2>
+<p class="sub">Loss is fundamental; sometimes, just accept it.</p>
+<p>The authors' tip: <b>communication is inherently unreliable</b>. Bits flip during transmission; links, routers and hosts break; cables get cut. More fundamentally, even with perfect hardware, a router or host that receives more packets than its memory can hold must <b>drop</b> some. So packet loss is a fact of life, on the wide-area Internet or a fast local network like InfiniBand.</p>
+<p>One option is not to deal with it: some applications handle loss themselves, an instance of the <b>end-to-end argument</b>. UDP/IP is the standard unreliable layer. A process opens a socket endpoint and sends <b>datagrams</b>, fixed-size messages up to some maximum; lost datagrams are never reported. UDP does include a <b>checksum</b> to detect corruption. The tip, <b>use checksums for integrity</b>: the sender computes a checksum over the message, the receiver recomputes and compares. As always, stronger checksums cost more.</p>
+
+<h2 id="c47-rel-s">Reliable communication layers</h2>
+<p class="sub">Acks, timeouts, retries, and sequence counters.</p>
+<p>How does the sender know a message arrived? The receiver sends back a short <b>acknowledgment</b>. If no ack arrives before a <b>timeout</b>, the sender assumes loss and <b>retries</b>, so it keeps a copy of each message until acked. But if the <i>ack</i> was lost, the retry delivers the message twice, and most applications want <b>exactly-once</b> delivery. Remembering every message ID ever seen would need unbounded memory. Instead, sender and receiver keep a <b>sequence counter</b> starting at an agreed value. Each message carries the sender's counter N. The receiver passes it up only if N matches its own counter, then increments. A retry of N arrives when the receiver expects N + 1, so it's acked but not delivered again. TCP/IP is the widely used reliable layer, with much more on top, such as congestion control and many messages in flight.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Scenario"><button class="btn" data-c47s="ok" aria-pressed="false">No loss</button><button class="btn" data-c47s="req" aria-pressed="false">Request lost</button><button class="btn" data-c47s="ack" aria-pressed="true">Ack lost</button></span>
+<span class="grp-b" role="group" aria-label="Duplicate detection"><button class="btn" data-c47q="1" aria-pressed="true">Sequence counters on</button><button class="btn" data-c47q="0" aria-pressed="false">Off</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c47-rel" role="img" aria-label="Timeline between sender and receiver for the chosen loss scenario: message sends, lost packets marked with a cross, timeouts and retries on the sender, acknowledgments, and how many times the receiver delivers the message to its application"></svg></div>
+<p class="log" id="c47-rlog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Timeout and retry recover from either loss. From the sender's side, a lost request and a lost ack look identical; only the receiver's sequence counter stops the retry being delivered twice.</figcaption>
+</figure>
+<p>The authors' tip: <b>be careful setting the timeout</b>. Too short wastes CPU and network on needless resends; too long delays recovery. With many clients and one server, loss may mean the server is overloaded, so clients should back off: double the timeout after each failure, as in the Aloha network and Ethernet. <b>Exponential back-off</b> keeps retries from making overload worse.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c47-back" role="img" aria-label="Retry times for one client with a fixed timeout, retrying every 1 unit, against exponential back-off, retrying after 1, 2, 4 and 8 units; with many clients the fixed scheme hammers an overloaded server"></svg></div>
+<figcaption><b>Figure 3.</b> Fixed against exponential back-off for one client over 16 time units. Multiplied across many clients, fixed retries keep an overloaded server overloaded.</figcaption>
+</figure>
+
+<h2 id="c47-abs-s">Communication abstractions</h2>
+<p class="sub">OS abstractions failed; PL abstractions won.</p>
+<p>One line of research stretched OS abstractions across machines. <b>Distributed shared memory</b> (DSM) gives processes on different machines one large virtual address space, so a distributed program looks multi-threaded. A page fault on a non-local page fetches it from another machine. DSM is little used today. Failure is the main reason: if a machine dies, parts of every data structure vanish, like a linked list whose next pointer leads into a missing region. Performance is the other: some memory accesses become expensive remote fetches, so programmers had to avoid sharing, which defeats the point.</p>
+<p>Programming-language abstractions fared better. A <b>remote procedure call</b> makes executing code on another machine as simple as calling a local function. The server exports routines; the RPC system does the rest. It has two parts: a <b>stub generator</b> (or protocol compiler) and a <b>run-time library</b>.</p>
+
+<h2 id="c47-rpc-s">Inside RPC</h2>
+<p class="sub">Stubs marshal; the run-time delivers.</p>
+<p>From an interface description, the stub generator writes a <b>client stub</b> for each function. The stub creates a message buffer, packs a function ID and the arguments into it (<b>marshaling</b> or <b>serialization</b>), sends it, waits for the reply, unpacks the results (<b>unmarshaling</b>) and returns. The <b>server stub</b> unpacks the request, calls the real function, packs the results and sends the reply. Generated stubs avoid hand-written packing bugs and can be optimised. Complex arguments such as pointers need well-known types (a buffer plus a size) or annotations so the compiler knows what to send. Servers usually run requests concurrently with a <b>thread pool</b>: a main thread hands each request to a worker, which adds the usual locking burden.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c47-rpc" role="img" aria-label="An RPC from client code through the client stub, which marshals the function ID and arguments into a message, across the network to the server stub, which unmarshals them and calls the real function, then marshals the result back to the client stub, which unmarshals it and returns to the caller" viewBox="0 0 680 330"></svg></div>
+<figcaption><b>Figure 4.</b> One RPC, end to end. The caller sees an ordinary function call; the stubs and run-time do the rest.</figcaption>
+</figure>
+<p>The run-time library handles naming and transport. <b>Naming</b>: the simplest approach uses existing hostnames and port numbers, with routing handled by the Internet. <b>Transport</b>: RPC over TCP would send four messages per call, since the request and the reply are each acked. So many RPC packages use UDP and build their own reliability, where the reply serves as the request's ack. Sequence numbers give exactly-once semantics when nothing fails, and at-most-once when something does. Long-running calls need care: the server can send an explicit ack early, and the client can later ask whether it's still working, so a slow call isn't mistaken for a lost one.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c47-tcp" role="img" aria-label="Messages for one RPC over TCP, request, ack, reply, ack (four messages), against RPC over UDP with its own reliability, request then reply, where the reply acts as the acknowledgment (two messages)"></svg></div>
+<figcaption><b>Figure 5.</b> Why many RPC systems avoid TCP: the reply already proves the request arrived.</figcaption>
+</figure>
+<p>Other run-time issues: <b>fragmentation and reassembly</b> of arguments larger than a packet; <b>byte order</b>, since big-endian and little-endian machines must agree (Sun RPC's XDR layer defines one format, at a small conversion cost); and optional <b>asynchronous RPC</b>, which returns immediately so the client can do other work and wait for results later.</p>
+<p>The aside on the <b>end-to-end argument</b> (Saltzer and colleagues) is the chapter's design lesson. For a reliable file transfer, only an end-to-end check, such as a checksum over the file as stored on the far disk, proves the bytes are right. A reliable network protocol can't catch a sender's bad memory or a corrupting disk. The corollary: lower-layer reliability can still help performance, so weigh its usefulness rather than ruling it out. As Google engineers put it, failure is rare on your desktop but constant in a data centre; dealing with it is the key to any distributed system. To learn more, try Sun's RPC and its stub compiler, rpcgen.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Distributed systems turn unreliable components into a service that rarely fails; failure is the central problem.</li>
+<li>Communication is inherently unreliable (corruption, broken links, full buffers). UDP exposes this; checksums detect corruption.</li>
+<li>Reliability: acks, timeout and retry (keep a copy), and sequence counters for exactly-once delivery despite lost acks. Back off exponentially under load.</li>
+<li>DSM failed on failure handling and unpredictable performance; RPC won by making remote calls look local.</li>
+<li>Stubs marshal and unmarshal; the run-time handles naming, transport (often UDP plus its own reliability), long calls, fragmentation, byte order and async calls.</li>
+<li>End-to-end argument: the application must check what matters; lower layers help mainly with performance.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../sun-s-network-file-system-nfs/">Chapter 48: Sun's Network File System (NFS)</a>: RPC put to work for files.</p>
+<footer class="chapter-source">A standalone summary of Chapter 47 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), including the dialogues of Chapters 45 and 46, written in new words with redrawn diagrams. Figure 2 is interactive.</footer>

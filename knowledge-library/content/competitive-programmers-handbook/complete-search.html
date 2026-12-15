@@ -1,0 +1,119 @@
+<header class="reading-title">
+<p class="kick">Part I · Basic techniques · Chapter 5 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 5</span>Complete search</h1>
+<p class="lead">When the input is small, the most reliable solution is to try every possibility: generate all candidate solutions, then keep the best or count the valid ones. Complete search is easy to write and always correct. The skill is in generating candidates systematically, abandoning hopeless branches early (pruning), and, when the search space is just too big, splitting it into two halves that meet in the middle.</p>
+<p class="meta">About 14 minutes to read · 5 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-hero" role="img" aria-label="Recursion tree for generating the subsets of 0, 1, 2: at each level the search either skips or takes element k; the eight leaves are the eight subsets, each also shown as a three-bit number" viewBox="0 0 760 316"></svg></div>
+<figcaption><b>Figure 1.</b> All subsets of {0, 1, 2} as a tree of yes/no decisions. Level k decides element k: left skips it, right takes it. Each of the 2³ = 8 leaves is one subset. Under each leaf is its bitmask (bit i set means element i is in), so the two generation methods produce the same eight answers.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c5-subsets">Generating subsets</a>
+<a href="#c5-perms">Generating permutations</a>
+<a href="#c5-bt">Backtracking</a>
+<a href="#c5-prune">Pruning</a>
+<a href="#c5-mitm">Meet in the middle</a>
+</nav>
+
+<p>Complete search is the right tool when there is time to enumerate everything (check the input limits against Chapter 2's table). If it's too slow, the problem is asking for something smarter, usually a greedy algorithm (Chapter 6) or dynamic programming (Chapter 7). Even then, a brute-force version is worth writing as a reference to test the clever one against.</p>
+
+<h2 id="c5-subsets">Generating all subsets</h2>
+<p class="sub">Recursion that decides each element in turn, or counting in binary.</p>
+<p>A set of n elements has 2<sup>n</sup> subsets; for {0, 1, 2} they are ∅, {0}, {1}, {2}, {0,1}, {0,2}, {1,2} and {0,1,2}. Two standard ways to produce them:</p>
+<h3>Method 1: recursion</h3>
+<p>Write a function <code>search(k)</code> that decides the fate of element k. It first recurses without k, then adds k to the current subset, recurses again, and removes k (that removal is the "undo" step every backtracking search needs). When k reaches n every element has been decided, and the current subset is complete. The calls form exactly the binary tree of Figure 1.</p>
+<h3>Method 2: bitmasks</h3>
+<p>Every subset of an n-element set corresponds to an n-bit number between 0 and 2<sup>n</sup> − 1, where a 1 bit means "this element is in". By convention the last (rightmost) bit is element 0, the next is element 1, and so on. So 25 = 11001 in binary is the subset {0, 3, 4}. Looping <code>b</code> from 0 to <code>(1&lt;&lt;n) − 1</code> visits every subset, and element i belongs to subset b exactly when <code>b &amp; (1&lt;&lt;i)</code> is nonzero:</p>
+<div class="pre"><pre tabindex="0"><code><span class="k">for</span> (<span class="k">int</span> mask = 0; mask &lt; (1 &lt;&lt; n); mask++) {
+    <span class="k">long long</span> total = 0;
+    <span class="k">for</span> (<span class="k">int</span> i = 0; i &lt; n; i++)
+        <span class="k">if</span> (mask &amp; (1 &lt;&lt; i)) total += w[i];   <span class="c">// element i is in this subset</span>
+    <span class="c">// ... use total ...</span>
+}</code></pre></div>
+<p>Chapter 10 builds a whole toolkit on this representation.</p>
+
+<h2 id="c5-perms">Generating all permutations</h2>
+<p class="sub">Recursion with a "used" array, or the library's next_permutation.</p>
+<p>The permutations of {0, 1, 2} are the six orderings (0,1,2), (0,2,1), (1,0,2), (1,2,0), (2,0,1) and (2,1,0). In general there are n!.</p>
+<ul>
+<li><b>Recursively:</b> build the permutation one position at a time. Keep a boolean array marking which elements are already used; at each level try every unused element, mark it, recurse, then unmark it. When the permutation has n elements, process it.</li>
+<li><b>Iteratively:</b> start from the sorted sequence 0, 1, …, n−1 and call C++'s <code>next_permutation</code>, which rearranges the range into the next permutation in lexicographic order and returns false once it wraps around past the last one. A <code>do { … } while (next_permutation(v.begin(), v.end()));</code> loop therefore visits all n! orderings. Because it works on any sorted range, it also handles repeated elements correctly, generating each distinct ordering once.</li>
+</ul>
+
+<h2 id="c5-bt">Backtracking: build a solution, undo on failure</h2>
+<p class="sub">The n-queens problem, placed row by row.</p>
+<p>A <b>backtracking</b> algorithm starts from an empty solution and extends it one step at a time, recursively trying every way to make the next step. If a partial solution breaks a rule, that branch is abandoned and the search <i>backs up</i> to try the next option at the previous step.</p>
+<p>The book's example: count the ways to place n queens on an n×n chessboard so that no two attack each other. A queen attacks along its row, its column and both diagonals. For n = 4 there are exactly two solutions. Since no two queens may share a row, the search places exactly one queen per row, top to bottom. On each row it tries each column, skipping squares attacked by a queen already placed. Reaching row n means all n queens are placed: count one solution.</p>
+
+<figure class="panel">
+<div class="ctl">
+<span class="grp-b" role="group" aria-label="Board size"><button class="btn" data-c5n="4" aria-pressed="true">4 × 4</button><button class="btn" data-c5n="5" aria-pressed="false">5 × 5</button><button class="btn" data-c5n="6" aria-pressed="false">6 × 6</button></span>
+<span class="grp-b"><button class="btn go" id="c5-step">Step ▸</button><button class="btn" id="c5-sol">Next solution ▸▸</button><button class="btn" id="c5-reset">Reset</button></span>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-q" role="img" aria-label="Chessboard showing queens placed so far by the backtracking search, the square currently being tried, and squares already attacked"></svg></div>
+<p class="log" id="c5-qlog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Backtracking for n queens. Each step tries one square on the current row: red means it's attacked (skip it), blue means a queen goes there and the search moves down a row. When a row runs out of columns, the search lifts the queen from the row above and moves it one square right. Shaded squares are attacked by the queens on the board. "Next solution" runs until the next full placement; there are 2 for n = 4, 10 for n = 5 and 4 for n = 6.</figcaption>
+</figure>
+
+<p>Checking "is this square attacked?" must be fast, and the trick is to give every column and every diagonal a number, with one boolean per number recording whether a queen already occupies it. A square (x, y), column x and row y, lies on column x, on the down-left diagonal numbered x + y, and on the down-right diagonal numbered x − y + n − 1 (the + n − 1 keeps the index non-negative). Placing a queen sets three flags; removing it during backtracking clears them; testing a square reads three flags. Each check is O(1).</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-diag" role="img" aria-label="Three 4 by 4 grids numbering each square by column x, by diagonal x plus y, and by diagonal x minus y plus 3; the squares sharing a number with the queen at column 1, row 2 are highlighted in each grid"></svg></div>
+<figcaption><b>Figure 3.</b> Numbering lines on a 4×4 board. Every square on the same column, or on the same diagonal, gets the same number, so "does any queen sit on this line?" is one array lookup. The highlighted squares share a number with the square at column 1, row 2.</figcaption>
+</figure>
+<p>Writing q(n) for the number of solutions, this search finds q(8) = 92 instantly, but solution counts grow exponentially: q(16) = 14,772,512 already takes about a minute. Nobody knows an efficient way to compute large values; according to the book the record in 2016 was q(27), an 18-digit number.</p>
+
+<h2 id="c5-prune">Pruning: notice dead ends early</h2>
+<p class="sub">A few observations made the book's search about 1000× faster.</p>
+<p><b>Pruning</b> means adding enough intelligence to the search that it recognises, as early as possible, when a partial solution can never be completed, and gives up on that whole branch. Laaksonen demonstrates with a satisfying case study: count the paths from the top-left to the bottom-right corner of a 7×7 grid that visit every square exactly once, moving up, down, left or right. There are 111,712 of them. He starts with plain backtracking and adds one observation at a time:</p>
+<ol>
+<li><b>Symmetry.</b> The first move is down or right, and every path starting one way has a mirror image across the diagonal starting the other way. Always move down first and double the count. That halves the work.</li>
+<li><b>Don't arrive early.</b> If the path reaches the bottom-right corner before visiting every other square, it can't continue, so stop at once.</li>
+<li><b>Don't split the grid at a wall.</b> If the path runs into a wall and could turn either left or right, the unvisited squares are now in two separate pieces, and a single path can't cover both. Stop. This is the big win.</li>
+<li><b>Don't split it anywhere.</b> Generalise: whenever the path can't continue straight ahead but could turn left or right, the remaining squares have split in two. Stop.</li>
+</ol>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-prunefig" role="img" aria-label="Running time on a log scale after each optimisation: basic 483 seconds with 76 billion calls, symmetry 244 seconds, early corner 119 seconds, wall split 1.8 seconds, any split 0.6 seconds with 69 million calls"></svg></div>
+<figcaption><b>Figure 4.</b> The book's measurements after each optimisation (log scale). Simple local observations cut 483 seconds to 0.6. The biggest jump comes from the split rule, because it fires near the top of the search tree, killing huge subtrees before they grow.</figcaption>
+</figure>
+<p>The lesson generalises: search trees are enormous, so even simple observations can prune them dramatically, and checks that trigger in the first few steps (near the root) are worth the most.</p>
+
+<h2 id="c5-mitm">Meet in the middle: two half-searches</h2>
+<p class="sub">Turn 2<sup>n</sup> into about 2<sup>n/2</sup> when the halves can be combined quickly.</p>
+<p><b>Meet in the middle</b> splits the search space into two halves of about equal size, searches each half separately, and then combines the results. It pays off when combining is fast, and the typical gain is replacing a 2<sup>n</sup> factor with 2<sup>n/2</sup>. That is a huge difference, since 2<sup>n/2</sup> = √(2<sup>n</sup>): for n = 40 it's a million instead of a trillion.</p>
+<p>The book's example (an idea from Horowitz and Sahni, 1974) is subset sum: can some numbers from a list add up to exactly x? With [2, 4, 5, 9] and x = 15 the answer is yes (2 + 4 + 9); with x = 10 it's no. Trying all subsets is O(2<sup>n</sup>). Instead:</p>
+<ol>
+<li>Split the list into halves A = [2, 4] and B = [5, 9].</li>
+<li>List every subset sum of each half: S<sub>A</sub> = [0, 2, 4, 6] and S<sub>B</sub> = [0, 5, 9, 14]. That's 2<sup>n/2</sup> sums per side.</li>
+<li>The answer is yes exactly when some a in S<sub>A</sub> and b in S<sub>B</sub> have a + b = x. Here 6 + 9 = 15, which is {2, 4} plus {9}.</li>
+</ol>
+<p>With both lists sorted, step 3 takes linear time using two pointers: start at the smallest a and the largest b; if a + b is too small, move to a bigger a; if too big, move to a smaller b. The sorted lists themselves can be generated in O(2<sup>n/2</sup>) with a merge-like trick, or in O(2<sup>n/2</sup> · n) by simply sorting, which is usually just as good.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Target x = <input type="range" id="c5-x" min="0" max="21" value="15" aria-label="Target sum x"><output id="c5-xv"></output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-mm" role="img" aria-label="Subset sums of the two halves, with the pair adding to x highlighted if one exists"></svg></div>
+<p class="log" id="c5-mlog" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> Meet in the middle on the book's list [2, 4, 5, 9]. Each half contributes four subset sums. The two-pointer scan walks S<sub>A</sub> upwards and S<sub>B</sub> downwards and checks at most 7 pairs instead of all 16. Try x = 15 (the book's yes) and x = 10 (the book's no).</figcaption>
+</figure>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Complete search is always correct; use it when the limits allow, and as a checker when they don't.</li>
+<li>Subsets: recurse "skip k / take k", or loop a bitmask from 0 to 2<sup>n</sup>−1 and test <code>mask &amp; (1&lt;&lt;i)</code>.</li>
+<li>Permutations: recurse with a "used" array, or loop <code>next_permutation</code> from sorted order.</li>
+<li>Backtracking extends a partial solution and undoes each choice; n queens places one queen per row.</li>
+<li>Number the lines (x, x+y, x−y+n−1) so conflict checks are O(1).</li>
+<li>Prune early: checks near the top of the search tree cut the most work.</li>
+<li>Meet in the middle: search both halves, combine sorted results; 2<sup>n</sup> becomes 2<sup>n/2</sup>.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../greedy-algorithms/">Chapter 6: Greedy algorithms</a>, which commit to the best-looking choice at every step and never look back, when that is provably safe.</p>
+<footer class="chapter-source">A standalone summary of Chapter 5 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams and original code examples. Figures 2 and 5 are interactive; Figure 4 charts the book's measurements.</footer>

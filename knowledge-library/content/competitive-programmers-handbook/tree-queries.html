@@ -1,0 +1,84 @@
+<header class="reading-title">
+<p class="kick">Part II · Graph algorithms · Chapter 18 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 18</span>Tree queries</h1>
+<p class="lead">Many problems ask lots of questions about one rooted tree: the k-th ancestor of a node, the sum of values in a subtree or along a path, the lowest common ancestor of two nodes, the distance between them. Answering each by walking the tree costs O(n). This chapter turns trees into arrays so that Chapter 9's range structures apply, uses the jump tables of Chapter 16 to climb in O(log n), and shows two offline tricks for when all the queries are known in advance.</p>
+<p class="meta">About 14 minutes to read · 3 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl"><label>a <input type="number" id="c18-a" value="5" min="1" max="8" aria-label="Node a"></label><label>b <input type="number" id="c18-b" value="8" min="1" max="8" aria-label="Node b"></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c18-lca" role="img" aria-label="A rooted tree of eight nodes and its Euler tour array of node ids and depths; the lowest common ancestor of a and b is the shallowest node in the tour between their positions" viewBox="0 0 680 408"></svg></div>
+<p class="log" id="c18-llog" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> The lowest common ancestor as a range minimum. The Euler tour lists a node every time the DFS passes through it (2n − 1 entries). Between the positions of a and b (blue), the entry with the smallest depth (red) is their lowest common ancestor. The book's example: LCA(5, 8) = 2, and the distance from 5 to 8 is 3 + 4 − 2·2 = 3.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c18-anc">k-th ancestor</a>
+<a href="#c18-arr-s">Tree traversal array</a>
+<a href="#c18-lca-s">Lowest common ancestor</a>
+<a href="#c18-dist">Distances</a>
+<a href="#c18-off">Offline algorithms</a>
+</nav>
+
+<h2 id="c18-anc">The k-th ancestor in O(log k)</h2>
+<p class="sub">Binary lifting on parent pointers.</p>
+<p>The <b>k-th ancestor</b> of x, ancestor(x, k), is the node reached by moving k levels up (0 if you run past the root). Walking up one parent at a time costs O(k), and a tree can be a path of n nodes. Parent pointers make the tree a successor graph pointing up (with the root pointing nowhere), so Chapter 16's trick applies directly. Precompute ancestor(x, 2<sup>j</sup>) for every node and every power of two up to n, each row from the previous one: ancestor(x, 2<sup>j</sup>) = ancestor(ancestor(x, 2<sup>j−1</sup>), 2<sup>j−1</sup>). That's O(n log n) preprocessing. Then climb k levels by one jump per 1 bit of k, in O(log k).</p>
+
+<h2 id="c18-arr-s">Flatten the tree: subtrees become subarrays</h2>
+<p class="sub">The tree traversal array, plus a Fenwick or segment tree.</p>
+<p>Record nodes in the order a DFS from the root first visits them. In this <b>tree traversal array</b> every subtree occupies a contiguous block that starts with its root and has length equal to the subtree's size. So subtree questions become range questions.</p>
+<ul>
+<li><b>Subtree sums with updates.</b> Store each node's value at its position in the array, inside a Fenwick or segment tree (Chapter 9). "Sum of the subtree of s" is a range sum over s's block, and "change the value of s" is a point update. Both are O(log n).</li>
+<li><b>Root-to-node path sums with updates.</b> Store at each position the sum of values on the path from the root to that node. Raising s's value by x raises the path sum of every node in s's subtree by x, which is a range update with a point query. Chapter 9's difference-array trick handles that, again in O(log n).</li>
+</ul>
+<figure class="panel">
+<div class="ctl">
+<span class="grp-b" role="group" aria-label="Query"><button class="btn" data-c18m="sub" aria-pressed="true">Subtree sum</button><button class="btn" data-c18m="path" aria-pressed="false">Path sum from root</button></span>
+<span data-appearance="control-label">Node</span><span class="grp-b" id="c18-nodes" role="group" aria-label="Node"></span>
+<span class="grp-b"><button class="btn" id="c18-inc">value + 1</button><button class="btn" id="c18-rst">Reset</button></span>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c18-arr" role="img" aria-label="A nine-node tree with values, and its traversal array of node ids, subtree sizes and values or path sums; the selected node's subtree is a contiguous block" viewBox="0 0 680 376"></svg></div>
+<p class="log" id="c18-alog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> The book's tree and traversal array, 1 2 6 3 4 7 8 9 5. Node 4's subtree is the block of size 4 starting at its position, with sum 3 + 4 + 3 + 1 = 11. In path mode the bottom row holds root-to-node sums (node 7: 2 + 3 + 4 = 9). Adding 1 to a node's value shifts the whole block of its subtree: a range update.</figcaption>
+</figure>
+
+<h2 id="c18-lca-s">Lowest common ancestor</h2>
+<p class="sub">Two O(log n) methods and an O(1) one.</p>
+<p>The <b>lowest common ancestor</b> (LCA) of a and b is the deepest node whose subtree contains both, the point where their paths up to the root meet. In the book's tree, LCA(5, 8) = 2.</p>
+<h3>Method 1: lift both pointers</h3>
+<p>Put a pointer on each node. First lift the deeper one until both are at the same depth, using the k-th ancestor jumps. If they now coincide, that's the answer. Otherwise lift both together by the largest possible amount that keeps them <i>different</i>, trying jumps 2<sup>j</sup> from largest to smallest; at the end, their common parent is the LCA. Each phase is O(log n).</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c18-lift" role="img" aria-label="Finding the lowest common ancestor of 5 and 8: node 8 is lifted one level to node 6, level with node 5; then both move up one level to node 2" viewBox="0 0 680 290"></svg></div>
+<figcaption><b>Figure 3.</b> Method 1 on the book's example. Node 8 is one level deeper than node 5, so it is lifted once, to 6. Nodes 5 and 6 differ, but one more step brings both to node 2, the lowest common ancestor.</figcaption>
+</figure>
+<h3>Method 2: an Euler tour and a range minimum</h3>
+<p>Run a DFS and write a node into the array <i>every time the search passes through it</i>, on arrival and again after returning from each child. A node with k children appears k + 1 times, and the array has 2n − 1 entries. Store each entry's depth alongside. Between any occurrence of a and any occurrence of b, the walk must pass through their LCA and through no shallower node. So the LCA is the minimum-depth entry in that range: a <b>range minimum query</b> on a static array, which the sparse table of Chapter 9 answers in O(1) after O(n log n) preprocessing. This is sometimes called the <b>Euler tour technique</b>; Figure 1 lets you try it.</p>
+
+<h2 id="c18-dist">Distances come free with the LCA</h2>
+<p class="sub">depth(a) + depth(b) − 2·depth(LCA).</p>
+<p>Root the tree anywhere. The path from a to b climbs from a to c = LCA(a, b) and descends to b, so its length is <b>depth(a) + depth(b) − 2·depth(c)</b>. For nodes 5 and 8: depths 3 and 4, LCA 2 at depth 2, distance 3 + 4 − 4 = 3. With weighted edges, use the distance from the root instead of the depth, and the same formula gives the weighted distance.</p>
+
+<h2 id="c18-off">Offline algorithms: when you know every query in advance</h2>
+<p class="sub">Answer them in whatever order is convenient.</p>
+<p>The methods so far are <b>online</b>: each query is answered before the next arrives. Often the problem gives all queries up front, and an <b>offline</b> algorithm may process them in any order, which is frequently simpler.</p>
+<h3>Merging data structures, small into large</h3>
+<p>Example: "how many nodes in the subtree of s have value x?" During a DFS, build for each node a <code>map</code> from value to count for its subtree: start with the node's own value, then merge in each child's map, and answer every query about s on the spot. Building each map from scratch would be quadratic. The trick: before merging a child's map into the node's, <b>swap them if the child's is larger</b>, so you always copy the smaller into the larger. An element is copied only when the map it ends up in is at least twice as large as before, so each value is copied O(log n) times. That's O(n log² n) with <code>map</code> operations. <code>swap</code> on standard containers is O(1), so the swap itself costs nothing. In the book's tree, node 4's map {3: 2, 4: 1, 1: 1} comes from merging its own {3: 1} with its children's.</p>
+<h3>Offline LCA with union-find</h3>
+<p>Tarjan's 1979 algorithm answers a batch of LCA queries with the union-find structure of Chapter 15, and it's easier to code than the online methods. DFS through the tree, keeping visited nodes in sets, each set remembering its highest node. When the search finishes a node, merge its set into its parent's, so the parent's set records the parent as highest. When visiting node x, look at every query pair (x, y) with y already visited: the answer is the highest node in y's set. In the book's example, visiting 8 finds 5 already in the set topped by 2, so LCA(5, 8) = 2; later, visiting 7 finds 2 in the set topped by 1, so LCA(2, 7) = 1.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>k-th ancestor: a table of 2<sup>j</sup>-th ancestors, O(n log n) to build, O(log k) per query.</li>
+<li>In DFS order, a subtree is a contiguous block of length size(s). Subtree sums are range sums; path updates are range updates.</li>
+<li>LCA method 1: lift to equal depth, then lift both while they differ. O(log n).</li>
+<li>LCA method 2: Euler tour (2n − 1 entries) plus a sparse-table range minimum on depth. O(1) per query.</li>
+<li>dist(a, b) = depth(a) + depth(b) − 2·depth(LCA).</li>
+<li>Offline: merge child structures small into large (O(log n) copies per element); Tarjan's union-find LCA.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../paths-and-circuits/">Chapter 19: Paths and circuits</a>, Eulerian paths that use every edge once and Hamiltonian paths that visit every node once.</p>
+<footer class="chapter-source">A standalone summary of Chapter 18 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams. Figures 1 and 2 are interactive and use the book's trees.</footer>

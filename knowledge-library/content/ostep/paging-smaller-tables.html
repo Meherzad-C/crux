@@ -1,0 +1,92 @@
+<header class="reading-title">
+<p class="kick">Part I · Virtualization · Chapter 20 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 20</span>Paging: smaller tables</h1>
+<p class="lead">Paging's second problem is size: a linear page table spends an entry on every possible page, mostly invalid ones, costing 4 MB per process for 32-bit spaces. Bigger pages shrink it but waste memory inside pages. A paging-plus-segmentation <b>hybrid</b> drops the gaps between segments. The winning idea, used by x86, is the <b>multi-level page table</b>: chop the table into pages and skip the pages that would be all invalid, at the price of more memory accesses on a TLB miss. <b>Inverted</b> tables and <b>swappable</b> tables push further.</p>
+<p class="meta">About 13 minutes to read · 5 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c20-ml" role="img" aria-label="Left: a linear page table occupying four pages, of which the middle two contain only invalid entries. Right: a multi-level table, where a page directory marks only the first and last pages of the page table as valid, so only those two pages are allocated"></svg></div>
+<figcaption><b>Figure 1.</b> Linear against multi-level. The linear table needs memory for its all-invalid middle pages. The multi-level table adds a <b>page directory</b>, one entry per page of the page table, and simply doesn't allocate pages of the page table that would hold no valid entries.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c20-big-s">Bigger pages</a>
+<a href="#c20-hyb-s">Paging plus segments</a>
+<a href="#c20-ml2-s">Multi-level page tables</a>
+<a href="#c20-walk-s">A two-level walk</a>
+<a href="#c20-deep-s">More than two levels</a>
+<a href="#c20-inv-s">Inverted and swapped tables</a>
+</nav>
+
+<h2 id="c20-big-s">Simple solution: bigger pages</h2>
+<p class="sub">A quarter of the table, but internal fragmentation.</p>
+<p>The crux: <b>how can page tables be made smaller, what are the key ideas, and what inefficiencies do the new structures bring?</b> With 16 KB pages instead of 4 KB, a 32-bit address has an 18-bit VPN, so the table is 2<sup>18</sup> × 4 bytes = 1 MB, a factor of four smaller, mirroring the fourfold increase in page size. But big pages waste space inside each page (<b>internal fragmentation</b>), so most systems keep 4 KB (x86) or 8 KB (SPARCv9) pages. Many architectures do support <b>multiple page sizes</b>, such as a 4 MB page for one large, hot data structure, common in databases. The point is to reduce TLB pressure, not to shrink tables, though it makes the VM system more complex.</p>
+
+<h2 id="c20-hyb-s">Hybrid: paging and segments</h2>
+<p class="sub">One page table per segment.</p>
+<p>The authors' tip: <b>use hybrids</b>. When there are two good, seemingly opposed ideas, try combining them. Corn hybrids are hardier than either parent; on the other hand, a zebra-donkey cross is a curiosity. Jack Dennis of Multics combined paging and segmentation. In a 16 KB space with 1 KB pages and only four used pages (code at VPN 0, heap at VPN 4, stack at VPNs 14 and 15), the linear table is almost entirely invalid entries. So give each segment its own page table. The segment's <b>base</b> register now holds the physical address of that segment's page table, and its <b>bounds</b> register holds how many pages the segment has.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c20-hyb" role="img" aria-label="A 32-bit address split into 2 segment bits, an 18-bit VPN and a 12-bit offset; the segment bits pick one of three base and bounds pairs, whose base points to that segment's page table and whose bounds limits the VPN"></svg></div>
+<figcaption><b>Figure 2.</b> The hybrid. The top two bits pick the segment (01 code, 10 heap, 11 stack, 00 unused). On a TLB miss, the PTE address is that segment's base + VPN × PTE size, and a VPN beyond the bounds faults. Unallocated pages between heap and stack now cost nothing.</figcaption>
+</figure>
+<p>But it inherits segmentation's flaws. It assumes a usage pattern, so a large, sparsely used heap still wastes table space. And page tables of arbitrary size bring back <b>external fragmentation</b> when finding memory for them.</p>
+
+<h2 id="c20-ml2-s">Multi-level page tables</h2>
+<p class="sub">Turn the linear table into a tree.</p>
+<p>Chop the page table into page-sized units. If a whole page of PTEs is invalid, don't allocate it. A <b>page directory</b> records, for each page of the page table, whether it exists and where. A <b>page-directory entry</b> (PDE) has a valid bit and a PFN. A valid PDE means at least one PTE on that page is valid; for an invalid PDE, the rest of the entry is undefined.</p>
+<ul>
+<li><b>Compact</b>: table space grows in proportion to the address space actually used, so sparse spaces are cheap.</li>
+<li><b>Easy to manage</b>: every piece fits in a page, so the OS just grabs a free page when the table grows. A 4 MB linear table, by contrast, needs 4 MB of <i>contiguous</i> physical memory. The directory adds a level of indirection that lets table pages live anywhere.</li>
+<li><b>Cost</b>: on a TLB miss, two loads (directory, then PTE) instead of one. It's a <b>time-space trade-off</b>, a recurring tip: faster usually costs space, and smaller usually costs time. TLB hits are unaffected.</li>
+<li><b>Complexity</b>: lookups are more involved, in hardware or OS. The authors' tip: <b>be wary of complexity</b>. Build the least complex system that does the job; here, the memory saved justifies it.</li>
+</ul>
+
+<h2 id="c20-walk-s">A two-level walk</h2>
+<p class="sub">Page-directory index, page-table index, offset.</p>
+<p>The book's example: a 16 KB address space with 64-byte pages, giving a 14-bit address with an 8-bit VPN and a 6-bit offset. Only VPNs 0–1 (code), 4–5 (heap) and 254–255 (stack) are used. A linear table would have 256 four-byte entries: 1 KB, or 16 pages of 16 PTEs each. So the page directory needs 16 entries, indexed by the <b>top four bits of the VPN</b>; the next four bits index within a page of the page table.</p>
+<p>The steps: PDE address = directory base + PD index × PDE size. If the PDE is invalid, raise an exception. Otherwise, PTE address = (PDE.PFN shifted left) + PT index × PTE size. Only two directory entries are valid, pointing to frames 100 and 101. Instead of 16 pages of linear table, just three pages are allocated: the directory and two table pages. Translating 0x3F80 (11 1111 1000 0000): PD index 1111 selects entry 15, so the table page is in frame 101. PT index 1110 selects entry 14, which says VPN 254 is in frame 55 (0x37). With offset 0, the physical address is 0x0DC0.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Virtual address"><button class="btn" data-c20v="16256" aria-pressed="true">0x3F80 (stack)</button><button class="btn" data-c20v="80" aria-pressed="false">0x0050 (code)</button><button class="btn" data-c20v="330" aria-pressed="false">0x014A (heap)</button><button class="btn" data-c20v="8192" aria-pressed="false">0x2000 (unused)</button><button class="btn" data-c20v="192" aria-pressed="false">0x00C0 (unused)</button></span>
+<label>or slide <input type="range" id="c20-va" min="0" max="16383" step="16" value="16256"></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c20-walk" role="img" aria-label="The 14-bit virtual address split into a 4-bit directory index, 4-bit table index and 6-bit offset; the selected page-directory entry; the selected entry in that page of the page table; and the resulting physical address or fault"></svg></div>
+<p class="log" id="c20-log" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> A two-level walk, using the book's directory and table contents. Note the two different ways to fault: an invalid directory entry (a whole page of the table missing), or a valid one whose PTE is invalid.</figcaption>
+</figure>
+
+<h2 id="c20-deep-s">More than two levels</h2>
+<p class="sub">When the directory itself outgrows a page.</p>
+<p>The aim is for every piece of the table to fit in one page. Take a 30-bit address space with 512-byte pages: a 21-bit VPN and a 9-bit offset. A page holds 128 four-byte PTEs, so the low 7 VPN bits index a page of the table. That leaves 14 bits for the directory, 2<sup>14</sup> entries spanning 128 pages, which defeats the purpose. So split the directory too and add another level on top.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c20-three" role="img" aria-label="A 30-bit virtual address split into a 7-bit top-level directory index, a 7-bit second-level directory index, a 7-bit page-table index and a 9-bit offset"></svg></div>
+<figcaption><b>Figure 4.</b> A three-level split. Each 7-bit index selects one of 128 entries in a one-page table. A TLB miss now costs three memory accesses before the real one.</figcaption>
+</figure>
+<p>On every reference the hardware still checks the TLB first; the multi-level walk happens only on a miss, and costs one extra memory access per level.</p>
+
+<h2 id="c20-inv-s">Inverted tables, and swapping the tables themselves</h2>
+<p class="sub">Page tables are just data structures.</p>
+<p>An <b>inverted page table</b> keeps a single table for the whole system, with one entry per <i>physical</i> frame recording which process and which virtual page use it. Lookup means searching, so a hash table is built over it. PowerPC is an example.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c20-inv" role="img" aria-label="An inverted page table: a hash of process ID and virtual page number leads to one of the entries, each describing one physical frame by the process and virtual page that occupy it"></svg></div>
+<figcaption><b>Figure 5.</b> Inverted page table: size proportional to physical memory, not to the number of processes or the size of their address spaces.</figcaption>
+</figure>
+<p>Finally, page tables can live in <b>kernel virtual memory</b> rather than physical memory, so the OS can swap parts of them to disk under memory pressure. VAX/VMS (Chapter 23) does this. The general lesson: page-table design is a time-space trade-off. Bigger tables service TLB misses faster; smaller ones save memory. Memory-constrained systems favour small structures, while systems with plenty of memory and page-hungry workloads may prefer bigger, faster ones. With software-managed TLBs, the OS designer is free to invent new structures.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Linear page tables are huge because they include every invalid page.</li>
+<li>Bigger pages shrink tables but cause internal fragmentation; multiple page sizes mainly help the TLB.</li>
+<li>The segment-plus-paging hybrid drops inter-segment gaps but brings back fragmentation and rigid usage assumptions.</li>
+<li>Multi-level tables: a page directory points to page-sized pieces of the table; all-invalid pieces aren't allocated.</li>
+<li>Cost: one extra memory access per level on a TLB miss, plus complexity. Add levels until every piece fits in a page.</li>
+<li>Inverted tables (one entry per frame, hashed) and swappable tables shrink memory use further.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../beyond-physical-memory-mechanisms/">Chapter 21: Beyond physical memory: mechanisms</a>: swap space and page faults.</p>
+<footer class="chapter-source">A standalone summary of Chapter 20 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 3 is interactive.</footer>

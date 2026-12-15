@@ -1,0 +1,108 @@
+<header class="reading-title">
+<p class="kick">Introduction · Chapter 2 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 2</span>Introduction to operating systems</h1>
+<p class="lead">A running program does one simple thing: it executes instructions, one after another. The operating system is the body of software that makes it easy to run many such programs on one machine. It does this by <b>virtualizing</b> the processor, memory and disk into friendlier private versions, by coping with the problems of <b>concurrency</b> that this juggling creates, and by storing data <b>persistently</b> so it survives crashes and power loss. Those are the book's "three easy pieces", and this chapter gives a first look at each.</p>
+<p class="meta">About 15 minutes to read · 5 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-map" role="img" aria-label="Programs on top talk to the operating system through system calls; the OS virtualizes the CPU and memory, handles concurrency, and persists data through the file system onto the disk" viewBox="0 0 680 320"></svg></div>
+<figcaption><b>Figure 1.</b> The book in one picture. Programs ask the OS for services through system calls. The OS turns one CPU and one physical memory into many private virtual ones (Part I), keeps things correct when many activities overlap (Part II), and stores files safely on disk (Part III). The red path is the one every chapter is about: how the OS shares hardware it doesn't want programs to touch directly.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c2-what-s">What an OS does</a>
+<a href="#c2-cpu-s">Virtualizing the CPU</a>
+<a href="#c2-mem-s">Virtualizing memory</a>
+<a href="#c2-conc-s">Concurrency</a>
+<a href="#c2-pers-s">Persistence</a>
+<a href="#c2-goals-s">Design goals</a>
+<a href="#c2-hist-s">History</a>
+</nav>
+
+<p><b>How the book is built.</b> The authors open with a short dialogue between a Professor and a Student. They explain that the title nods to Richard Feynman's <i>Six Easy Pieces</i>, and that the best way to learn is to hear the ideas, read them, and above all do them by writing real code. Dialogues like that one recur between the parts as breathers and recaps; in these summaries they are folded into the chapter that follows. Each chapter states the <b>crux of the problem</b> it solves, then works through mechanisms and policies, often with <b>timelines</b> showing what happens step by step.</p>
+
+<h2 id="c2-what-s">What an operating system does</h2>
+<p class="sub">Virtual machine, standard library, resource manager.</p>
+<p>A processor endlessly <b>fetches</b> an instruction from memory, <b>decodes</b> it and <b>executes</b> it, the Von Neumann model, millions or billions of times a second. (Real processors execute instructions out of order and in parallel under the hood, but programs can assume instructions happen one at a time.) Around that simple engine, a lot of software makes the machine easy to use. That software is the <b>operating system</b> (OS); early names included the "supervisor" and the "master control program".</p>
+<p>Its main technique is <b>virtualization</b>: it takes a physical resource such as the processor, memory or a disk and transforms it into a more general, more powerful, easier-to-use <i>virtual</i> form. That is why the OS is sometimes called a <b>virtual machine</b>. It exposes interfaces, a few hundred <b>system calls</b>, through which programs run other programs, allocate memory and use devices; so it is also called a <b>standard library</b>. And because many programs share the CPU, memory and disks, it is a <b>resource manager</b>, deciding who gets what, efficiently and fairly. The book's guiding question is <i>how</i> the OS virtualizes resources: which mechanisms and policies, how efficiently, and with what hardware support.</p>
+
+<h2 id="c2-cpu-s">Virtualizing the CPU</h2>
+<p class="sub">One processor, the illusion of many.</p>
+<p>The book's first program, <code>cpu</code>, loops forever: it spins for a second, then prints the string it was given. Run one copy and it prints A, A, A until you press Control-C. Now run four copies at once, with arguments A, B, C and D, on a machine with a single processor. The output interleaves: A B D C A B D C… All four appear to run at the same time.</p>
+<figure class="panel">
+<div class="ctl"><label>Time slice <input type="range" id="c2-q" min="1" max="6" value="2" aria-label="Time slice length"><output id="c2-qv"></output></label><span class="grp-b"><button class="btn" id="c2-cback">◂ Back</button><button class="btn go" id="c2-cstep">Tick ▸</button><button class="btn" id="c2-crun">Run 24 ticks</button><button class="btn" id="c2-creset">Reset</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-cpu" role="img" aria-label="A single CPU switching between four programs A, B, C and D; each program's row shows when it runs and the output line collects what they print"></svg></div>
+<p class="log" id="c2-clog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Time sharing on one CPU. Only one program runs at any instant (the red cell), but the OS switches among them every few ticks, so each sees a slower private CPU. A program prints its letter after every 2 ticks of its own running time. Change the time slice: short slices interleave the output finely; long ones make it bursty.</figcaption>
+</figure>
+<p>The OS, with some help from the hardware, creates this illusion of a very large number of <b>virtual CPUs</b>. That is <b>virtualizing the CPU</b>, the first major topic of the book. It raises questions at once: through what interface do you start and stop programs, and if two programs want the CPU now, which should run? Questions of the second kind are answered by <b>policies</b>, while the means of switching are <b>mechanisms</b>. Separating the two is a recurring theme.</p>
+
+<h2 id="c2-mem-s">Virtualizing memory</h2>
+<p class="sub">Every process seems to own all of memory.</p>
+<p>Physical memory is just an array of bytes: give an address to read; give an address and data to write. Programs touch memory constantly, both for their data and for their instructions, since every instruction fetch is a memory access. The book's <code>mem</code> program allocates one integer with <code>malloc()</code>, prints its address and its process identifier (the <b>PID</b>), then increments the integer every second.</p>
+<p>Run two copies at once and something surprising happens. Both report the <i>same</i> address, 0x00200000, yet each counts 1, 2, 3, 4 independently, as if each had its own memory. (This needs address-space randomization switched off, a security defence that otherwise shuffles addresses.) That is <b>memory virtualization</b>: each process gets its own private <b>virtual address space</b>, which the OS maps onto the shared physical memory. A reference in one process can't affect another process or the OS.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-vm" role="img" aria-label="Two processes each use virtual address 0x00200000; the OS maps them to different locations in physical memory" viewBox="0 0 680 220"></svg></div>
+<figcaption><b>Figure 3.</b> Same virtual address, different physical locations. Each process believes its counter lives at 0x00200000; the OS and hardware translate each process's addresses to separate places in physical memory, so the two counters never collide. How this translation works is the second half of Part I.</figcaption>
+</figure>
+
+<h2 id="c2-conc-s">Concurrency</h2>
+<p class="sub">Two threads, one counter, wrong answers.</p>
+<p><b>Concurrency</b> covers the problems that arise when many things happen at once within the same program. They first appeared inside the OS itself, which juggles many processes, but modern <b>multi-threaded</b> programs have them too. A <b>thread</b> is like a function running within the same memory as other functions, with more than one active at a time.</p>
+<p>The book's example creates two threads that each increment a shared <code>counter</code> a given number of times. With 1,000 loops each, the final value is 2,000 as expected. With 100,000 loops each, it prints 143,012 on one run and 137,298 on the next: wrong, and differently wrong each time. The reason is that <code>counter++</code> is really three instructions: <b>load</b> the value into a register, <b>add</b> one, <b>store</b> it back. They don't execute <b>atomically</b> (all at once), so if the OS switches threads between a load and the matching store, one thread's update overwrites the other's.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b"><button class="btn" id="c2-rback">◂ Back</button><button class="btn go" id="c2-rstep">Next instruction ▸</button><button class="btn" id="c2-rreset">Reset</button></span><span class="grp-b"><button class="btn" id="c2-rsim">Simulate 2 × 100,000 increments</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-race" role="img" aria-label="Two threads each executing load, add and store on a shared counter in an unlucky interleaving, with the registers and memory value shown at each step"></svg></div>
+<p class="log" id="c2-rlog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> A lost update, one instruction at a time. Both threads load the counter before either stores, so both store 1, and one increment vanishes. The simulation button runs 200,000 increments with random thread switches, like the book's run: the total comes out short of 200,000, and differently short each time.</figcaption>
+</figure>
+<p>How to build correct concurrent programs, and which primitives the OS and hardware must supply, is Part II's crux.</p>
+
+<h2 id="c2-pers-s">Persistence</h2>
+<p class="sub">Keeping data safe when power is lost.</p>
+<p>Memory (DRAM) is <b>volatile</b>: a crash or power cut erases it. Persistent storage needs hardware, an <b>I/O device</b> such as a hard drive or solid-state drive, and software: the <b>file system</b>, the part of the OS that stores users' files reliably and efficiently. Unlike the CPU and memory, the OS does <i>not</i> give each program a private virtual disk, because files are meant to be shared. An editor writes <code>main.c</code>, the compiler reads it and writes an executable, and the shell runs that.</p>
+<p>The book's <code>io</code> program makes three system calls: <code>open()</code> creates <code>/tmp/file</code>, <code>write()</code> stores "hello world", and <code>close()</code> finishes. Behind those calls the file system decides where on disk the data goes, updates its own bookkeeping structures and issues requests to a device driver. For performance it usually delays writes to batch them. To survive a crash in the middle of an update, it uses careful write protocols such as <b>journaling</b> or <b>copy-on-write</b>. The crux of Part III is how to store data persistently, correctly and fast despite failures.</p>
+
+<h2 id="c2-goals-s">Design goals</h2>
+<p class="sub">Abstraction, performance, protection, reliability, and more.</p>
+<div class="trio">
+<div><b>Abstractions</b>Make the system convenient: processes, address spaces, files. Abstraction is how all of computer science manages complexity, from transistors to gates to assembly to C.</div>
+<div><b>Performance</b>Minimise overheads in time (extra instructions) and space (memory, disk). Virtualization is worth paying for, but not at any price.</div>
+<div><b>Protection and isolation</b>One program's bugs or malice must not harm others or the OS. Isolating processes from one another is the core principle.</div>
+<div><b>Reliability</b>If the OS fails, everything fails, so it must keep running, even as it grows to millions of lines of code.</div>
+<div><b>And more</b>Energy efficiency, security against attackers, and mobility, with the balance depending on where the OS runs, from servers to phones.</div>
+</div>
+
+<h2 id="c2-hist-s">A short history</h2>
+<p class="sub">From libraries to protection to multiprogramming to today.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-hist" role="img" aria-label="Timeline of operating systems: early libraries and batch processing, system calls and protection, multiprogramming and UNIX, personal computers, and the modern era of Linux and UNIX-based systems"></svg></div>
+<figcaption><b>Figure 5.</b> How the ideas accumulated. Each era added a key concept, shown under its name. The personal-computer era briefly forgot several of them (memory protection, preemptive scheduling) before the modern era brought them back.</figcaption>
+</figure>
+<ul>
+<li><b>Just libraries.</b> Early mainframes ran one program at a time, picked by a human operator (whom smart developers stayed friendly with). The "OS" was mostly a library of shared routines such as I/O code. This was <b>batch processing</b>: interactive use was far too expensive.</li>
+<li><b>Protection.</b> Code acting for the OS is special, since it controls devices; letting any program read the whole disk would end privacy. The <b>system call</b>, pioneered by the Atlas system, became the formal way to enter the OS: a <b>trap</b> instruction jumps to a pre-registered <b>trap handler</b> and at the same time raises the hardware privilege level from <b>user mode</b> (restricted: no direct I/O, no arbitrary memory) to <b>kernel mode</b> (full access). A <b>return-from-trap</b> instruction lowers the privilege again and resumes the program. Unlike a procedure call, this transfer is controlled by the hardware.</li>
+<li><b>Multiprogramming.</b> Cheaper minicomputers (DEC's PDP family) put machines in more hands. To keep the CPU busy while slow I/O completed, the OS loaded several jobs and switched among them. That made memory protection and concurrency inside the OS essential. <b>UNIX</b>, from Ken Thompson and Dennis Ritchie at Bell Labs, borrowed the best of Multics and others and made it simple. Its small programs could be joined with pipes (<code>grep foo file.txt | wc -l</code>), and it came with the C compiler and readable source code. Berkeley's BSD added virtual memory, file system and networking work. Corporate variants (SunOS, AIX, HP-UX, IRIX) and legal fights clouded its future.</li>
+<li><b>The PC era</b> at first went backwards. DOS had no memory protection, and Mac OS up to version 9 scheduled jobs cooperatively, so one stuck program could hang the machine. Eventually the minicomputer ideas returned: Windows NT, Mac OS X (built on UNIX via NeXTStep), and <b>Linux</b>, Linus Torvalds's from-scratch UNIX-alike. Linux went on to run the internet companies and, through Android, the phones.</li>
+</ul>
+<p>The authors leave networking, graphics and deeper security to other courses. This book covers virtualization of the CPU and memory, concurrency, and persistence through devices and file systems.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>The OS makes the machine easy to use: a virtual machine, a standard library of system calls, and a resource manager.</li>
+<li>Virtualization turns one CPU into many and one memory into many private address spaces.</li>
+<li>Mechanisms are how something is done; policies decide what to do.</li>
+<li>Concurrency bugs come from non-atomic operations: counter++ is load, add, store.</li>
+<li>Persistence: the file system keeps data on non-volatile devices, shared rather than virtualized, and must survive crashes.</li>
+<li>System calls trap into kernel mode; applications run in restricted user mode. Protection and isolation are central.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../the-abstraction-the-process/">Chapter 4: The process</a>, the OS's most basic abstraction, a running program.</p>
+<footer class="chapter-source">A standalone summary of Chapter 2 (with the opening dialogue, Chapter 1) of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (Arpaci-Dusseau Books, version 0.90), written in new words with redrawn diagrams. Figures 2 and 4 are simulations.</footer>

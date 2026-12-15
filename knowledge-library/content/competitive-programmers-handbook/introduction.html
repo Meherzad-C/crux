@@ -1,0 +1,170 @@
+<header class="reading-title">
+<p class="kick">Part I · Basic techniques · Chapter 1 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 1</span>Introduction</h1>
+<p class="lead">Competitive programming is two skills fused into one: inventing an algorithm that is correct and fast enough, and then typing it in without bugs while the clock runs. Laaksonen opens with the practical kit for the second skill (C++, fast input and output, number types that don't overflow) and the bits of maths the rest of the book leans on.</p>
+<p class="meta">About 13 minutes to read · 4 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-loop" role="img" aria-label="The contest loop: read the problem, design an algorithm, write the code, submit it; the judge runs hidden tests and returns accepted, wrong answer or time limit exceeded; the last two send you back to design or code" viewBox="0 0 780 228"></svg></div>
+<figcaption><b>Figure 1.</b> The loop every contest problem goes through. The judge never reads your code; it only runs it on hidden tests. A brilliant idea with one off-by-one error scores the same as no idea, and so does a correct program that is too slow.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c1-what">What it is</a>
+<a href="#c1-lang">Language and template</a>
+<a href="#c1-io">Input and output</a>
+<a href="#c1-num">Numbers</a>
+<a href="#c1-short">Shortening code</a>
+<a href="#c1-math">Mathematics</a>
+<a href="#c1-contests">Contests</a>
+</nav>
+
+<p><b>About Part I.</b> The first ten chapters are the toolbox that everything else is built from: how to estimate whether an idea is fast enough, sorting and searching, the C++ standard library's containers, brute force done cleverly, greedy choices, dynamic programming, amortized arguments, range queries and bit tricks. Part II applies them to graphs; Part III to more specialised topics such as number theory, strings and geometry.</p>
+
+<h2 id="c1-what">Design plus implementation, under time pressure</h2>
+<p class="sub">Contest code is short-lived, so write it plainly and quickly.</p>
+<p><b>Designing</b> the algorithm is problem solving and mathematical thinking. A typical solution combines well-known techniques with one new insight specific to the problem, and the hard part is usually finding a method that is efficient enough. The same techniques are the foundation of academic algorithms research, so time spent here is not wasted outside contests.</p>
+<p><b>Implementing</b> it is where many points are lost. Solutions are graded automatically against a set of <b>test cases</b>: inputs with known correct outputs, most of them hidden. An idea that is right in principle but coded wrongly earns nothing. Laaksonen's advice on style is the opposite of what software engineering courses teach: programs are a few hundred lines at most, nobody maintains them after the contest, so straightforward and concise beats elegant and extensible.</p>
+
+<h2 id="c1-lang">C++ is the default, but know a second language</h2>
+<p class="sub">A compact template and the right compiler flags.</p>
+<p>The common contest languages are C++, Python and Java. In Google Code Jam 2017, about four in five of the top 3,000 contestants used C++ (some used several languages). C++ is fast and its standard library ships ready-made data structures and algorithms, which is why every example in the book uses it (in the C++11 dialect). Python earns its place when a problem needs huge integers, which it handles natively. Problem setters generally try to keep the choice of language from being an unfair advantage.</p>
+<p>A typical starting file is three lines long:</p>
+<div class="pre"><pre tabindex="0"><code><span class="k">#include</span> &lt;bits/stdc++.h&gt;   <span class="c">// g++ only: pulls in the whole standard library</span>
+<span class="k">using namespace</span> std;          <span class="c">// write cout instead of std::cout</span>
+<span class="k">int</span> main() { <span class="c">/* solve here */</span> }</code></pre></div>
+<p>The include line is a g++ convenience: instead of listing <code>iostream</code>, <code>vector</code>, <code>algorithm</code> and friends one by one, you get all of them. Compile with optimisation and warnings switched on, for example <code>g++ -std=c++11 -O2 -Wall sol.cpp -o sol</code>. Here <code>-O2</code> asks for optimised machine code (judges usually use it too) and <code>-Wall</code> warns about likely mistakes such as an unused variable or a comparison between signed and unsigned numbers.</p>
+
+<h2 id="c1-io">Reading input fast, and the traps in it</h2>
+<p class="sub">Whitespace doesn't matter to <code>cin</code>; flushing does matter to speed.</p>
+<p>Most judges feed input on <b>standard input</b> and read your answer from <b>standard output</b>. Input is usually numbers and words separated by spaces and newlines, and <code>cin &gt;&gt; a &gt;&gt; b &gt;&gt; word;</code> reads them regardless of how they are split across lines. Four habits are worth having:</p>
+<ul>
+<li><b>Untie the streams.</b> Two lines at the start of <code>main</code>, <code>ios::sync_with_stdio(0); cin.tie(0);</code>, stop C++ streams from synchronising with C's I/O and from flushing output before every read. With a million numbers to read this alone can decide whether you pass.</li>
+<li><b>Print <code>"\n"</code>, not <code>endl</code>.</b> <code>endl</code> forces a flush every time, which is slow when you print many lines.</li>
+<li><b>Know the alternatives.</b> C's <code>scanf</code>/<code>printf</code> are usually a little faster but fussier (format strings, <code>&amp;</code> before variables). <code>getline(cin, s)</code> reads a whole line including spaces. <code>while (cin &gt;&gt; x)</code> keeps reading until the input runs out, for when you aren't told how much data there is.</li>
+<li><b>File-based judges.</b> Some contests read from <code>input.txt</code> and write to <code>output.txt</code>. Rather than rewriting your I/O, redirect the standard streams at the top: <code>freopen("input.txt","r",stdin); freopen("output.txt","w",stdout);</code>.</li>
+</ul>
+
+<h2 id="c1-num">Numbers: know where every type breaks</h2>
+<p class="sub">Overflow, remainders and floating-point error cause most silent wrong answers.</p>
+<h3>Integers</h3>
+<p><code>int</code> is 32 bits and holds −2<sup>31</sup> to 2<sup>31</sup>−1, about ±2·10<sup>9</sup>. <code>long long</code> is 64 bits, about ±9·10<sup>18</sup>, and is usually enough for contest problems. g++ also offers a 128-bit <code>__int128_t</code> (about ±10<sup>38</sup>), but not every judge has it. A literal that needs 64 bits takes the suffix <code>LL</code>, as in <code>123456789123456789LL</code>.</p>
+<p>The classic trap: declaring the result <code>long long</code> isn't enough. In <code>long long b = a*a;</code> with <code>int a</code>, the multiplication happens in <code>int</code> first, overflows, and only the already-wrong value is widened. The fix is to make an operand 64-bit before multiplying: <code>(long long)a*a</code>, or declare <code>a</code> as <code>long long</code> in the first place. The calculator below reproduces the book's example.</p>
+
+<figure class="panel" id="c1-lab">
+<div class="ctl">
+<label>a = <input type="number" id="c1-a" value="123456789" min="-2147483648" max="2147483647" aria-label="Value of a"></label>
+<label>b = <input type="number" id="c1-b" value="123456789" min="-2147483648" max="2147483647" aria-label="Value of b"></label>
+<span class="grp-b"><button class="btn" id="c1-book">Book's example</button><button class="btn" id="c1-small">Small numbers</button><button class="btn" id="c1-edge">Just past the limit</button></span>
+</div>
+<svg class="dg" id="c1-ov" role="img" aria-label="Bars comparing the product a times b computed as int, as long long, and modulo one billion and seven"></svg>
+<p class="log" id="c1-log" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> The same product computed three ways. With both numbers at 123,456,789, <code>int</code> wraps around to −1,757,895,751 while <code>long long</code> gets the true value. The red marker on the scale shows where the true product sits relative to the 32-bit limit. The third row reduces modulo 10<sup>9</sup>+7 after each step, so it never overflows.</figcaption>
+</figure>
+
+<h3>Modular arithmetic</h3>
+<p><b>x mod m</b> is the remainder when x is divided by m: 17 mod 5 = 2 because 17 = 3·5 + 2. When the true answer is astronomically large (the number of ways to do something, say), problems often ask for it "modulo 10<sup>9</sup>+7". That lets you work entirely in <code>int</code> and <code>long long</code>, because for addition, subtraction and multiplication you may take the remainder <i>before</i> the operation without changing the result:</p>
+<p data-appearance="center-label">(a + b) mod m = (a mod m + b mod m) mod m, and the same with − and ×.</p>
+<p>So you reduce after every step and the numbers stay small. Computing n! modulo m, for instance, is a loop that multiplies by i and immediately takes <code>% m</code>. Two remainders below 10<sup>9</sup>+7 multiply to less than about 10<sup>18</sup>, which still fits in <code>long long</code>; that's why this modulus is so popular. (Division is different: it needs the modular inverse from Chapter 21.)</p>
+<p>One wrinkle: in C++ the remainder of a negative number is zero or negative (−7 % 5 is −2). If subtractions can push a value below zero, normalise it with <code>x %= m; if (x &lt; 0) x += m;</code>.</p>
+
+<h3>Floating point</h3>
+<p><code>double</code> (64 bits) is normally enough; g++'s 80-bit <code>long double</code> is more accurate when needed. When a problem asks for, say, nine decimals, <code>printf("%.9f\n", x)</code> prints exactly that. The catch is that most decimal fractions have no exact binary representation, so rounding errors creep in: computing 0.3·3 + 0.1 gives a value a hair below 1. Never compare floats with <code>==</code>. Treat two values as equal when they differ by less than a small ε, such as 10<sup>−9</sup>: <code>if (abs(a-b) &lt; 1e-9)</code>. On the bright side, a <code>double</code> stores every integer up to 2<sup>53</sup> in absolute value exactly.</p>
+
+<h2 id="c1-short">Shortening code: typedefs yes, clever macros carefully</h2>
+<p class="sub">Shorter names save typing time; textual macros can bite.</p>
+<p>Because typing speed counts, contestants abbreviate. <code>typedef</code> gives a type a short alias: <code>typedef long long ll;</code>, <code>typedef vector&lt;int&gt; vi;</code>, <code>typedef pair&lt;int,int&gt; pi;</code>. A <b>macro</b>, defined with <code>#define</code>, is a text substitution done before compilation. Common ones rename <code>first</code>/<code>second</code> to <code>F</code>/<code>S</code> and <code>push_back</code> to <code>PB</code>, and a parameterised macro such as <code>REP(i,a,b)</code> can stand for a whole <code>for</code> loop from a to b.</p>
+<p>Because macros paste text without understanding it, they misbehave around operator precedence. Here is the problem with a different example from the book's:</p>
+<div class="pre"><pre tabindex="0"><code><span class="k">#define</span> TWICE(x) x+x
+cout &lt;&lt; TWICE(5)*2;        <span class="c">// becomes 5+5*2  → prints 15, not 20</span>
+<span class="k">#define</span> TWICE2(x) ((x)+(x))
+cout &lt;&lt; TWICE2(5)*2;       <span class="c">// becomes ((5)+(5))*2 → 20</span></code></pre></div>
+<p>Wrap every parameter, and the whole body, in parentheses.</p>
+
+<h2 id="c1-math">The mathematics the book assumes</h2>
+<p class="sub">Sums, sets, logic, a few functions and logarithms.</p>
+<p>Laaksonen is blunt that strong maths skills are not optional at the top level. This section gathers the facts later chapters use without comment.</p>
+
+<h3>Sum formulas</h3>
+<p>Any sum 1<sup>k</sup> + 2<sup>k</sup> + … + n<sup>k</sup> has a closed form that is a polynomial of degree k+1. The two you will meet constantly are 1 + 2 + … + n = n(n+1)/2 and 1² + 2² + … + n² = n(n+1)(2n+1)/6.</p>
+<p>An <b>arithmetic progression</b> adds a constant each step, like 3, 7, 11, 15 (step 4). Its sum is n(a+b)/2, where a is the first term, b the last and n the count. The reason is that the terms average (a+b)/2. The picture makes it obvious:</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-gauss" role="img" aria-label="The progression 3, 7, 11, 15 written forwards and backwards; each column adds to 18, four columns give 72, half of that is 36"></svg></div>
+<figcaption><b>Figure 3.</b> Write the progression forwards and backwards and add the columns: every column sums to a+b = 18. There are n = 4 columns, so twice the sum is 72 and the sum is 36.</figcaption>
+</figure>
+<p>A <b>geometric progression</b> multiplies by a constant k each step, like 3, 6, 12, 24 (k = 2). Its sum is (bk − a)/(k − 1): here (24·2 − 3)/1 = 45. The derivation is a neat cancellation: call the sum S, multiply by k to get kS, and subtract. Every term cancels except bk and a, so kS − S = bk − a. The special case 1 + 2 + 4 + … + 2<sup>n−1</sup> = 2<sup>n</sup> − 1 shows up whenever something doubles.</p>
+<p>The <b>harmonic sum</b> 1 + 1/2 + 1/3 + … + 1/n grows very slowly: it is at most log<sub>2</sub>(n) + 1. Round every denominator down to a power of two. That only makes the terms bigger, and the terms then fall into blocks that each add to at most 1:</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-harm" role="img" aria-label="Bars for 1 over k for k from 1 to 8, with each bar raised to 1 over the largest power of two not exceeding k; the raised bars form blocks summing to 1 each"></svg></div>
+<figcaption><b>Figure 4.</b> Why the harmonic sum is at most log₂(n)+1, for n = 8. The solid bars are the true terms 1/k; the outlined bars round k down to a power of two. The outlines form blocks of 1, 2, 4… equal bars, each block adding to exactly 1 (the last may be partial), and there are log₂(n)+1 blocks. This bound reappears when analysing loops whose inner work shrinks like n/k.</figcaption>
+</figure>
+
+<h3>Sets</h3>
+<p>A <b>set</b> is a collection of distinct elements, such as X = {2, 4, 7}. |X| is its size (3 here), ∅ is the empty set, and x ∈ X means x is an element of X (4 ∈ X, 5 ∉ X). A <b>subset</b> A ⊂ S has all its elements in S. A set of size n has exactly 2<sup>n</sup> subsets, counting ∅ and S itself, because each element is independently in or out. That fact drives Chapters 5 and 10. Sets can be built by a rule, like {2n : n ∈ ℤ}, the even integers. The standard number sets are ℕ (natural numbers, starting at 0 or 1 depending on the author), ℤ (integers), ℚ (rationals) and ℝ (reals).</p>
+<div class="trio">
+<div><b>Intersection A ∩ B</b>Elements in both. {1,2,5} ∩ {2,4} = {2}.</div>
+<div><b>Union A ∪ B</b>Elements in either or both. {3,7} ∪ {2,3,8} = {2,3,7,8}.</div>
+<div><b>Complement Ā</b>Everything in the <i>universal set</i> that is not in A, so it depends on what "everything" means.</div>
+<div><b>Difference A \ B</b>In A but not in B, i.e. A ∩ B̄. {2,3,7,8} \ {3,5,8} = {2,7}.</div>
+</div>
+
+<h3>Logic</h3>
+<p>Logical expressions are true (1) or false (0). The operators, in a truth table:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>A</th><th>B</th><th>¬A (not)</th><th>A ∧ B (and)</th><th>A ∨ B (or)</th><th>A ⇒ B (implies)</th><th>A ⇔ B (iff)</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>0</td><td>1</td><td>0</td><td>0</td><td>1</td><td>1</td></tr>
+<tr><td>0</td><td>1</td><td>1</td><td>0</td><td>1</td><td>1</td><td>0</td></tr>
+<tr><td>1</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td><td>0</td></tr>
+<tr><td>1</td><td>1</td><td>0</td><td>1</td><td>1</td><td>1</td><td>1</td></tr>
+</tbody></table></div>
+<p>The row people trip on is implication: A ⇒ B is only false when A holds and B doesn't, so a false premise makes it true. A <b>predicate</b> is a statement with parameters, like P(x) = "x is prime" (P(7) true, P(8) false). <b>Quantifiers</b> tie a statement to a set: ∀ means "for all", ∃ means "there exists". So ∀x ∃y (y &lt; x), "every element has something smaller", is true over the integers but false over the natural numbers, where 0 (or 1) has nothing below it. The book shows that composite numbers can be defined this way: anything above 1 that isn't prime equals a product a·b with both factors above 1.</p>
+
+<h3>Functions</h3>
+<ul>
+<li><b>Floor and ceiling.</b> ⌊x⌋ rounds down and ⌈x⌉ rounds up: ⌊3/2⌋ = 1, ⌈3/2⌉ = 2. min and max pick the extreme of a list.</li>
+<li><b>Factorial.</b> n! = 1·2·…·n, or recursively 0! = 1 and n! = n·(n−1)!.</li>
+<li><b>Fibonacci.</b> f(0) = 0, f(1) = 1, f(n) = f(n−1) + f(n−2), giving 0, 1, 1, 2, 3, 5, 8, 13, 21… There's even a closed form, Binet's formula, built from powers of (1±√5)/2. Fibonacci numbers reappear in Chapter 23, where matrices compute them in logarithmic time.</li>
+</ul>
+
+<h3>Logarithms</h3>
+<p>log<sub>k</sub>(x) = a exactly when k<sup>a</sup> = x. The view that matters for algorithms is this: log<sub>k</sub>(x) is how many times you can divide x by k before reaching 1. log<sub>2</sub>(32) = 5, because 32 → 16 → 8 → 4 → 2 → 1 is five halvings. Any algorithm that halves its problem each step (binary search, balanced trees, divide and conquer) therefore takes a logarithmic number of steps.</p>
+<ul>
+<li>log(ab) = log a + log b, hence log(x<sup>n</sup>) = n·log x, and log(a/b) = log a − log b.</li>
+<li><b>Change of base:</b> log<sub>u</sub>(x) = log<sub>k</sub>(x) / log<sub>k</sub>(u), so one built-in logarithm gives you every base. This is also why the base is dropped inside O(log n): different bases differ by a constant factor.</li>
+<li>The <b>natural logarithm</b> ln uses base e ≈ 2.71828.</li>
+<li>An integer x has ⌊log<sub>b</sub>(x)⌋ + 1 digits in base b. For example, 123 is 1111011 in binary: seven digits, and ⌊log<sub>2</sub> 123⌋ + 1 = 6 + 1 = 7.</li>
+</ul>
+
+<h2 id="c1-contests">Where to compete and what to read</h2>
+<p class="sub">Two flagship contests, many online ones, a short shelf of books.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th></th><th>IOI</th><th>ICPC</th></tr></thead>
+<tbody>
+<tr><td>Who</td><td>Secondary-school students, up to four per country, about 300 from 80 countries</td><td>University teams of three sharing one computer</td></tr>
+<tr><td>Format</td><td>Two five-hour days, three tasks each, split into scored <b>subtasks</b>; individual results</td><td>Five hours, about ten problems; a problem counts only if <i>every</i> test passes within the limits</td></tr>
+<tr><td>Path</td><td>National selection, plus regional olympiads such as BOI, CEOI and APIO</td><td>Regional stages, then a World Finals with very few slots (133 in 2017)</td></tr>
+<tr><td>Topics</td><td>A published syllabus, almost all of which this book covers</td><td>Less tightly specified; typically more knowledge and more maths needed</td></tr>
+<tr><td>Quirk</td><td>Partial credit through subtasks</td><td>Scoreboard frozen for the last hour</td></tr>
+</tbody></table></div>
+<p>For practice, the most active site is Codeforces, with roughly weekly contests split into Div2 for beginners and Div1 for experienced programmers. AtCoder, CS Academy, HackerRank and Topcoder also run regular rounds, and company contests (Facebook Hacker Cup, Google Code Jam, Yandex.Algorithm) double as recruiting. National practice sites such as the Croatian COCI and the USA Computing Olympiad, and an archive of Polish contest problems, are good for olympiad preparation.</p>
+<p>On books, Laaksonen recommends Skiena and Revilla's <i>Programming Challenges</i> and the Halims' <i>Competitive Programming 3</i> for beginners, Diks et al.'s <i>Looking for a Challenge?</i> for advanced problems, and general algorithm texts: Cormen et al.'s <i>Introduction to Algorithms</i>, Kleinberg and Tardos's <i>Algorithm Design</i>, and Skiena's <i>The Algorithm Design Manual</i>.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>A solution must be correct, fast enough and bug-free; the judge only sees test results.</li>
+<li>Use C++ with <code>bits/stdc++.h</code>, untie the I/O streams, and print <code>"\n"</code> rather than <code>endl</code>.</li>
+<li><code>int</code> tops out near 2·10<sup>9</sup>. Widen <i>before</i> multiplying: <code>(long long)a*a</code>.</li>
+<li>With "modulo m", reduce after every +, − and ×, and fix negative remainders by adding m.</li>
+<li>Compare floats with an ε tolerance, never <code>==</code>.</li>
+<li>Parenthesise every macro parameter and body.</li>
+<li>log₂ n counts halvings; the harmonic sum is at most log₂ n + 1; a set of n elements has 2<sup>n</sup> subsets.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../time-complexity/">Chapter 2: Time complexity</a>, shows how to tell before writing a line of code whether an algorithm will run in time.</p>
+<footer class="chapter-source">A standalone summary of Chapter 1 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams and original code examples. Figure 2 is a live calculator.</footer>

@@ -1,0 +1,92 @@
+<header class="reading-title">
+<p class="kick">Part I · Virtualization · Chapter 19 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 19</span>Paging: faster translations (TLBs)</h1>
+<p class="lead">Paging's extra memory access per reference is prohibitively slow, so the hardware adds a small cache of recent translations: the <b>translation-lookaside buffer</b> (TLB). On a hit, translation is nearly free. On a miss, someone (the hardware or the OS) walks the page table and refills the TLB. Thanks to spatial and temporal locality most references hit, so paging runs almost as fast as no virtualization at all. The new wrinkles are context switches, replacement, and programs that touch more pages than the TLB covers.</p>
+<p class="meta">About 13 minutes to read · 4 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c19-flow" role="img" aria-label="TLB control flow: extract the page number from the virtual address and look it up in the TLB; on a hit with access allowed, form the physical address and access memory; on a miss, read the page-table entry from memory, insert it into the TLB and retry the instruction; invalid or protected accesses raise exceptions" viewBox="0 0 700 300"></svg></div>
+<figcaption><b>Figure 1.</b> What the hardware does on every reference. The fast path (a TLB hit) never touches the page table. The slow path, a miss, pays for at least one extra memory access, then retries the instruction so it hits.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c19-alg-s">The basic algorithm</a>
+<a href="#c19-ex-s">An array example</a>
+<a href="#c19-miss-s">Who handles a miss?</a>
+<a href="#c19-ctx-s">Context switches</a>
+<a href="#c19-repl-s">Replacement</a>
+<a href="#c19-mips-s">A real TLB</a>
+</nav>
+
+<h2 id="c19-alg-s">The basic algorithm</h2>
+<p class="sub">A hardware cache of virtual-to-physical translations.</p>
+<p>The crux: <b>how can address translation be sped up to avoid paging's extra memory reference, and what hardware and OS support does that take?</b> The answer is the OS's old friend, the hardware. The TLB sits in the MMU. Its historical name is odd; "address-translation cache" would describe it better. On each reference the hardware extracts the VPN and checks the TLB. On a <b>hit</b>, it takes the PFN, checks protection, appends the offset and accesses memory. On a <b>miss</b>, it consults the page table (assuming the access is valid and allowed), installs the translation in the TLB, and retries. Misses are costly, and more so with fancier page tables, so the goal is to make them rare.</p>
+
+<h2 id="c19-ex-s">An array example: locality at work</h2>
+<p class="sub">Ten integers, three pages, seven hits.</p>
+<p>Take an 8-bit address space with 16-byte pages (a 4-bit VPN and a 4-bit offset), and an array of ten 4-byte integers starting at virtual 100. Element a[0] is at VPN 6, offset 4, so only three elements fit on that page. a[3] to a[6] are on VPN 7, and a[7] to a[9] on VPN 8. A loop summing the array gives miss, hit, hit, miss, hit, hit, hit, miss, hit, hit: a <b>70% hit rate</b> on the very first pass, thanks to <b>spatial locality</b>. Bigger pages would mean fewer misses; with real 4 KB pages, dense array access misses about once per page. Loop over the array again soon and, if the TLB is big enough, every access hits, thanks to <b>temporal locality</b>.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c19-arr" role="img" aria-label="Sixteen 16-byte pages of an 8-bit address space; the ten-element array starts at virtual address 100, page 6 offset 4, with a[0] to a[2] on page 6, a[3] to a[6] on page 7 and a[7] to a[9] on page 8"></svg></div>
+<figcaption><b>Figure 2.</b> The book's array laid over pages. The first touch of each of the three pages misses, and everything else on that page hits.</figcaption>
+</figure>
+<p>The authors' tip: <b>use caching when possible</b>. Caches exploit locality to make the common case fast. Why not just make them huge? Physics: a fast cache must be small, because of the speed of light and other physical limits. So the art is using small, fast caches well.</p>
+<figure class="panel">
+<div class="ctl">
+<label>Workload <select id="c19-wl"><option value="0">array once (book example)</option><option value="1">array twice</option><option value="2">loop over TLB size + 1 pages</option><option value="3">random pages 0–15</option></select></label>
+<label>TLB entries <input type="range" id="c19-n" min="1" max="8" value="4"> <output id="c19-nv">4</output></label>
+<span class="grp-b" role="group" aria-label="Replacement policy"><button class="btn" data-c19p="lru" aria-pressed="true">LRU</button><button class="btn" data-c19p="rand" aria-pressed="false">Random</button></span>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c19-sim" role="img" aria-label="The sequence of virtual page numbers accessed, each marked as a TLB hit or miss, the final TLB contents, and the hit rate"></svg></div>
+<p class="log" id="c19-log" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> A tiny TLB simulator. The array workloads reproduce the book's 70% and then near-perfect hit rates. The loop over one page more than the TLB holds is LRU's worst case: every access misses, while random replacement still gets some hits.</figcaption>
+</figure>
+
+<h2 id="c19-miss-s">Who handles a miss: hardware or OS?</h2>
+<p class="sub">CISC walked the table in hardware; RISC traps to the OS.</p>
+<div class="two">
+<div class="card"><h4>Hardware-managed</h4><p>Older <b>CISC</b> machines (x86 among them) handle the miss entirely in hardware. The hardware must know where the page table is (a page-table base register; CR3 on x86) and its exact format. It "walks" the table, installs the entry, and retries.</p></div>
+<div class="card"><h4>Software-managed</h4><p><b>RISC</b> machines such as MIPS R10k and SPARC v9 just raise an exception. The OS's trap handler looks up the page table, updates the TLB with privileged instructions, and returns from the trap. Flexible (any page-table structure) and simple for the hardware.</p></div>
+</div>
+<p>Two details matter for the software approach. The return-from-trap must <b>retry</b> the faulting instruction rather than continue after it, as a system call does, so the hardware saves a different PC depending on the kind of trap. And the miss handler must not itself miss forever: keep it in unmapped physical memory, or reserve <b>wired</b> TLB entries that always hit. (The RISC versus CISC battle of the 1980s, led by Patterson and Hennessy, ended in a draw. Intel translated complex instructions into RISC-like micro-operations internally, and both styles run fast today.)</p>
+<p>Each TLB entry holds a VPN, a PFN and other bits. A typical TLB has 32, 64 or 128 entries and is <b>fully associative</b>: a translation can be anywhere, and all entries are searched in parallel. Don't confuse the TLB's <b>valid bit</b> (this slot holds a translation) with the page table's (this page is allocated). Also common are protection bits, a dirty bit, and an address-space identifier.</p>
+
+<h2 id="c19-ctx-s">Context switches</h2>
+<p class="sub">Flush the TLB, or tag entries with an address-space identifier.</p>
+<p>TLB entries belong to the running process. If P1's VPN 10 maps to PFN 100 and P2's VPN 10 maps to PFN 170, a shared TLB can't tell which is meant. The crux: <b>what should hardware or OS do with TLB contents on a context switch?</b> One answer is to <b>flush</b> the TLB, clearing all valid bits (with a privileged instruction, or automatically when the page-table base register changes). That's correct, but each process then starts with a burst of misses, which is costly if switches are frequent. The other answer is an <b>address-space identifier</b> (ASID) field, a short process ID of perhaps 8 bits, so entries from several processes coexist. The OS sets the current ASID on each switch.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>VPN</th><th>PFN</th><th>valid</th><th>prot</th><th>ASID</th><th>meaning</th></tr></thead>
+<tbody><tr><td>10</td><td>100</td><td>1</td><td>rwx</td><td>1</td><td>P1's page 10</td></tr>
+<tr><td>10</td><td>170</td><td>1</td><td>rwx</td><td>2</td><td>P2's page 10, no clash thanks to the ASID</td></tr>
+<tr><td>50</td><td>101</td><td>1</td><td>r-x</td><td>2</td><td>P2's page 50 and P1's page 10 could both map frame 101: a shared code page</td></tr></tbody></table></div>
+
+<h2 id="c19-repl-s">Replacement policy</h2>
+<p class="sub">Which entry to evict when installing a new one?</p>
+<p>Like any cache, a full TLB must evict something. Evicting the <b>least recently used</b> (LRU) entry exploits locality; evicting a <b>random</b> one is simple and avoids corner cases. A program looping over n + 1 pages with an n-entry TLB makes LRU miss on every access, while random does much better. Chapter 22 studies replacement in depth.</p>
+
+<h2 id="c19-mips-s">A real TLB: MIPS R4000</h2>
+<p class="sub">Software-managed, with ASIDs, a global bit and wired entries.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c19-mips" role="img" aria-label="A simplified MIPS R4000 TLB entry: a 19-bit virtual page number, a global bit and an 8-bit ASID in the first word; a 24-bit physical frame number, 3 coherence bits, a dirty bit and a valid bit in the second"></svg></div>
+<figcaption><b>Figure 4.</b> A MIPS R4000 TLB entry, simplified. With 4 KB pages in a 32-bit space you'd expect a 20-bit VPN, but user addresses use only half the space (the other half is the kernel's), so 19 bits suffice. A 24-bit PFN reaches 64 GB of physical memory. The <b>global</b> bit marks pages shared by all processes, so the ASID is ignored for them.</figcaption>
+</figure>
+<p>MIPS TLBs have 32 or 64 entries. A <b>wired</b> register tells the hardware how many to reserve for the OS, for code that must never miss, such as the miss handler. Four privileged instructions manage the TLB: TLBP probes for a translation, TLBR reads an entry, TLBWI writes a specific entry, and TLBWR writes a random one. With only 8-bit ASIDs, what happens beyond 256 processes is left as a puzzle.</p>
+<p>The authors' tip, <b>Culler's Law</b>: RAM isn't always RAM. A page not covered by the TLB costs much more to touch, so random access over more pages than the TLB covers can be slow. Exceeding <b>TLB coverage</b> is a real problem for some programs; larger pages (next chapter) help by letting each entry cover more. TLB lookups can also bottleneck the CPU pipeline with <b>physically indexed caches</b>, where translation must precede the cache lookup. That has motivated virtually indexed caches, which bring their own design problems.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>The TLB caches VPN → PFN translations in the MMU; hits avoid the page-table access entirely.</li>
+<li>Spatial and temporal locality make hit rates high (70% on the first pass over the book's array, about 100% on the second).</li>
+<li>Misses are handled by hardware page-table walks (CISC, x86) or by an OS trap handler (RISC, MIPS) that must retry the instruction and avoid missing itself.</li>
+<li>Context switches need a TLB flush or ASIDs; shared pages can appear under several ASIDs.</li>
+<li>Replacement: LRU or random. LRU fails badly on loops just bigger than the TLB.</li>
+<li>Exceeding TLB coverage hurts. RAM isn't always RAM.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../paging-smaller-tables/">Chapter 20: Paging: smaller tables</a>: multi-level and other compact page tables.</p>
+<footer class="chapter-source">A standalone summary of Chapter 19 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 3 is interactive.</footer>

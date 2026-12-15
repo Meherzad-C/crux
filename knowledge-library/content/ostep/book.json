@@ -1,0 +1,306 @@
+{
+  "title": "Operating Systems: Three Easy Pieces",
+  "libraryOrder": 4,
+  "author": "Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau",
+  "publisher": "Arpaci-Dusseau Books",
+  "edition": "Version 0.90",
+  "subject": "Operating systems",
+  "description": "A guide to the three ideas behind operating systems: virtualization, concurrency, and persistence.",
+  "theme": {
+    "accent": [
+      "#c4501d",
+      "#ff9466"
+    ],
+    "cover": [
+      "#3b2a4a",
+      "#2c1f38"
+    ],
+    "heading": [
+      "#3b2a4a",
+      "#f3eef8"
+    ],
+    "support": [
+      "#2f6f8f",
+      "#86c2e0"
+    ],
+    "tint": [
+      "#ece6f2",
+      "#2b2236"
+    ]
+  },
+  "chapters": [
+    {
+      "number": 2,
+      "slug": "introduction-to-operating-systems",
+      "title": "Introduction to operating systems",
+      "part": "Introduction",
+      "interactive": true
+    },
+    {
+      "number": 4,
+      "slug": "the-abstraction-the-process",
+      "title": "The abstraction: the process",
+      "part": "Part I · Virtualization",
+      "interactive": true
+    },
+    {
+      "number": 5,
+      "slug": "interlude-process-api",
+      "title": "Interlude: process API",
+      "part": "Part I · Virtualization",
+      "interactive": true
+    },
+    {
+      "number": 6,
+      "slug": "mechanism-limited-direct-execution",
+      "title": "Mechanism: limited direct execution",
+      "part": "Part I · Virtualization",
+      "interactive": true
+    },
+    {
+      "number": 7,
+      "slug": "scheduling-introduction",
+      "title": "Scheduling: introduction",
+      "part": "Part I · Virtualization",
+      "interactive": true
+    },
+    {
+      "number": 8,
+      "slug": "scheduling-the-multi-level-feedback-queue",
+      "title": "Scheduling: the multi-level feedback queue",
+      "part": "Part I · Virtualization",
+      "interactive": true
+    },
+    {
+      "number": 9,
+      "slug": "scheduling-proportional-share",
+      "title": "Scheduling: proportional share",
+      "part": "Part I · Virtualization",
+      "interactive": true
+    },
+    {
+      "number": 10,
+      "slug": "multiprocessor-scheduling-advanced",
+      "title": "Multiprocessor scheduling (advanced)",
+      "part": "Part I · Virtualization",
+      "interactive": true
+    },
+    {
+      "number": 13,
+      "slug": "the-abstraction-address-spaces",
+      "title": "The abstraction: address spaces",
+      "part": "Part I · Virtualization",
+      "interactive": true
+    },
+    {
+      "number": 14,
+      "slug": "interlude-memory-api",
+      "title": "Interlude: memory API",
+      "part": "Part I · Virtualization",
+      "interactive": true
+    },
+    {
+      "number": 15,
+      "slug": "mechanism-address-translation",
+      "title": "Mechanism: address translation",
+      "part": "Part I · Virtualization",
+      "interactive": true
+    },
+    {
+      "number": 16,
+      "slug": "segmentation",
+      "title": "Segmentation",
+      "part": "Part I · Virtualization",
+      "interactive": true
+    },
+    {
+      "number": 17,
+      "slug": "free-space-management",
+      "title": "Free-space management",
+      "part": "Part I · Virtualization",
+      "interactive": true
+    },
+    {
+      "number": 18,
+      "slug": "paging-introduction",
+      "title": "Paging: introduction",
+      "part": "Part I · Virtualization",
+      "interactive": true
+    },
+    {
+      "number": 19,
+      "slug": "paging-faster-translations-tlbs",
+      "title": "Paging: faster translations (TLBs)",
+      "part": "Part I · Virtualization",
+      "interactive": true
+    },
+    {
+      "number": 20,
+      "slug": "paging-smaller-tables",
+      "title": "Paging: smaller tables",
+      "part": "Part I · Virtualization",
+      "interactive": true
+    },
+    {
+      "number": 21,
+      "slug": "beyond-physical-memory-mechanisms",
+      "title": "Beyond physical memory: mechanisms",
+      "part": "Part I · Virtualization",
+      "interactive": true
+    },
+    {
+      "number": 22,
+      "slug": "beyond-physical-memory-policies",
+      "title": "Beyond physical memory: policies",
+      "part": "Part I · Virtualization",
+      "interactive": true
+    },
+    {
+      "number": 23,
+      "slug": "the-vax-vms-virtual-memory-system",
+      "title": "The VAX/VMS virtual memory system",
+      "part": "Part I · Virtualization",
+      "interactive": true
+    },
+    {
+      "number": 26,
+      "slug": "concurrency-an-introduction",
+      "title": "Concurrency: an introduction",
+      "part": "Part II · Concurrency",
+      "interactive": true
+    },
+    {
+      "number": 27,
+      "slug": "interlude-thread-api",
+      "title": "Interlude: thread API",
+      "part": "Part II · Concurrency",
+      "interactive": true
+    },
+    {
+      "number": 28,
+      "slug": "locks",
+      "title": "Locks",
+      "part": "Part II · Concurrency",
+      "interactive": true
+    },
+    {
+      "number": 29,
+      "slug": "lock-based-concurrent-data-structures",
+      "title": "Lock-based concurrent data structures",
+      "part": "Part II · Concurrency",
+      "interactive": true
+    },
+    {
+      "number": 30,
+      "slug": "condition-variables",
+      "title": "Condition variables",
+      "part": "Part II · Concurrency",
+      "interactive": true
+    },
+    {
+      "number": 31,
+      "slug": "semaphores",
+      "title": "Semaphores",
+      "part": "Part II · Concurrency",
+      "interactive": true
+    },
+    {
+      "number": 32,
+      "slug": "common-concurrency-problems",
+      "title": "Common concurrency problems",
+      "part": "Part II · Concurrency",
+      "interactive": true
+    },
+    {
+      "number": 33,
+      "slug": "event-based-concurrency-advanced",
+      "title": "Event-based concurrency (advanced)",
+      "part": "Part II · Concurrency",
+      "interactive": true
+    },
+    {
+      "number": 36,
+      "slug": "i-o-devices",
+      "title": "I/O devices",
+      "part": "Part III · Persistence",
+      "interactive": true
+    },
+    {
+      "number": 37,
+      "slug": "hard-disk-drives",
+      "title": "Hard disk drives",
+      "part": "Part III · Persistence",
+      "interactive": true
+    },
+    {
+      "number": 38,
+      "slug": "redundant-arrays-of-inexpensive-disks-raids",
+      "title": "Redundant Arrays of Inexpensive Disks (RAIDs)",
+      "part": "Part III · Persistence",
+      "interactive": true
+    },
+    {
+      "number": 39,
+      "slug": "interlude-files-and-directories",
+      "title": "Interlude: files and directories",
+      "part": "Part III · Persistence",
+      "interactive": true
+    },
+    {
+      "number": 40,
+      "slug": "file-system-implementation",
+      "title": "File system implementation",
+      "part": "Part III · Persistence",
+      "interactive": true
+    },
+    {
+      "number": 41,
+      "slug": "locality-and-the-fast-file-system",
+      "title": "Locality and the Fast File System",
+      "part": "Part III · Persistence",
+      "interactive": true
+    },
+    {
+      "number": 42,
+      "slug": "crash-consistency-fsck-and-journaling",
+      "title": "Crash consistency: FSCK and journaling",
+      "part": "Part III · Persistence",
+      "interactive": true
+    },
+    {
+      "number": 43,
+      "slug": "log-structured-file-systems",
+      "title": "Log-structured file systems",
+      "part": "Part III · Persistence",
+      "interactive": true
+    },
+    {
+      "number": 44,
+      "slug": "data-integrity-and-protection",
+      "title": "Data integrity and protection",
+      "part": "Part III · Persistence",
+      "interactive": true
+    },
+    {
+      "number": 47,
+      "slug": "distributed-systems",
+      "title": "Distributed systems",
+      "part": "Part III · Persistence",
+      "interactive": true
+    },
+    {
+      "number": 48,
+      "slug": "sun-s-network-file-system-nfs",
+      "title": "Sun's Network File System (NFS)",
+      "part": "Part III · Persistence",
+      "interactive": true
+    },
+    {
+      "number": 49,
+      "slug": "the-andrew-file-system-afs",
+      "title": "The Andrew File System (AFS)",
+      "part": "Part III · Persistence",
+      "interactive": true
+    }
+  ]
+}

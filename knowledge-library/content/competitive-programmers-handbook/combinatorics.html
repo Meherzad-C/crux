@@ -1,0 +1,115 @@
+<header class="reading-title">
+<p class="kick">Part III · Advanced topics · Chapter 22 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 22</span>Combinatorics</h1>
+<p class="lead">Combinatorics counts arrangements without listing them. The tools are a recursive formula when one exists, a closed form when you can find one, and a small set of recurring models: binomial coefficients and the "boxes and balls" scenarios, multinomials, Catalan numbers, inclusion–exclusion, Burnside's lemma for counting up to symmetry, and Cayley's formula for labelled trees with its proof by Prüfer codes.</p>
+<p class="meta">About 16 minutes to read · 6 figures, 3 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c22-pascal" role="img" aria-label="Pascal's triangle from row 0 to row 10; clicking a cell highlights it and the two cells above it whose sum it is"></svg></div>
+<p class="log" id="c22-plog" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> Pascal's triangle: entry k of row n is the binomial coefficient C(n, k), the number of k-element subsets of an n-element set. Click any cell. It is the sum of the two cells above it (blue), because a fixed element is either in the subset or not. Each row sums to 2<sup>n</sup> and reads the same backwards, since C(n, k) = C(n, n−k).</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c22-rec">Recursion and closed forms</a>
+<a href="#c22-bin">Binomial coefficients</a>
+<a href="#c22-box-s">Boxes and balls</a>
+<a href="#c22-cat-s">Catalan numbers</a>
+<a href="#c22-ie">Inclusion–exclusion</a>
+<a href="#c22-burn">Burnside's lemma</a>
+<a href="#c22-cay">Cayley and Prüfer</a>
+</nav>
+
+<h2 id="c22-rec">Start recursive, look for a closed form</h2>
+<p class="sub">Count the ways to write n as an ordered sum.</p>
+<p>How many ways can n be written as a sum of positive integers where order matters? For 4 there are 8: 4, 3+1, 1+3, 2+2, 2+1+1, 1+2+1, 1+1+2 and 1+1+1+1. Recursively, choose the first term k and count the ways to write the rest: f(0) = 1 (the empty sum) and f(n) = f(0) + f(1) + … + f(n−1), giving 1, 1, 2, 4, 8, … Often a recursion can be replaced by a closed formula. Here f(n) = 2<sup>n−1</sup>: write n as n ones with n − 1 gaps between them, and each gap either holds a plus sign or doesn't.</p>
+
+<h2 id="c22-bin">Binomial coefficients</h2>
+<p class="sub">Choosing k of n.</p>
+<p>The <b>binomial coefficient</b> C(n, k), often written as n over k in parentheses, is the number of k-element subsets of an n-element set; C(5, 3) = 10. Two ways to compute it:</p>
+<ul>
+<li><b>Recursively</b>: C(n, k) = C(n−1, k−1) + C(n−1, k). Fix one element x: subsets containing x choose k − 1 of the other n − 1; subsets without x choose k of them. Base cases C(n, 0) = C(n, n) = 1. This is Pascal's triangle, and a DP table fills it in O(nk). It's the safe way to get many values, and handy modulo any m.</li>
+<li><b>Directly</b>: C(n, k) = n! / (k!(n−k)!). Of the n! orderings, take the first k elements as the subset; the k! orders inside and the (n−k)! orders outside don't matter. Modulo a prime p, precompute factorials and use modular inverses (Chapter 21) for O(1) per query.</li>
+</ul>
+<p>Useful properties: C(n, k) = C(n, n−k) (choosing what to keep is choosing what to drop), the row sum C(n, 0) + … + C(n, n) = 2<sup>n</sup> (every subset has some size), and the name itself: in the expansion of (a + b)<sup>n</sup> the coefficient of a<sup>n−k</sup>b<sup>k</sup> is C(n, k).</p>
+
+<h2 id="c22-box-s">Boxes and balls</h2>
+<p class="sub">Three placement rules, three formulas.</p>
+<p>Many counting problems reduce to placing k identical balls into n boxes:</p>
+<ol>
+<li><b>At most one ball per box.</b> Choose which k boxes: C(n, k). For n = 5, k = 2 that's 10.</li>
+<li><b>Any number per box.</b> Encode a placement as a string: "o" puts a ball in the current box, "→" moves to the next box. Every placement is a string of k o's and n − 1 arrows, in any order, so there are C(n + k − 1, k) placements: 15 for n = 5, k = 2. This is the classic <b>stars and bars</b> argument.</li>
+<li><b>At most one per box, no two adjacent.</b> Start with the k balls separated by single empty boxes; the remaining n − 2k + 1 empty boxes can go into any of the k + 1 gaps, which is scenario 2 again: C(n − k + 1, n − 2k + 1). For n = 5, k = 2 that's 6.</li>
+</ol>
+<figure class="panel">
+<div class="ctl">
+<span class="grp-b" role="group" aria-label="Scenario"><button class="btn" data-c22s="1" aria-pressed="true">≤ 1 per box</button><button class="btn" data-c22s="2" aria-pressed="false">Any number</button><button class="btn" data-c22s="3" aria-pressed="false">No neighbours</button></span>
+<label>n boxes <input type="range" id="c22-n" min="2" max="7" value="5" aria-label="Number of boxes"><output id="c22-nv"></output></label>
+<label>k balls <input type="range" id="c22-k" min="1" max="4" value="2" aria-label="Number of balls"><output id="c22-kv"></output></label>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c22-box" role="img" aria-label="Every placement of the balls into the boxes allowed by the chosen scenario, with the total count and the formula"></svg></div>
+<p class="log" id="c22-blog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Every legal placement, listed by brute force, next to the formula's count. The book's case n = 5, k = 2 gives 10, 15 and 6 for the three scenarios. Change n and k: the list always matches the formula (very long lists are cut off after 24 rows).</figcaption>
+</figure>
+<p>The <b>multinomial coefficient</b> n! / (k<sub>1</sub>! k<sub>2</sub>! ⋯ k<sub>m</sub>!) counts the ways to split n elements into groups of sizes k<sub>1</sub>, …, k<sub>m</sub> (summing to n). With m = 2 it is the binomial coefficient.</p>
+
+<h2 id="c22-cat-s">Catalan numbers</h2>
+<p class="sub">Balanced parentheses, binary trees, and a reflection trick.</p>
+<p>The <b>Catalan number</b> C<sub>n</sub> counts the valid expressions of n pairs of parentheses; C<sub>3</sub> = 5: ()()(), (())(), ()(()), ((())), (()()). "Valid" can be defined recursively (the empty string is valid; if A and B are valid, so are (A) and AB), or equivalently: every prefix has at least as many "(" as ")", and the totals are equal.</p>
+<ul>
+<li><b>Recursion:</b> C<sub>n</sub> = Σ<sub>i=0</sub><sup>n−1</sup> C<sub>i</sub>·C<sub>n−1−i</sub>, with C<sub>0</sub> = 1. Split each expression at the end of its shortest non-empty valid prefix, "(A)", followed by the rest B; A uses i pairs and B uses n − 1 − i.</li>
+<li><b>Closed form:</b> C<sub>n</sub> = C(2n, n)/(n + 1). There are C(2n, n) strings with n of each bracket. Take an invalid one and find its first prefix with more ")" than "("; flipping every bracket in that prefix gives a string with n + 1 "(" and n − 1 ")". This flip is reversible, so invalid strings correspond one-to-one with strings of that kind, of which there are C(2n, n+1). Subtract: C(2n, n) − C(2n, n+1) = C(2n, n)/(n + 1).</li>
+</ul>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c22-cat" role="img" aria-label="The five valid parenthesis expressions with three pairs, each drawn as a mountain path that never goes below the baseline"></svg></div>
+<figcaption><b>Figure 3.</b> The C<sub>3</sub> = 5 valid expressions as "mountain" paths: "(" steps up, ")" steps down. Valid means the path never dips below the baseline (dashed). An invalid string touches the level below the baseline (red line), and reflecting the part up to its first touch is the flip in the counting argument.</figcaption>
+</figure>
+<p>Catalan numbers count trees too: there are C<sub>n</sub> binary trees with n nodes, and C<sub>n−1</sub> rooted trees (with ordered children) with n nodes.</p>
+
+<h2 id="c22-ie">Inclusion–exclusion</h2>
+<p class="sub">Add singles, subtract pairs, add triples…</p>
+<p><b>Inclusion–exclusion</b> computes the size of a union from the sizes of intersections: |A ∪ B| = |A| + |B| − |A ∩ B|, and for three sets |A ∪ B ∪ C| = |A| + |B| + |C| − |A ∩ B| − |A ∩ C| − |B ∩ C| + |A ∩ B ∩ C|. In general, add every intersection of an odd number of the sets and subtract every intersection of an even number. Symmetric formulas give intersections from unions.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c22-venn" role="img" aria-label="Three overlapping circles A, B and C; each region is labelled with how many times it is counted by the singles, by the pairs subtracted and by the triple added back, always ending at one"></svg></div>
+<figcaption><b>Figure 4.</b> Why the signs work. A region inside exactly two sets is counted twice by |A| + |B| + |C|, then once removed by its pair: total 1. The centre is counted 3 times, removed 3 times, then added back once: total 1. Every region of the union ends up counted exactly once.</figcaption>
+</figure>
+<p><b>Derangements</b> are permutations of 1…n with no element in its own place; for n = 3 there are two, (2, 3, 1) and (3, 1, 2). With X<sub>k</sub> the permutations that fix k, the answer is n! − |X<sub>1</sub> ∪ ⋯ ∪ X<sub>n</sub>|, and every intersection of j of these sets has size (n − j)!, so inclusion–exclusion is easy: for n = 3, |union| = 2+2+2−1−1−1+1 = 4 and 3! − 4 = 2. There's also a recursion: f(1) = 0, f(2) = 1, f(n) = (n − 1)(f(n − 2) + f(n − 1)). Element 1 goes to one of n − 1 places x, and either x goes to 1 (a derangement of the other n − 2) or not (effectively a derangement of n − 1).</p>
+
+<h2 id="c22-burn">Burnside's lemma: counting up to symmetry</h2>
+<p class="sub">Average the number of arrangements each symmetry leaves unchanged.</p>
+<p>When arrangements that are rotations or reflections of each other should count once, <b>Burnside's lemma</b> says the number of distinct ones is (1/n)·Σ c(k), where the n symmetries are numbered k = 1…n and c(k) counts the arrangements that symmetry k leaves unchanged. The book's example: necklaces of n pearls with m colours, where rotations count as the same necklace. Rotating by 0 steps fixes all m<sup>n</sup> necklaces; rotating by 1 step fixes only the m single-coloured ones; in general rotating by k steps fixes m<sup>gcd(k, n)</sup>, because the pearls fall into gcd(k, n) groups that cycle into each other and must share a colour. So the count is (1/n)·Σ<sub>k=0</sub><sup>n−1</sup> m<sup>gcd(k, n)</sup>. For n = 4, m = 3: (81 + 3 + 9 + 3)/4 = 24.</p>
+<figure class="panel">
+<div class="ctl"><label>Pearls n <input type="range" id="c22-pn" min="2" max="8" value="4" aria-label="Number of pearls"><output id="c22-pnv"></output></label><label>Colours m <input type="range" id="c22-pm" min="2" max="4" value="3" aria-label="Number of colours"><output id="c22-pmv"></output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c22-neck" role="img" aria-label="For each rotation of the necklace, the number of colourings it leaves unchanged, and the Burnside average compared with a brute-force count"></svg></div>
+<p class="log" id="c22-nlog" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> Burnside's lemma for necklaces. Each bar is one rotation and how many colourings it leaves unchanged, m<sup>gcd(k, n)</sup>. Their average is the number of distinct necklaces; the line underneath checks it against a brute-force count of rotation classes. The book's n = 4, m = 3 gives 24.</figcaption>
+</figure>
+
+<h2 id="c22-cay">Cayley's formula and Prüfer codes</h2>
+<p class="sub">n<sup>n−2</sup> labelled trees, proved by encoding each as a sequence.</p>
+<p><b>Cayley's formula</b>: there are n<sup>n−2</sup> labelled trees on nodes 1…n, where trees differ if their structure or their labels differ; for n = 4 that's 16. The proof uses the <b>Prüfer code</b>, a sequence of n − 2 labels that describes a tree. Repeatedly remove the leaf with the smallest label and write down its neighbour, until two nodes remain. The tree can be rebuilt uniquely from the code, so trees and codes correspond one-to-one, and there are n<sup>n−2</sup> sequences of length n − 2 over n labels.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c22-pru" role="img" aria-label="A labelled tree on five nodes; leaves are removed in the order 1, 3, 4, writing down neighbours 4, 4, 2 to form the Prüfer code" viewBox="0 0 680 250"></svg></div>
+<figcaption><b>Figure 6.</b> The book's example. Remove leaf 1 (write its neighbour 4), then leaf 3 (write 4), then leaf 4, now a leaf (write 2). Two nodes remain, so the Prüfer code is [4, 4, 2]. Each node appears in the code once fewer than its degree.</figcaption>
+</figure>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>C(n, k) = C(n−1, k−1) + C(n−1, k) = n!/(k!(n−k)!); rows of Pascal's triangle sum to 2<sup>n</sup>.</li>
+<li>Boxes and balls: C(n, k); C(n+k−1, k) (stars and bars); C(n−k+1, n−2k+1) with no neighbours.</li>
+<li>Catalan C<sub>n</sub> = C(2n, n)/(n+1): balanced parentheses, binary trees.</li>
+<li>Inclusion–exclusion: odd-sized intersections added, even-sized subtracted. Derangements: f(n) = (n−1)(f(n−1)+f(n−2)).</li>
+<li>Burnside: distinct objects = average number of arrangements fixed by each symmetry; necklaces (1/n)Σm<sup>gcd(k,n)</sup>.</li>
+<li>Cayley: n<sup>n−2</sup> labelled trees, via Prüfer codes (remove the smallest leaf, record its neighbour).</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../matrices/">Chapter 23: Matrices</a>: matrix multiplication and powers, which compute linear recurrences and path counts in logarithmic time.</p>
+<footer class="chapter-source">A standalone summary of Chapter 22 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams. Figures 1, 2 and 5 are interactive; Figure 2 checks the formulas by brute force.</footer>

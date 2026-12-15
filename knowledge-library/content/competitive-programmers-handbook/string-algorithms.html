@@ -1,0 +1,108 @@
+<header class="reading-title">
+<p class="kick">Part III · Advanced topics · Chapter 26 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 26</span>String algorithms</h1>
+<p class="lead">Many string problems have an easy O(n²) solution; the challenge is O(n) or O(n log n). Take pattern matching: finding where a pattern of length m occurs in a text of length n. Checking every position is O(nm); this chapter does it in O(n + m) two ways. Polynomial hashing compares any two substrings in O(1), at a small, controllable risk of collisions. The Z-algorithm is exact. Tries, which store a set of strings as a tree of shared prefixes, complete the toolkit.</p>
+<p class="meta">About 14 minutes to read · 4 figures, 3 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl"><label>s = <input type="text" id="c26-zs" value="ACBACDACBACBACDA" maxlength="20" aria-label="String" data-appearance="input-14"></label><span class="grp-b"><button class="btn" id="c26-zex1">Book's string</button><button class="btn" id="c26-zex2">ATT#HATTIVATTI</button></span><span class="grp-b"><button class="btn" id="c26-zback">◂ Back</button><button class="btn go" id="c26-zstep">Next position ▸</button><button class="btn" id="c26-zall">Finish</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c26-z" role="img" aria-label="The Z-algorithm filling the Z-array of a string from left to right, with the current window x to y that matches a prefix of the string"></svg></div>
+<p class="log" id="c26-zlog" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> The Z-algorithm on the book's string. z[k] is the length of the longest substring starting at k that is also a prefix of s. The blue window [x, y] is the furthest-reaching prefix match found so far. The dashed box is the prefix it copies. Inside the window, z[k] can be copied from z[k − x] (blue cell); only beyond y are characters compared. The result matches the book: z[6] = 5, z[9] = 7. Try ATT#HATTIVATTI: the 3s mark where ATT occurs.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c26-terms-s">Terminology</a>
+<a href="#c26-trie-s">Tries</a>
+<a href="#c26-hash-s">String hashing</a>
+<a href="#c26-coll">Collisions</a>
+<a href="#c26-z-s">Z-algorithm</a>
+<a href="#c26-zuse">Using the Z-array</a>
+</nav>
+
+<h2 id="c26-terms-s">The vocabulary of strings</h2>
+<p class="sub">Substrings, subsequences, prefixes, suffixes, rotations, periods and borders.</p>
+<p>Strings are zero-indexed: s[0], …, s[n−1]. The <b>alphabet</b> is the set of characters allowed, such as the capital letters A–Z.</p>
+<ul>
+<li>A <b>substring</b> s[a…b] is a run of consecutive characters; a string of length n has n(n+1)/2 of them. A <b>subsequence</b> keeps characters in order but may skip some; there are 2<sup>n</sup> − 1 non-empty ones.</li>
+<li>A <b>prefix</b> starts at the beginning and a <b>suffix</b> ends at the end. A <b>rotation</b> moves characters from the front to the back one at a time: ABCD, BCDA, CDAB, DABC.</li>
+<li>A <b>period</b> is a prefix whose repetition builds the string (the last copy may be partial); the shortest period of ABCABCA is ABC. A <b>border</b> is both a prefix and a suffix; ABACABA has borders A, ABA and ABACABA.</li>
+<li><b>Lexicographic order</b> is dictionary order: x &lt; y if x is a proper prefix of y, or if they first differ at a position where x has the smaller character.</li>
+</ul>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c26-terms" role="img" aria-label="The string ABACABA with its borders A, ABA and ABACABA marked as matching prefix and suffix, and the string ABCABCA built from repeats of its period ABC"></svg></div>
+<figcaption><b>Figure 2.</b> Two of the less familiar terms. Top: the borders of ABACABA. Each blue prefix reappears as the red suffix of the same length. Bottom: ABCABCA is three copies of its period ABC, the last one cut short.</figcaption>
+</figure>
+
+<h2 id="c26-trie-s">Tries: a set of strings as shared prefixes</h2>
+<p class="sub">Insert or look up a string of length n in O(n).</p>
+<p>A <b>trie</b> is a rooted tree storing a set of strings. Each string is a path of characters from the root, and strings with a common prefix share the start of that path. Since one stored string can be a prefix of another (THE and THERE), nodes where a string ends carry a marker (* in the book). Following the path checks membership in O(n) for a string of length n, and inserting creates any missing nodes along it. A trie also answers "what's the longest prefix of this string that's in the set?" and, if each node stores how many strings pass through it, "how many stored strings start with this prefix?".</p>
+<p>Implementation is a 2D array <code>int trie[N][A]</code>, where N bounds the total number of characters stored and A is the alphabet size. trie[s][c] is the child of node s along character c (0 if none), and node 0 is the root.</p>
+<figure class="panel">
+<div class="ctl"><label>Word <input type="text" id="c26-tw" value="CAN" maxlength="10" aria-label="Word to add or look up" data-appearance="input-8"></label><span class="grp-b"><button class="btn go" id="c26-tadd">Add</button><button class="btn" id="c26-tfind">Look up prefix</button><button class="btn" id="c26-treset">Reset</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c26-trie" role="img" aria-label="A trie storing a set of words; nodes where a word ends are marked, and the path of the last added or looked-up word is highlighted"></svg></div>
+<p class="log" id="c26-tlog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> The book's trie for {CANAL, CANDY, THE, THERE}. Red nodes mark where a word ends; the small number under each node counts the stored words passing through it. Add words or look up a prefix: the path is highlighted, and the count at its last node answers "how many words start with this?".</figcaption>
+</figure>
+
+<h2 id="c26-hash-s">Polynomial string hashing</h2>
+<p class="sub">Any substring's hash in O(1) after O(n) preprocessing.</p>
+<p><b>String hashing</b> (popularised by the Karp–Rabin matching algorithm) compares strings by comparing numbers computed from them. Equal strings always have equal hashes; different hashes prove the strings differ; equal hashes mean the strings are <i>almost certainly</i> equal. The usual <b>polynomial hash</b> treats characters as digits in base A, modulo B: hash(s) = (s[0]·A<sup>n−1</sup> + s[1]·A<sup>n−2</sup> + ⋯ + s[n−1]·A<sup>0</sup>) mod B. With character codes ALLEY = 65, 76, 76, 69, 89, A = 3 and B = 97, the hash is 52.</p>
+<p><b>Substring hashes in O(1).</b> Precompute prefix hashes h[k] = hash(s[0…k]) with h[0] = s[0] and h[k] = (h[k−1]·A + s[k]) mod B, and powers p[k] = A<sup>k</sup> mod B. Then hash(s[a…b]) = (h[b] − h[a−1]·p[b−a+1]) mod B (just h[b] when a = 0): subtract the shifted prefix that comes before a. Take care to keep the result non-negative.</p>
+<figure class="panel">
+<div class="ctl"><label>s = <input type="text" id="c26-hs" value="ALLEY" maxlength="12" aria-label="String to hash" data-appearance="input-9"></label><label>A = <input type="number" id="c26-ha" value="3" aria-label="Base A"></label><label>B = <input type="number" id="c26-hb" value="97" aria-label="Modulus B"></label><label>a <input type="number" id="c26-hx" value="1" min="0" aria-label="Substring start a"></label><label>b <input type="number" id="c26-hy" value="3" min="0" aria-label="Substring end b"></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c26-hash" role="img" aria-label="Character codes, prefix hashes and powers of A for the string, and the hash of the chosen substring computed from them"></svg></div>
+<p class="log" id="c26-hlog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Polynomial hashing with the book's parameters: hash(ALLEY) = 52 with A = 3, B = 97, the last prefix hash. The substring s[a…b] is hashed from two prefix hashes and one power; the line underneath checks it against hashing the substring directly. Real solutions use A and B near 10<sup>9</sup>.</figcaption>
+</figure>
+<p><b>Uses.</b> Pattern matching becomes the brute-force algorithm with O(1) comparisons: compare the pattern's hash with each length-m window's hash, O(n + m) total. Hashing plus binary search finds the length of the longest common prefix of two substrings in O(log n), and the first differing character then decides their lexicographic order.</p>
+
+<h2 id="c26-coll">Collisions, and the birthday paradox</h2>
+<p class="sub">One comparison is safe; all pairs at once is not.</p>
+<p>A <b>collision</b> is two different strings with the same hash. It can't be ruled out, since there are more strings than hash values, but random constants near 10<sup>9</sup> make it unlikely; the book suggests A = 911382323 and B = 972663749, whose products still fit in <code>long long</code>. How unlikely depends on how many comparisons are made, as the book's table for n = 10<sup>6</sup> strings shows:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Scenario (n = 10<sup>6</sup>)</th><th>B = 10<sup>3</sup></th><th>10<sup>6</sup></th><th>10<sup>9</sup></th><th>10<sup>12</sup></th><th>10<sup>15</sup></th><th>10<sup>18</sup></th></tr></thead>
+<tbody>
+<tr><td>1. Compare x with y: 1/B</td><td>0.001</td><td>0.000001</td><td>≈ 0</td><td>≈ 0</td><td>≈ 0</td><td>≈ 0</td></tr>
+<tr><td>2. Compare x with y<sub>1</sub>…y<sub>n</sub>: 1 − (1 − 1/B)<sup>n</sup></td><td>1</td><td>0.632</td><td>0.001</td><td>≈ 0</td><td>≈ 0</td><td>≈ 0</td></tr>
+<tr><td>3. Compare all pairs</td><td>1</td><td>1</td><td>1</td><td>0.393</td><td>0.0005</td><td>0.000001</td></tr>
+</tbody></table></div>
+<p>Scenario 3 is the <b>birthday paradox</b>: in a room of surprisingly few people, two probably share a birthday, and with a million hashes compared all against all, B ≈ 10<sup>9</sup> almost surely produces a collision. The fix is to compute two hashes with different parameters, which behaves like one hash with B ≈ 10<sup>18</sup>. Avoid B = 2<sup>32</sup> or 2<sup>64</sup> (letting integer overflow do the modulo): inputs can be constructed that always collide for powers of two.</p>
+
+<h2 id="c26-z-s">The Z-algorithm</h2>
+<p class="sub">Reuse what's already known to be a copy of the prefix.</p>
+<p>The <b>Z-array</b> stores, for each position k, z[k] = the length of the longest substring starting at k that is also a prefix of s; s[0…z[k]−1] equals s[k…k+z[k]−1]. (z[0] is left undefined.) For ACBACDACBACBACDA, z[6] = 5 because ACBAC matches the prefix but ACBACB doesn't.</p>
+<p>The <b>Z-algorithm</b> fills it left to right in O(n). It keeps a window [x, y], the substring matching a prefix that reaches furthest right. For a position k inside the window, s[k…y] is a copy of s[k−x…y−x], so z[k − x] (already computed) tells us about k. If k + z[k−x] stays inside the window, z[k] = z[k−x] with no comparisons at all. Otherwise z[k] is at least y − k + 1, and characters are compared only from beyond y, which then extends the window. Since y only ever moves right, the total number of character comparisons is O(n), an amortized argument as in Chapter 8.</p>
+<div class="pre"><pre tabindex="0"><code>vector&lt;<span class="k">int</span>&gt; zarray(<span class="k">const</span> string&amp; s) {
+    <span class="k">int</span> n = s.size(); vector&lt;<span class="k">int</span>&gt; z(n);
+    <span class="k">for</span> (<span class="k">int</span> i = 1, x = 0, y = 0; i &lt; n; i++) {
+        z[i] = max(0, min(z[i - x], y - i + 1));       <span class="c">// reuse inside [x, y]</span>
+        <span class="k">while</span> (i + z[i] &lt; n &amp;&amp; s[z[i]] == s[i + z[i]]) {
+            x = i; y = i + z[i]; z[i]++;                 <span class="c">// extend past y</span>
+        }
+    }
+    <span class="k">return</span> z;
+}</code></pre></div>
+
+<h2 id="c26-zuse">Pattern matching with the Z-array</h2>
+<p class="sub">Glue pattern and text with a separator.</p>
+<p>A common trick is to join several strings with a separator that appears in none of them. For pattern matching, build p#s. Wherever z equals |p| in the part after #, the pattern occurs there. With p = ATT and s = HATTIVATTI, the Z-array of ATT#HATTIVATTI has 3 at positions 5 and 10, which are positions 1 and 6 in s. It's linear, needs no luck, and never collides. Laaksonen calls the choice between hashing and the Z-algorithm largely a matter of taste: Z is exact but a little trickier to code, while hashing is more flexible, and some problems can only be solved with it.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Substring (contiguous) vs subsequence (in order, gaps allowed); a border is a prefix that is also a suffix; a period's repetition builds the string.</li>
+<li>Trie: shared-prefix tree with end markers; O(length) insert and lookup; store counts for prefix queries.</li>
+<li>Polynomial hash with prefix arrays: hash(s[a…b]) = h[b] − h[a−1]·A<sup>b−a+1</sup> (mod B), O(1).</li>
+<li>Comparing all pairs invites the birthday paradox: use two moduli near 10<sup>9</sup>, never 2<sup>64</sup>.</li>
+<li>Z-array: z[k] = longest prefix match starting at k; the window [x, y] makes it O(n).</li>
+<li>Pattern matching: z of p#s equals |p| exactly where p occurs.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../square-root-algorithms/">Chapter 27: Square root algorithms</a>: splitting into √n blocks, and other ways to balance two costs.</p>
+<footer class="chapter-source">A standalone summary of Chapter 26 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams and original code examples. Figures 1, 3 and 4 are interactive and reproduce the book's Z-array, trie and hash value.</footer>

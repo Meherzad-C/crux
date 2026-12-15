@@ -1,0 +1,89 @@
+<header class="reading-title">
+<p class="kick">Part III · Persistence · Chapter 39 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 39</span>Interlude: files and directories</h1>
+<p class="lead">Persistent storage gets two abstractions. A <b>file</b> is a linear array of bytes with a low-level name, its <b>inode number</b>. A <b>directory</b> maps human-readable names to inode numbers, and directories nest into one tree. This chapter tours the UNIX interface: open, read and write through <b>file descriptors</b>, lseek, fsync for durability, rename for atomic updates, and stat for metadata. It explains why deleting a file is called <b>unlink</b>, contrasts hard and symbolic links, and shows how mkfs and mount assemble many file systems into one tree.</p>
+<p class="meta">About 13 minutes to read · 5 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c39-tree" role="img" aria-label="A directory tree after the book's example: the root directory contains directories foo and bar; foo contains the file bar.txt; bar contains directories bar and foo; bar/foo contains bar.txt; so /foo/bar.txt and /bar/foo/bar.txt are different files with the same final name"></svg></div>
+<figcaption><b>Figure 1.</b> One tree from the root, <code>/</code>. An <b>absolute pathname</b> names every directory on the way down, so <code>/foo/bar.txt</code> and <code>/bar/foo/bar.txt</code> are different files even though both end in bar.txt. The ".txt" is only a convention; nothing enforces it.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c39-abs-s">Files and directories</a>
+<a href="#c39-rw-s">Creating, reading, writing</a>
+<a href="#c39-sync-s">fsync and rename</a>
+<a href="#c39-meta-s">Metadata and directories</a>
+<a href="#c39-link-s">Hard and symbolic links</a>
+<a href="#c39-mount-s">Making and mounting</a>
+</nav>
+
+<h2 id="c39-abs-s">Files and directories</h2>
+<p class="sub">Two abstractions, one naming tree.</p>
+<p>Processes virtualize the CPU and address spaces virtualize memory. Persistent storage completes the picture: unlike memory, it keeps data through power loss, and it holds what users care about most. The crux: <b>how should the OS manage a persistent device, what are the APIs, and what matters in the implementation?</b> A <b>file</b> is a linear array of bytes. The OS doesn't care what's inside; its job is to store the bytes and return them faithfully. A <b>directory</b> also has an inode number, but its contents are a list of (name, inode number) pairs: file "foo" with low-level name 10 appears as the entry ("foo", "10"). Directories can contain directories, forming the <b>directory tree</b>.</p>
+<p>The authors' tip: <b>think carefully about naming</b>. In UNIX nearly everything (files, devices, pipes, even processes) is named through the file system, and that uniformity simplifies the whole system. The first step to accessing any resource is being able to name it.</p>
+
+<h2 id="c39-rw-s">Creating, reading and writing files</h2>
+<p class="sub">open returns a file descriptor; the OS tracks an offset.</p>
+<p><code>open("foo", O_CREAT | O_WRONLY | O_TRUNC)</code> creates foo (if needed), opens it for writing only, and truncates any existing content. The older <code>creat()</code> is equivalent. Asked what he'd change if redesigning UNIX, Ken Thompson reportedly said he'd spell creat with an e. open returns a <b>file descriptor</b>: a small per-process integer that works as a <b>capability</b>, an opaque handle granting the right to read or write. It's really an index into a per-process array pointing at open-file structures.</p>
+<p>Tracing <code>cat foo</code> with <b>strace</b> (the authors' tip: learn tools like strace, dtruss and truss) shows: open foo read-only, which returns descriptor <b>3</b>, because 0, 1 and 2 are already standard input, output and error; read up to 4 KB, which returns 6 bytes ("hello" plus a newline); write those 6 bytes to descriptor 1; read again, which returns 0, meaning end of file; close. Writing follows the same open, write, close pattern.</p>
+<p>For non-sequential access, <code>lseek(fd, offset, whence)</code> sets the <b>current offset</b>. SEEK_SET makes it absolute, SEEK_CUR relative to the current position, SEEK_END relative to the file's end. Every read or write of N bytes also advances the offset by N. Despite the name, <b>lseek does not perform a disk seek</b>: it just changes a variable in kernel memory. Whether a later I/O makes the disk arm move depends on where the head happens to be.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c39-fd" role="img" aria-label="Per-process file descriptor table: entries 0, 1 and 2 point to the terminal for standard input, output and error; entry 3 points to an open-file entry for foo holding read-only mode and the current offset 6; that entry refers to foo's inode, number 67158084"></svg></div>
+<figcaption><b>Figure 2.</b> Where a descriptor leads. The descriptor indexes the process's table, whose entry records how the file was opened and the current offset; that entry refers to the file's inode. After cat's first read, the offset is 6.</figcaption>
+</figure>
+
+<h2 id="c39-sync-s">Writing immediately with fsync, and renaming</h2>
+<p class="sub">Buffered writes, forced writes, atomic replacement.</p>
+<p>A write() usually just asks for the data to be stored at some point. File systems buffer writes in memory for 5 or 30 seconds before sending them to the device, which is fast, and is lost only if the machine crashes first. Applications like databases need more: <code>fsync(fd)</code> forces all of that file's dirty data to disk and returns when it's done. Sometimes you must also fsync the <b>directory</b> containing a newly created file, so the file is durably part of it; that step is often forgotten, causing application bugs.</p>
+<p><code>rename(old, new)</code>, which mv uses, is usually <b>atomic</b> with respect to crashes: afterwards the file has either the old name or the new one. Editors use this to update a file atomically:</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c39-atomic" role="img" aria-label="Atomic file update: write the new version to foo.txt.tmp, fsync it, close it, then rename foo.txt.tmp to foo.txt; a crash before the rename leaves the old foo.txt intact, and a crash after leaves the complete new one"></svg></div>
+<figcaption><b>Figure 3.</b> The write-to-temporary, fsync, rename pattern. At every instant, foo.txt is either the complete old version or the complete new one, never half of each.</figcaption>
+</figure>
+
+<h2 id="c39-meta-s">Metadata, and working with directories</h2>
+<p class="sub">stat, the inode, mkdir, readdir, rmdir.</p>
+<p><code>stat()</code> or <code>fstat()</code> fill in a structure of <b>metadata</b>: inode number, protection bits, number of hard links, owner and group IDs, size, block size, blocks allocated, and access, modification and change times. File systems keep this in a persistent structure called an <b>inode</b>.</p>
+<p>You never write a directory directly; its format is file-system metadata, so you change it only by creating or removing things in it. <code>mkdir()</code> makes an "empty" directory that already has two entries: "." (itself) and ".." (its parent). To read one, use <code>opendir()</code>, <code>readdir()</code> and <code>closedir()</code>. Each entry gives a name, inode number, offset, record length and type. Directories hold little else, so <code>ls -l</code> calls stat on every file for the details. <code>rmdir()</code> only removes an empty directory, because deleting a non-empty one could destroy a lot at once. The authors' tip: <b>be wary of powerful commands</b>. <code>rm -rf *</code> run accidentally from the root directory removes everything.</p>
+
+<h2 id="c39-link-s">Hard links, unlink, and symbolic links</h2>
+<p class="sub">Names point to inodes; inodes count their names.</p>
+<p><code>link(old, new)</code>, used by <code>ln</code>, adds another directory entry referring to the <b>same inode number</b>. Nothing is copied; <code>ls -i</code> shows both names with inode 67158084. Creating a file really does two things: makes an inode (the file's metadata and block locations) and links a name to it in a directory. Hence <b>unlink()</b>: removing a name decrements the inode's <b>reference count</b> (link count), and only when it reaches zero does the file system free the inode and its data blocks.</p>
+<p>Hard links can't point to directories (that risks cycles) or cross file systems (inode numbers are only unique within one). A <b>symbolic link</b> (<code>ln -s</code>) is a third file type, alongside files and directories, whose data is the <i>pathname</i> it points to. So its size is the length of that name: 4 bytes for "file", 15 for "alongerfilename". If the target is removed, the symlink <b>dangles</b>.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Command"><button class="btn" data-c39c="echo">echo hello &gt; file</button><button class="btn" data-c39c="ln2">ln file file2</button><button class="btn" data-c39c="ln3">ln file2 file3</button><button class="btn" data-c39c="sym">ln -s file link</button><button class="btn" data-c39c="rm1">rm file</button><button class="btn" data-c39c="rm2">rm file2</button><button class="btn" data-c39c="rm3">rm file3</button><button class="btn" data-c39c="cat">cat link</button></span>
+<button class="btn" id="c39-reset">Reset</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c39-links" role="img" aria-label="A directory's entries on the left, each pointing to an inode; the inode table in the middle with each inode's type and link count; and the data block contents on the right; after each command, a message shows what happened"></svg></div>
+<p class="log" id="c39-llog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Replay the book's link-count session. Each hard link adds a name and raises the inode's link count; each rm removes one name and lowers it; the data disappears only at zero. The symlink is its own inode holding the text "file", so once file is gone, cat link fails.</figcaption>
+</figure>
+
+<h2 id="c39-mount-s">Making and mounting a file system</h2>
+<p class="sub">mkfs writes an empty file system; mount grafts it into the tree.</p>
+<p><code>mkfs</code> takes a device (a partition such as /dev/sda1) and a file-system type such as ext3, and writes an empty file system with a root directory. ("And mkfs said, let there be a file system!") <code>mount</code> then pastes that file system's root onto an existing directory, the <b>mount point</b>. Running mount on a real machine shows ext3 disk file systems, proc (which presents process information), tmpfs (temporary files) and AFS (distributed) all in one tree. Mounting unifies everything under a single naming scheme.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c39-mount" role="img" aria-label="Mounting: an unmounted file system on /dev/sda1 has a root with directories a and b, each containing foo; after mounting it at /home/users, its files appear as /home/users/a/foo and /home/users/b/foo in the single directory tree"></svg></div>
+<figcaption><b>Figure 5.</b> The book's mount example. After mounting at /home/users, the device's root <i>is</i> /home/users, and its files are reached as /home/users/a/foo and /home/users/b/foo.</figcaption>
+</figure>
+<p>The interface looks rudimentary, but there's a lot to master; use it a lot, and read Stevens and Rago. How to <i>implement</i> a file system that provides it comes next.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>A file is an array of bytes named by an inode number; a directory maps names to inode numbers, forming one tree from /.</li>
+<li>open returns a per-process file descriptor (0, 1 and 2 are taken); read and write advance a current offset; lseek moves it without touching the disk.</li>
+<li>Writes are buffered; fsync forces them (sometimes the directory needs fsync too); write-to-temp + fsync + rename gives an atomic update.</li>
+<li>stat reports the metadata kept in the inode; directories are changed only through mkdir, rmdir and creating or removing entries.</li>
+<li>Hard links are extra names for one inode; unlink removes a name and frees the file when the link count hits zero. Symlinks store a pathname and can dangle.</li>
+<li>mkfs creates a file system; mount grafts it onto the tree at a mount point.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../file-system-implementation/">Chapter 40: File system implementation</a>: inodes, bitmaps and the path of a read.</p>
+<footer class="chapter-source">A standalone summary of Chapter 39 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 4 is interactive.</footer>

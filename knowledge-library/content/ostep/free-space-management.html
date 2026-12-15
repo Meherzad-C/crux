@@ -1,0 +1,95 @@
+<header class="reading-title">
+<p class="kick">Part I · Virtualization · Chapter 17 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 17</span>Free-space management</h1>
+<p class="lead">Managing fixed-size units is easy: keep a list and hand out the first one. Managing <b>variable-sized</b> requests, as malloc does inside a heap or the OS does with segments, is where fragmentation bites. This chapter opens up an allocator: <b>splitting</b> and <b>coalescing</b>, the <b>header</b> that lets free() work without a size, a free list built <i>inside</i> the free space, the classic placement policies (best, worst, first and next fit), and specialist designs such as segregated lists, slab allocation and the buddy system.</p>
+<p class="meta">About 12 minutes to read · 5 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c17-heap" role="img" aria-label="A 4 KB heap starting at 16 KB after three 100-byte allocations and freeing the middle one: each allocated chunk has an 8-byte header with size 100 and a magic number; the freed middle chunk now holds a free-list node with size 100 and a next pointer to the large free chunk of 3764 bytes at the end; head points to the middle chunk"></svg></div>
+<figcaption><b>Figure 1.</b> A heap that tracks itself, after the book's example. Allocated chunks carry a small header (size and a magic number). Free chunks hold the free list's own nodes (size and next pointer), so the list costs no extra memory. Here three 100-byte chunks were allocated and the middle one freed, leaving a two-entry free list.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c17-ass-s">The problem</a>
+<a href="#c17-mech-s">Splitting, coalescing, headers</a>
+<a href="#c17-list-s">A list inside free space</a>
+<a href="#c17-pol-s">Placement policies</a>
+<a href="#c17-sim-s">Try an allocator</a>
+<a href="#c17-adv-s">Other approaches</a>
+</nav>
+
+<h2 id="c17-ass-s">The problem and the assumptions</h2>
+<p class="sub">External fragmentation: enough free bytes, but not in one place.</p>
+<p>With 20 bytes free in two separate 10-byte chunks, a 15-byte request fails. That is <b>external fragmentation</b>. The crux: <b>how should free space be managed for variable-sized requests, which strategies minimise fragmentation, and at what cost in time and space?</b> The chapter draws on Wilson and colleagues' survey of allocators, which runs to nearly 80 pages.</p>
+<p>The interface is malloc(size) and free(ptr). free() takes no size, so the library must work it out from the pointer. The managed region is the <b>heap</b>, and the structure tracking its free chunks is the <b>free list</b>, though it need not literally be a list. An allocator that hands out more than was asked for wastes space <i>inside</i> the chunk (<b>internal fragmentation</b>), but the focus here is external fragmentation. Once memory is handed out it can't be moved: C pointers to it may be anywhere, so <b>compaction is impossible</b>. Finally, assume a fixed-size region (a real allocator would grow it with sbrk).</p>
+
+<h2 id="c17-mech-s">Mechanisms: splitting, coalescing, headers</h2>
+<p class="sub">Common to nearly every allocator.</p>
+<p>Take a 30-byte heap: free 0–9, used 10–19, free 20–29. A request for 1 byte is smaller than either free chunk, so the allocator <b>splits</b> one, returning address 20 and leaving the free chunk at 21 with length 9. When the middle chunk is freed, simply adding it to the list gives three 10-byte entries, and a 20-byte request fails though the whole heap is free. So allocators <b>coalesce</b>: when a chunk is freed, check its neighbours, and merge it with any adjacent free chunk.</p>
+<p>To free without being told the size, most allocators put a <b>header</b> just before each chunk they hand out. At minimum it holds the size; often it also holds a <b>magic number</b> for integrity checking, and maybe pointers to speed up freeing. free(ptr) steps back by the header's size to find it, checks the magic number, and returns header plus chunk to the free list. So a request for N bytes really searches for N plus the header size.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c17-hdr" role="img" aria-label="An allocated 20-byte region pointed to by ptr, with an 8-byte header immediately before it holding size 20 and magic 1234567; hptr equals ptr minus the header size"></svg></div>
+<figcaption><b>Figure 2.</b> The header. The pointer the user gets points just past it; free() subtracts the header size to find it. The chunk really occupies 28 bytes.</figcaption>
+</figure>
+
+<h2 id="c17-list-s">Building the list inside the free space</h2>
+<p class="sub">The allocator can't call malloc for its own nodes.</p>
+<p>An ordinary linked list would malloc each node, which is impossible inside malloc itself. So each free chunk begins with a node holding its size and a pointer to the next free chunk. Starting from a 4 KB region (obtained with mmap, at virtual 16 KB, say), the list has one node of 4096 − 8 = 4088 bytes. A 100-byte request takes 108 bytes (header included) from the front, leaving a 3980-byte free node. After three such allocations, 324 bytes are used and the free node is 3764 bytes. Freeing the middle chunk (at 16,500 = 16,384 + 108 + 8) pushes a 100-byte node onto the list head: the free space is fragmented. Free the other two without coalescing and the whole heap is free but chopped into pieces; walking the list and merging neighbours makes it whole again.</p>
+<p>When the heap runs out, an allocator can fail by returning NULL, which is an honourable outcome. More often it asks the OS for more with sbrk. The OS finds free physical pages, maps them into the process, and moves the end of the heap.</p>
+
+<h2 id="c17-pol-s">Placement policies</h2>
+<p class="sub">Which free chunk should satisfy a request?</p>
+<p>The ideal allocator is fast and minimises fragmentation, but any strategy can be defeated by the wrong stream of requests, so there's no single best one.</p>
+<ul>
+<li><b>Best fit</b>: search the whole list for the smallest chunk that is big enough. It wastes little, but searching takes time, and it tends to leave tiny slivers.</li>
+<li><b>Worst fit</b>: take the largest chunk, hoping to leave big leftovers. It also needs a full search, and studies show it fragments badly.</li>
+<li><b>First fit</b>: take the first chunk big enough. It's fast, but the front of the list fills with small leftovers. Keeping the list in <b>address order</b> makes coalescing easier and reduces fragmentation.</li>
+<li><b>Next fit</b>: first fit that resumes where the last search stopped, spreading allocations through the list. Its performance is similar to first fit.</li>
+</ul>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c17-fits" role="img" aria-label="A free list of chunks sized 10, 30 and 20 receives a request for 15: best fit takes the 20 leaving 10, 30, 5; worst fit and first fit take the 30 leaving 10, 15, 20"></svg></div>
+<figcaption><b>Figure 3.</b> The book's example: free chunks of 10, 30 and 20, and a request for 15. Best fit leaves a 5-byte sliver. Worst fit and first fit both split the 30, but first fit stops searching as soon as it finds it.</figcaption>
+</figure>
+
+<h2 id="c17-sim-s">Try an allocator</h2>
+<p class="sub">Same request stream, different policies.</p>
+<figure class="panel">
+<div class="ctl">
+<span class="grp-b" role="group" aria-label="Policy"><button class="btn" data-c17p="best" aria-pressed="true">Best fit</button><button class="btn" data-c17p="worst" aria-pressed="false">Worst fit</button><button class="btn" data-c17p="first" aria-pressed="false">First fit</button><button class="btn" data-c17p="next" aria-pressed="false">Next fit</button></span>
+<span class="grp-b" role="group" aria-label="Coalescing"><button class="btn" data-c17c="1" aria-pressed="true">Coalesce</button><button class="btn" data-c17c="0" aria-pressed="false">Don't coalesce</button></span>
+<button class="btn" id="c17-step">Step ▶</button><button class="btn" id="c17-all">Run all</button><button class="btn" id="c17-reset">Reset</button><button class="btn" id="c17-new">New workload</button>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c17-sim" role="img" aria-label="A 100-byte heap drawn as a bar of allocated and free chunks, the operation just performed, the free list, and counts of failed requests and free chunks"></svg></div>
+<p class="log" id="c17-log" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> A toy allocator over a 100-byte heap, without headers to keep it readable. A seeded random stream of mallocs and frees runs under each policy. Compare how many requests fail, how many free chunks pile up, and how big the largest one stays. Turn coalescing off to watch the free list splinter.</figcaption>
+</figure>
+
+<h2 id="c17-adv-s">Other approaches</h2>
+<p class="sub">Segregated lists, slabs, buddies, and scaling.</p>
+<p><b>Segregated lists</b>: if an application makes many requests of one popular size, keep a separate list just for that size. Fragmentation hardly matters there, and allocation needs no search. But how much memory should the special pools get? Jeff Bonwick's <b>slab allocator</b> for the Solaris kernel answers neatly. At boot it creates object caches for frequent kernel objects (locks, inodes and so on). A cache that runs low requests <b>slabs</b> from the general allocator, and when all objects in a slab are free, the general allocator can reclaim it. Slabs also keep free objects <b>pre-initialized</b>, since Bonwick showed that construction and destruction are costly. The authors use him as their example of the outsized impact one great engineer can have; he also led ZFS.</p>
+<p>The <b>binary buddy allocator</b> makes coalescing simple. Treat free memory as one block of size 2<sup>N</sup>, and split it in half repeatedly until the next split would be too small. A 7 KB request in 64 KB gets an 8 KB block, accepting some internal fragmentation. On free, check whether the block's <b>buddy</b> (its sibling of the same size) is free; if so, merge them, and repeat up the tree. Finding a buddy is cheap, because buddies' addresses differ in exactly one bit, which bit depending on the level.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c17-buddy" role="img" aria-label="Buddy tree: 64 KB splits into two 32 KB halves, the left splits into two 16 KB blocks, the left of those into two 8 KB blocks; the leftmost 8 KB block is allocated for a 7 KB request"></svg></div>
+<figcaption><b>Figure 5.</b> Binary buddy allocation for a 7 KB request in 64 KB. Splitting stops at 8 KB, because 4 KB would be too small. When the block is freed, it merges with its free buddy, the result merges with its buddy, and so on up to 64 KB.</figcaption>
+</figure>
+<p>Searching lists doesn't scale, so advanced allocators use balanced binary trees, splay trees or partially ordered trees. Multiprocessors and multithreaded programs prompted allocators designed for them; Berger and colleagues' Hoard and Evans's jemalloc are good examples. glibc's allocator shows what the real world looks like. Allocators are linked into every C program and inside every OS. The better you know the workload, the better you can tune one, and building a fast, compact, scalable allocator for all workloads remains an open challenge.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Variable-sized allocation causes external fragmentation; allocators can't compact because pointers can't be fixed up.</li>
+<li>Split a chunk to satisfy a smaller request; coalesce adjacent free chunks on free.</li>
+<li>A header before each allocated chunk records its size (and a magic number), so free() needs only the pointer.</li>
+<li>The free list lives inside the free chunks themselves.</li>
+<li>Best, worst, first and next fit trade search time against fragmentation; none wins on every workload.</li>
+<li>Segregated lists and slabs serve common sizes fast; buddy allocation makes coalescing trivial at the cost of internal fragmentation.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../paging-introduction/">Chapter 18: Paging: introduction</a>: fixed-size pages and page tables.</p>
+<footer class="chapter-source">A standalone summary of Chapter 17 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 4 is a seeded simulation.</footer>

@@ -1,0 +1,98 @@
+<header class="reading-title">
+<p class="kick">Part I · Virtualization · Chapter 15 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 15</span>Mechanism: address translation</h1>
+<p class="lead">Memory virtualization follows the same pattern as the CPU: let the program run directly, but interpose at key points. Here the hardware <b>translates every memory access</b>, turning the virtual address the program uses into the physical address where the data really lives. The first and simplest version is <b>base and bounds</b>: add a base register to each address, and check it against a bounds register. That needs a little hardware and some careful OS bookkeeping.</p>
+<p class="meta">About 12 minutes to read · 4 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c15-mmu" role="img" aria-label="Inside the memory management unit: the virtual address is compared with the bounds register; if it is smaller it is added to the base register to form the physical address sent to memory; otherwise the CPU raises an out-of-bounds exception and the OS handler runs" viewBox="0 0 700 260"></svg></div>
+<figcaption><b>Figure 1.</b> Base and bounds, also called <b>dynamic relocation</b>. On every instruction fetch, load and store, the hardware checks that the virtual address is inside the address space, then adds the base to get the physical address. Both registers live on the CPU, in what's called the <b>memory management unit</b> (MMU), and only the OS can change them.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c15-goal-s">Efficiency, control, flexibility</a>
+<a href="#c15-ex-s">An example</a>
+<a href="#c15-bb-s">Base and bounds</a>
+<a href="#c15-hw-s">Hardware support</a>
+<a href="#c15-os-s">OS responsibilities</a>
+<a href="#c15-sum-s">Limits</a>
+</nav>
+
+<h2 id="c15-goal-s">Efficiency, control and flexibility</h2>
+<p class="sub">Limited direct execution, applied to memory.</p>
+<p>For the CPU, limited direct execution let programs run on the hardware while the OS stepped in at system calls and timer interrupts. Memory needs the same two properties, plus one more. <b>Efficiency</b> requires hardware support, at first just a couple of registers, later TLBs and page-table support. <b>Control</b> means no application may touch memory other than its own. <b>Flexibility</b> means programs should be able to use their address spaces however they like. The refined crux: <b>how can memory be virtualized efficiently and flexibly, while restricting each program's accesses?</b></p>
+<p>The general technique is <b>hardware-based address translation</b>. On each access, the hardware changes the virtual address to a physical one. The OS manages memory (which parts are free, which are in use) and sets the hardware up so translations come out right. The result is a beautiful illusion of private memory over an ugly reality of many programs sharing. The authors' tip: <b>interposition is powerful</b>. Almost any well-defined interface can be intercepted to add function, usually without changing the client.</p>
+<p>To start, three simplifying assumptions: each address space sits <i>contiguously</i> in physical memory, it is smaller than physical memory, and all address spaces are the same size. These start "almost laughably" simple, and later chapters relax them.</p>
+
+<h2 id="c15-ex-s">An example: x = x + 3</h2>
+<p class="sub">Six memory accesses, all with addresses the program believes start at 0.</p>
+<p>A function adds 3 to a local variable. Compiled to x86, that's three instructions at addresses 128, 132 and 135: load the value at the address in register ebx into eax, add 3, store eax back. The variable lives on the stack at 15 KB in a 16 KB address space, holding 3000. Running the line makes the process fetch three instructions (128, 132, 135), load from 15 KB and store to 15 KB. The program thinks its addresses run from 0 to 16 KB. The OS wants to put it somewhere else, say at physical 32 KB, with the OS in the first 16 KB slot and the other two slots free. How can it relocate the process <i>transparently</i>?</p>
+
+<h2 id="c15-bb-s">Base and bounds (dynamic relocation)</h2>
+<p class="sub">physical address = virtual address + base.</p>
+<p>Base and bounds dates from the first time-sharing machines of the late 1950s. Each CPU gets a <b>base</b> register and a <b>bounds</b> (or <i>limit</i>) register. Programs are compiled as if loaded at 0. When the OS starts one, it picks a location and sets the base to it. From then on, every address is translated as <b>physical = virtual + base</b>. With base 32 KB (32,768), fetching the instruction at 128 reads physical 32,896, and the load from 15 KB reads physical 47 KB. Because this happens at run time, and the OS can even move a stopped process later, it's called <b>dynamic relocation</b>.</p>
+<p>The bounds register provides <b>protection</b>. If a virtual address is negative or not smaller than the bounds (16 KB here), the CPU raises an exception and the process is likely killed. (Bounds can equally be defined as the physical end address, checked after adding the base; the two are equivalent.)</p>
+<figure class="panel">
+<div class="ctl">
+<label>Base <input type="range" id="c15-base" min="16" max="60" value="32"> <output id="c15-bv">32 KB</output></label>
+<label>Bounds <input type="range" id="c15-bnd" min="1" max="16" value="16"> <output id="c15-ndv">16 KB</output></label>
+<span class="grp-b" role="group" aria-label="Virtual address"><button class="btn" data-c15v="128" aria-pressed="true">fetch 128</button><button class="btn" data-c15v="15360" aria-pressed="false">load 15 KB</button><button class="btn" data-c15v="3000" aria-pressed="false">3000</button><button class="btn" data-c15v="4400" aria-pressed="false">4400</button><button class="btn" data-c15v="17000" aria-pressed="false">17000</button></span>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c15-tx" role="img" aria-label="Translation of the chosen virtual address with the chosen base and bounds: the bounds check, the addition, and where the result falls in a 64 KB physical memory"></svg></div>
+<p class="log" id="c15-log" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Try the book's examples. With base 32 KB and bounds 16 KB you get the x = x + 3 trace. Set base 16 KB and bounds 4 KB for the book's table: 0 maps to 16 KB, 1 KB to 17 KB, 3000 to 19,384, and 4400 faults.</figcaption>
+</figure>
+<p>Before hardware support, some systems used <b>static relocation</b>: a <b>loader</b> rewrote every address in the executable as it loaded it. If the program was placed at 3000, a load from 1000 became a load from 4000. That gives no protection, since nothing stops a bad address, and once placed, the program is hard to move.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c15-static" role="img" aria-label="Static relocation: the loader rewrites an instruction that loads from address 1000 into one that loads from 4000 because the program is placed at 3000; dynamic relocation leaves the instruction alone and the hardware adds 3000 at run time"></svg></div>
+<figcaption><b>Figure 3.</b> Static against dynamic relocation. The loader rewrites addresses once, in software, and can't stop a stray access. The base register adds the offset on every access, in hardware, and the bounds check catches strays.</figcaption>
+</figure>
+
+<h2 id="c15-hw-s">What the hardware must provide</h2>
+<p class="sub">Modes, registers, translation circuitry, privileged instructions, exceptions.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Hardware requirement</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Kernel and user modes</td><td>So user processes can't execute privileged operations; one bit in a status word says which mode is current</td></tr>
+<tr><td>Base and bounds registers</td><td>One pair per CPU, part of the MMU</td></tr>
+<tr><td>Translation and bounds-check circuitry</td><td>Add the base and compare against the bounds on every access; simple logic here</td></tr>
+<tr><td>Privileged instructions to set base and bounds</td><td>The OS sets them before running a process; a user program changing its own base would be a nightmare</td></tr>
+<tr><td>Privileged instructions to register exception handlers</td><td>The OS tells the hardware what code to run on a fault</td></tr>
+<tr><td>Ability to raise exceptions</td><td>On out-of-bounds accesses, and on attempts to run privileged instructions in user mode</td></tr>
+</tbody></table></div>
+
+<h2 id="c15-os-s">What the OS must do</h2>
+<p class="sub">Allocate, reclaim, switch, handle exceptions.</p>
+<ul>
+<li><b>At process creation</b>, find room for the address space. With equal-sized spaces, physical memory is just an array of slots, and the OS searches a <b>free list</b> (the list of unused ranges) and marks one used. In the example the free list holds 16–32 KB and 48–64 KB.</li>
+<li><b>At termination</b>, whether graceful or forced, put the process's memory back on the free list and clean up.</li>
+<li><b>At a context switch</b>, save the outgoing process's base and bounds into its process structure and load the incoming one's. While a process is stopped, the OS can even <b>move</b> it: copy its memory elsewhere and update the saved base. The process never notices.</li>
+<li><b>Provide exception handlers</b>, installed at boot. The typical response to an out-of-bounds access is hostile: terminate the offender.</li>
+</ul>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c15-lde" role="img" aria-label="Timeline in three columns, OS, hardware and program: boot setup, starting process A with base and bounds, A's accesses translated in hardware with no OS involvement, a timer switch to B that saves and restores base and bounds, and B's out-of-bounds load leading the OS to terminate it"></svg></div>
+<figcaption><b>Figure 4.</b> Limited direct execution with dynamic relocation, after the book's timeline. Note the long stretch where process A runs and the hardware translates every access without the OS. The OS steps in only at the timer switch (saving and restoring base and bounds too) and when B misbehaves.</figcaption>
+</figure>
+
+<h2 id="c15-sum-s">Efficient, protective, and wasteful</h2>
+<p class="sub">Internal fragmentation motivates segmentation.</p>
+<p>Base and bounds is efficient (one add and one compare per access) and protective (no process can reach outside its space, so none can overwrite, say, the trap table). It's also transparent: the relocated process has no idea. But it wastes memory. In the example, the process occupies the whole 32–48 KB slot even though its code, heap and stack are tiny and everything in between is unused. Waste <i>inside</i> an allocated unit is <b>internal fragmentation</b>. A fixed-size stack placed just below the code would shrink the slot, but at the cost of limiting recursion. The next step is a generalization: <b>segmentation</b>.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Address translation: hardware turns each virtual address into a physical one; the OS sets it up and manages free memory.</li>
+<li>Base and bounds: physical = virtual + base, after checking virtual &lt; bounds; otherwise an exception.</li>
+<li>The registers sit in the MMU and are changed only by privileged instructions.</li>
+<li>The OS allocates slots from a free list, reclaims them at exit, saves and restores base and bounds on context switches, and handles faults.</li>
+<li>Static relocation by a loader gives no protection; dynamic relocation does, and lets the OS move processes.</li>
+<li>The weakness is internal fragmentation: the unused gap between heap and stack still occupies physical memory.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../segmentation/">Chapter 16: Segmentation</a>: a base and bounds per segment.</p>
+<footer class="chapter-source">A standalone summary of Chapter 15 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 2 is interactive.</footer>

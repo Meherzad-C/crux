@@ -1,0 +1,92 @@
+<header class="reading-title">
+<p class="kick">Part III · Persistence · Chapter 37 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 37</span>Hard disk drives</h1>
+<p class="lead">File systems are built around one device's behaviour, so it pays to understand it. A disk presents a simple array of 512-byte sectors, but underneath, spinning platters and a moving arm make every access cost a <b>seek</b>, a <b>rotational delay</b> and a <b>transfer</b>. That makes random I/O hundreds of times slower than sequential. Disk schedulers reorder requests to cut positioning time: SSTF, the SCAN family (the elevator) and, inside the drive, SPTF.</p>
+<p class="meta">About 14 minutes to read · 4 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c37-geo" role="img" aria-label="A simple disk surface with three concentric tracks of 12 sectors each, numbered 0 to 11 on the outer track, 12 to 23 on the middle and 24 to 35 on the inner; the spindle at the centre; the disk head on the end of the arm sits over the inner track; the surface rotates counter-clockwise"></svg></div>
+<figcaption><b>Figure 1.</b> The book's three-track disk. Platters spin around the <b>spindle</b> at a fixed rate; each surface has concentric <b>tracks</b> of sectors; one <b>head</b> per surface, on a shared <b>arm</b>, reads and writes. Reaching sector 11 from here means a <b>seek</b> to the outer track, then waiting for sector 11 to rotate under the head.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c37-if-s">The interface</a>
+<a href="#c37-geo2-s">Basic geometry</a>
+<a href="#c37-model-s">A simple disk model</a>
+<a href="#c37-time-s">I/O time</a>
+<a href="#c37-sched-s">Disk scheduling</a>
+<a href="#c37-other-s">Other scheduling issues</a>
+</nav>
+
+<h2 id="c37-if-s">The interface</h2>
+<p class="sub">An array of sectors, and an unwritten contract.</p>
+<p>The crux: <b>how do modern drives store and access data, what is the interface, and how does scheduling improve performance?</b> A drive is an array of <i>n</i> 512-byte sectors, numbered 0 to <i>n</i> − 1: the drive's address space. File systems often read and write 4 KB or more at a time, but the only atomicity manufacturers guarantee is for a single 512-byte write. A power loss mid-request can leave a <b>torn write</b>. Clients also rely on an "unwritten contract": blocks close together in the address space are faster to access one after another than distant ones, and sequential access is the fastest of all.</p>
+
+<h2 id="c37-geo2-s">Basic geometry</h2>
+<p class="sub">Platters, surfaces, tracks, heads.</p>
+<p>A <b>platter</b> is a hard disk, often aluminium, coated with a thin magnetic layer that keeps bits without power. Each platter has two <b>surfaces</b>. All platters turn together on the <b>spindle</b>, driven by a motor at a constant speed, typically 7,200 to 15,000 rotations per minute. At 10,000 RPM one rotation takes about 6 ms. Data lies in concentric <b>tracks</b>, with hundreds of them across the width of a human hair. A <b>disk head</b> per surface, on a single <b>disk arm</b>, senses or changes the magnetic patterns.</p>
+
+<h2 id="c37-model-s">A simple disk drive</h2>
+<p class="sub">Rotation, seek, transfer; plus skew, zones and caches.</p>
+<p>On a single track, a request just waits for its sector to rotate under the head. That's <b>rotational delay</b>: with full rotation time R, from sector 6 to sector 0 waits R/2, and sector 5 waits almost all of R. With several tracks, the arm must first <b>seek</b>. A seek has phases: acceleration, coasting at full speed, deceleration, and <b>settling</b> onto the exact track, which alone can take 0.5 to 2 ms. During a seek the platter keeps turning, so in the example the head arrives just as sector 9 passes and waits only briefly for sector 11. Then comes the <b>transfer</b>. In total: seek, rotate, transfer.</p>
+<ul>
+<li><b>Track skew</b>: switching to the next track takes time, so sector numbering is offset from track to track. Then a sequential read crossing a track boundary doesn't just miss the next block and wait a full rotation.</li>
+<li><b>Multi-zoned</b> drives: outer tracks are longer, so outer zones hold more sectors per track than inner ones.</li>
+<li><b>Track buffer</b> (cache): 8 or 16 MB of memory, so the drive can read a whole track and answer later requests from it. For writes, <b>write-back</b> caching (immediate reporting) acknowledges once the data is in memory. That looks faster, but it can break ordering that file systems rely on. <b>Write-through</b> acknowledges only once the data is on the surface.</li>
+</ul>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c37-skew" role="img" aria-label="Track skew: the middle track's numbering is offset by two sectors relative to the outer track, so that after reading sector 11 and moving the head inward, sector 12 arrives under the head just as the head settles instead of having just passed"></svg></div>
+<figcaption><b>Figure 2.</b> Track skew, as in the book's example. Shifting each track's numbering by the head-switch time means sequential reads cross tracks without losing a rotation.</figcaption>
+</figure>
+
+<h2 id="c37-time-s">I/O time: doing the math</h2>
+<p class="sub">T = seek + rotation + transfer, and random is terrible.</p>
+<p>T<sub>I/O</sub> = T<sub>seek</sub> + T<sub>rotation</sub> + T<sub>transfer</sub>, and the rate R<sub>I/O</sub> = size ÷ T<sub>I/O</sub>. The book compares two Seagate drives. The <b>Cheetah 15K.5</b> is a 300 GB SCSI "performance" drive at 15,000 RPM, with a 4 ms average seek and 125 MB/s peak transfer. The <b>Barracuda</b> is a 1 TB SATA "capacity" drive at 7,200 RPM, with a 9 ms seek and 105 MB/s. For random 4 KB reads, the Cheetah needs 4 ms of seek, 2 ms of rotation (half of a 4 ms rotation) and about 30 µs of transfer: roughly 6 ms, or 0.66 MB/s. The Barracuda manages about 13.2 ms, or 0.31 MB/s. For a sequential 100 MB read, there's one seek and rotation, then a long transfer, giving nearly the peak rate.</p>
+<figure class="panel">
+<div class="ctl">
+<span class="grp-b" role="group" aria-label="Drive"><button class="btn" data-c37d="ch" aria-pressed="true">Cheetah 15K.5</button><button class="btn" data-c37d="ba" aria-pressed="false">Barracuda</button></span>
+<label>Request size <input type="range" id="c37-sz" min="0" max="10" value="0"> <output id="c37-szv">4 KB</output></label>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c37-io" role="img" aria-label="Breakdown of one I/O on the chosen drive into seek, rotation and transfer time, and the resulting throughput, compared with the drive's peak sequential rate on a log scale"></svg></div>
+<p class="log" id="c37-iolog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> One request = one seek + half a rotation + transfer. At 4 KB, positioning dominates and throughput is under 1 MB/s. Only at many megabytes does the transfer dominate and throughput approach the peak. Random against sequential differs by about 200 times on the Cheetah and over 300 times on the Barracuda.</figcaption>
+</figure>
+<p>The authors' tip: <b>use disks sequentially</b>, or at least in large chunks. Random small I/O makes performance, and users, suffer. And high-end performance drives are far faster than capacity drives, which is why people pay top dollar for one and as little as possible for the other. Two further asides. <b>Dimensional analysis</b>, setting up units so they cancel, turns questions like "how many ms per rotation at 10K RPM?" (6 ms) into routine arithmetic. And the oft-quoted <b>average seek is one-third of a full seek</b> because the average distance between two random tracks on a disk is a third of its width.</p>
+
+<h2 id="c37-sched-s">Disk scheduling</h2>
+<p class="sub">Approximate shortest-job-first using known positioning costs.</p>
+<p>Unlike CPU jobs, a disk request's cost can be estimated from seek and rotation, so the disk scheduler can approximate <b>SJF</b>. <b>SSTF</b> (shortest seek time first) serves the request on the nearest track. The OS doesn't know the geometry, but <b>nearest block first</b> (NBF) works on block addresses. SSTF can <b>starve</b> far-away requests if nearby ones keep arriving. The crux: <b>how can SSTF-like scheduling avoid starvation?</b> <b>SCAN</b> sweeps back and forth across the disk, serving requests in track order, and a request for a track already passed on this sweep waits for the next one. <b>F-SCAN</b> freezes the queue during a sweep. <b>C-SCAN</b> sweeps in only one direction and then resets, which is fairer to the edges, since SCAN passes the middle twice as often. SCAN is the <b>elevator algorithm</b>: an elevator going down from 10 doesn't turn back up to 4 because 4 is closer than 1, which, the authors note, prevents fights in elevators as well as starvation in disks.</p>
+<p>These still ignore rotation. The crux: <b>how can scheduling account for rotation as well as seek?</b> <b>SPTF</b> (shortest positioning time first, also SATF) picks whichever request needs the least seek <i>plus</i> rotation. With the head on sector 30, should it serve 16 on the middle track or 8 on the outer one? The authors' tip, <b>Livny's Law</b>: it always depends. Here it depends on how seek time compares with rotation. On modern drives the two are comparable, so SPTF helps. But the OS doesn't know track boundaries or the head's rotational position, so SPTF usually runs inside the drive.</p>
+<figure class="panel">
+<div class="ctl">
+<span class="grp-b" role="group" aria-label="Policy"><button class="btn" data-c37p="fifo" aria-pressed="true">FIFO</button><button class="btn" data-c37p="sstf" aria-pressed="false">SSTF</button><button class="btn" data-c37p="scan" aria-pressed="false">SCAN</button><button class="btn" data-c37p="cscan" aria-pressed="false">C-SCAN</button><button class="btn" data-c37p="sptf" aria-pressed="false">SPTF</button></span>
+<label>Seek time per track <input type="range" id="c37-seek" min="1" max="12" value="6"> <output id="c37-seekv">6</output></label>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c37-sched" role="img" aria-label="The three-track disk with the head over sector 30 and pending requests marked with their service order under the chosen policy, plus the time spent seeking, rotating and transferring for each"></svg></div>
+<p class="log" id="c37-slog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Scheduling seven requests on the three-track disk, starting at sector 30. Time is in sector-times: a full rotation is 12. Seek time per track is adjustable. FIFO wastes the most time seeking. SSTF and the SCAN family cut seeking, but ignore rotation. SPTF counts both, taking whichever request will arrive under the head soonest, and is the best or close to it at every setting. Being greedy, it isn't guaranteed optimal: with very cheap seeks, a SCAN sweep happens to edge it out here.</figcaption>
+</figure>
+
+<h2 id="c37-other-s">Other scheduling issues</h2>
+<p class="sub">Where scheduling happens, merging, and anticipation.</p>
+<p>Older OSes did all the scheduling themselves. Modern drives accept many outstanding requests and know their exact geometry and head position, so the OS picks a good batch (say 16) and the drive orders them with SPTF. The OS still <b>merges</b> requests: reads of blocks 33, 8 and 34 become a two-block read of 33–34 plus 8, which cuts request overhead. And how long should the OS wait before issuing I/O? Issuing immediately is <b>work-conserving</b>. <b>Anticipatory scheduling</b> research showed that waiting briefly (<b>non-work-conserving</b>) can pay off if a better request arrives. Linux implements the idea.</p>
+<p>That's a functional model of a disk; the remarkable physics, electronics and materials science behind real drives belong to another major, the authors suggest. Next comes building systems on top of these devices.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>A disk is an array of 512-byte sectors; only single-sector writes are atomic, and near or sequential access is fast (the unwritten contract).</li>
+<li>Geometry: platters on a spindle (7,200 to 15,000 RPM), concentric tracks, one head per surface on a shared arm.</li>
+<li>I/O time = seek + rotational delay + transfer. Small random I/O gets under 1 MB/s; sequential I/O nears 100+ MB/s.</li>
+<li>Track skew, multi-zone layouts and track-buffer caches (write-back versus write-through) refine the model.</li>
+<li>Scheduling: SSTF/NBF can starve; SCAN, F-SCAN and C-SCAN (the elevator) avoid that; SPTF also counts rotation and runs inside the drive.</li>
+<li>The OS merges requests and may wait briefly (anticipatory scheduling) for better ones.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../redundant-arrays-of-inexpensive-disks-raids/">Chapter 38: RAID</a>: many disks made to look like one faster, larger, more reliable disk.</p>
+<footer class="chapter-source">A standalone summary of Chapter 37 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figures 3 and 4 are interactive; Figure 4 uses a simplified timing model.</footer>

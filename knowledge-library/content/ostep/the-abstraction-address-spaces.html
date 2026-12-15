@@ -1,0 +1,82 @@
+<header class="reading-title">
+<p class="kick">Part I · Virtualization · Chapter 13 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 13</span>The abstraction: address spaces</h1>
+<p class="lead">Memory gets the same treatment as the CPU: the OS gives each running program the illusion of a large, private <b>address space</b> that starts at zero and holds its code, heap and stack, even though many programs actually share one physical memory at scattered locations. This chapter tells how that need arose and states the goals of a virtual memory system: <b>transparency</b>, <b>efficiency</b> and <b>protection</b>.</p>
+<p class="meta">About 9 minutes to read · 4 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c13-as" role="img" aria-label="A 16 KB address space: program code in the first kilobyte, the heap right after it growing downward, a large free region, and the stack at the bottom growing upward"></svg></div>
+<figcaption><b>Figure 1.</b> The address space, the program's view of memory. Code is fixed in size, so it goes at the top. The heap and stack both grow, so they start at opposite ends and grow towards each other. This is a convention, not a law: once several threads share an address space, it no longer divides this neatly.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c13-dlg-s">The dialogues</a>
+<a href="#c13-hist-s">From one program to many</a>
+<a href="#c13-abs-s">The address space</a>
+<a href="#c13-goals-s">Goals</a>
+<a href="#c13-virt-s">Every address is virtual</a>
+</nav>
+
+<h2 id="c13-dlg-s">Two dialogues: looking back at the CPU, looking ahead to memory</h2>
+<p class="sub">A summary of the CPU half, and a warning about memory.</p>
+<p>The Student's summary of CPU virtualization is that the OS is <b>paranoid</b>. It sets up traps, timers and a restricted mode precisely so that no program can take over the machine. On the policy side, short jobs first is obviously sensible, MLFQ cleverly blends SJF and round robin, and the metrics are at odds, so there's no single "best" scheduler. Echoing Lampson, the Professor suggests the goal may be to avoid disaster rather than find the optimum.</p>
+<p>Then the Professor warns that virtualization isn't over: memory is the monster in the closet. The plan is to start simple (base and bounds) and build up through TLBs and multi-level page tables. The one fact to repeat until it sticks: <b>every address a user program generates is virtual</b>. Why bother? For ease of use (each program sees a big, contiguous space and never worries where to put a variable) and for isolation and protection (no errant program can read or overwrite another's memory).</p>
+
+<h2 id="c13-hist-s">From one program to many</h2>
+<p class="sub">Multiprogramming and time sharing put several programs in memory at once.</p>
+<p>Early machines offered almost no abstraction. The OS was a library of routines at physical address 0, and the single running program sat above it (from 64 KB, say) and used the rest. Users expected little.</p>
+<p>Machines were expensive, so <b>multiprogramming</b> followed: several processes ready at once, the OS switching between them (for example, when one did I/O) to keep the CPU busy. Then programmers tired of slow batch debugging cycles demanded interactivity, and <b>time sharing</b> arrived. A crude way to time-share memory would be to give one process all of it, then save the whole of memory to disk before running the next. Saving registers is fast; saving all of memory is hopelessly slow. So processes stay in memory together, each in its own region, and the OS switches between them. That makes <b>protection</b> essential: one process must not read, or worse write, another's memory.</p>
+<figure class="panel">
+<div class="ctl">
+<span class="grp-b" role="group" aria-label="Process"><button class="btn" data-c13p="A" aria-pressed="true">Process A</button><button class="btn" data-c13p="B" aria-pressed="false">Process B</button><button class="btn" data-c13p="C" aria-pressed="false">Process C</button></span>
+<label>Virtual address <input type="range" id="c13-va" min="0" max="63" value="0"> <output id="c13-vav">0 KB</output></label>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c13-map" role="img" aria-label="A 512 KB physical memory holding the OS at the bottom, processes A, B and C in separate 64 KB slots, and free space; a virtual address in the chosen process maps to a physical address inside its slot"></svg></div>
+<p class="log" id="c13-log" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Three processes sharing 512 KB of physical memory, after the book's figure. Each believes its memory starts at address 0. When process A loads from its virtual address 0, the access must actually go to physical 320 KB. Making that happen, quickly and safely, is the subject of the next several chapters.</figcaption>
+</figure>
+
+<h2 id="c13-abs-s">The address space</h2>
+<p class="sub">The program's view: code, heap, stack.</p>
+<p>The <b>address space</b> is the running program's view of memory, and it contains all of the program's memory state. The <b>code</b> (its instructions) must live somewhere. The <b>stack</b> tracks where the program is in its chain of function calls and holds local variables, parameters and return values. The <b>heap</b> holds dynamically allocated, user-managed memory: what <code>malloc()</code> returns in C, or <code>new</code> in C++ or Java. There are other things too, such as statically initialized variables, but code, stack and heap are the main three.</p>
+<p>The book's tiny 16 KB example (small, because simple math is better) puts code in the first kilobyte, the heap from 1 KB growing down, and the stack from 16 KB growing up. Of course the program isn't really at physical addresses 0 to 16 KB; it's loaded wherever the OS chose. The crux: <b>how can the OS build this abstraction of a private, potentially large address space for many processes on top of one shared physical memory?</b> When it does, we say the OS is <b>virtualizing memory</b>.</p>
+
+<h2 id="c13-goals-s">Goals of a virtual memory system</h2>
+<p class="sub">Do it invisibly, cheaply and safely.</p>
+<div class="trio">
+<div><b>Transparency</b>The program shouldn't notice memory is virtualized. It behaves as if it had private physical memory. ("Transparent" here means invisible, the opposite of the everyday sense of open to view, as the authors joke.)</div>
+<div><b>Efficiency</b>In time (programs shouldn't run much slower) and in space (the bookkeeping structures shouldn't eat much memory). This needs hardware help such as TLBs.</div>
+<div><b>Protection</b>No load, store or instruction fetch may touch another process's memory or the OS's. That yields <b>isolation</b>: each process runs in its own cocoon.</div>
+</div>
+<p>The authors' tip, the <b>principle of isolation</b>: if two entities are properly isolated, one can fail without affecting the other. Some systems isolate parts of the OS from each other too; such <b>microkernels</b> may be more reliable than monolithic kernels.</p>
+
+<h2 id="c13-virt-s">Every address you see is virtual</h2>
+<p class="sub">Print a pointer and you're looking at the illusion.</p>
+<p>Any address a user-level programmer can see is virtual: a printed pointer, the location of <code>main()</code>, the address of a local variable. Only the OS and hardware know where things really are. The book prints three addresses on a 64-bit Mac: code comes first, the heap shortly after, and the stack at the far end of the huge virtual space.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c13-print" role="img" aria-label="A long bar representing a 64-bit virtual address space, not to scale: the code address and heap address sit close together near the low end, and the stack address sits near the top, far away"></svg></div>
+<figcaption><b>Figure 3.</b> Where the book's printed addresses fall (not to scale). Code and heap sit within a few hundred kilobytes of each other near the low end; the stack is near the top of the user range, about 140 terabytes away. All three are virtual: the hardware and OS translate each one on every access.</figcaption>
+</figure>
+<p>The coming chapters build the machinery bottom-up: first the low-level mechanisms with their hardware support, then the policies, such as how to manage free space and which pages to evict when memory runs short. The authors promise that if you make it through virtual memory, you'll make it through the book.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c13-road" role="img" aria-label="Roadmap of the memory chapters: memory API, address translation with base and bounds, segmentation, free-space management, paging, TLBs, smaller page tables, swapping mechanisms, swapping policies, and a complete system, VAX/VMS"></svg></div>
+<figcaption><b>Figure 4.</b> The road through memory virtualization. Each mechanism fixes a weakness of the one before; the last chapter shows a complete real system.</figcaption>
+</figure>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Keeping many processes in memory at once (for multiprogramming and time sharing) made protection essential.</li>
+<li>An address space is the program's view of memory: code, heap (growing one way) and stack (growing the other).</li>
+<li>Virtualizing memory means translating each virtual address to wherever the data physically is.</li>
+<li>Goals: transparency (invisible), efficiency (fast and compact, with hardware help), protection (isolation).</li>
+<li>Every address a user program can see or print is virtual.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../interlude-memory-api/">Chapter 14: Memory API</a>: malloc, free, and the many ways to misuse them.</p>
+<footer class="chapter-source">A standalone summary of Chapter 13 (with the summary dialogue on CPU virtualization, Chapter 11, and the dialogue on memory virtualization, Chapter 12) of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 2 is interactive.</footer>

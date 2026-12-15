@@ -1,0 +1,101 @@
+<header class="reading-title">
+<p class="kick">Part II · Graph algorithms · Chapter 14 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 14</span>Tree algorithms</h1>
+<p class="lead">A tree is a connected graph with no cycles: n nodes, n − 1 edges and exactly one path between any two nodes. That uniqueness makes trees far easier than general graphs. A DFS needs only to remember where it came from, and many questions become dynamic programming over subtrees, solved in O(n). Laaksonen works through subtree sizes, the diameter (two ways), the longest path from every node, and the three classic orders for walking a binary tree.</p>
+<p class="meta">About 13 minutes to read · 5 figures, 3 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Value shown"><button class="btn" data-c14v="size" aria-pressed="true">Subtree size</button><button class="btn" data-c14v="leaf" aria-pressed="false">Longest path down</button><button class="btn" data-c14v="max" aria-pressed="false">Longest path with this top</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-dp" role="img" aria-label="A tree rooted at node 1 with a value computed for each node from its children" viewBox="0 0 680 290"></svg></div>
+<p class="log" id="c14-dlog" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> Dynamic programming on a rooted tree: each node's value is computed from its children's values in one DFS, O(n) in total. Subtree size is 1 plus the children's sizes. "Longest path down" is 1 plus the deepest child. "Longest path with this top" adds the two deepest children plus 2. Its maximum over all nodes (red) is the tree's diameter.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c14-terms">Trees and rooted trees</a>
+<a href="#c14-trav">Traversal and DP</a>
+<a href="#c14-diam-s">Diameter</a>
+<a href="#c14-all-s">All longest paths</a>
+<a href="#c14-bin">Binary trees</a>
+</nav>
+
+<h2 id="c14-terms">Trees, leaves, roots and subtrees</h2>
+<p class="sub">Any node can be the root, and every node roots its own subtree.</p>
+<p>A <b>tree</b> is connected and acyclic, with n nodes and n − 1 edges. Removing any edge splits it into two components; adding any edge creates a cycle; between any two nodes there is exactly one path. <b>Leaves</b> are nodes of degree 1.</p>
+<p>In a <b>rooted tree</b> one node is chosen as the <b>root</b> and everything else hangs below it. A node's lower neighbours are its <b>children</b>, and its upper neighbour is its <b>parent</b>; every node except the root has exactly one parent. The structure is recursive: each node is the root of a <b>subtree</b> consisting of itself and its children's subtrees. That recursive shape is what makes tree DP work.</p>
+
+<h2 id="c14-trav">Traversal: remember where you came from</h2>
+<p class="sub">No visited array needed.</p>
+<p>Tree traversal is simpler than general graph traversal: there are no cycles, so the only way to revisit a node is to walk straight back along the edge you arrived by. The standard DFS therefore carries the previous node instead of a visited array, and skips it:</p>
+<div class="pre"><pre tabindex="0"><code><span class="k">void</span> dfs(<span class="k">int</span> v, <span class="k">int</span> from) {          <span class="c">// call dfs(root, 0)</span>
+    sz[v] = 1;
+    <span class="k">for</span> (<span class="k">int</span> u : adj[v]) {
+        <span class="k">if</span> (u == from) <span class="k">continue</span>;
+        dfs(u, v);
+        sz[v] += sz[u];                  <span class="c">// children are finished first</span>
+    }
+}</code></pre></div>
+<p>The book's first <b>tree DP</b> computes exactly this: count[v], the number of nodes in v's subtree, is 1 plus its children's counts, filled in as each child's recursion returns. The same pattern gives the height of each subtree, sums of values below each node, and much more, always in O(n).</p>
+
+<h2 id="c14-diam-s">The diameter: the longest path in the tree</h2>
+<p class="sub">Two O(n) methods: a DP, or two searches.</p>
+<p>The <b>diameter</b> is the maximum length (in edges) of a path between two nodes. There may be several paths of that length.</p>
+<h3>Method 1: every path has a highest point</h3>
+<p>Root the tree anywhere, a good general first move for tree problems. Every path then has a unique <b>highest node</b>, the one closest to the root. For each node x compute two values: toLeaf(x), the longest path from x down to a leaf (1 + the largest toLeaf among its children, or 0 for a leaf), and maxLength(x), the longest path whose highest point is x. A path topped at x goes down into at most two different children, so maxLength(x) = toLeaf(a) + toLeaf(b) + 2 for the two children with the largest toLeaf (or toLeaf(a) + 1 with only one child). The diameter is the largest maxLength over all nodes. Figure 1 shows both values.</p>
+<h3>Method 2: two searches</h3>
+<p>Start anywhere, at a node a, and find the farthest node from it; call it b. Then find the farthest node from b; call it c. The distance from b to c is the diameter. Two DFS or BFS runs, O(n).</p>
+<figure class="panel">
+<div class="ctl"><span data-appearance="control-label">Start from node a =</span><span class="grp-b" id="c14-starts" role="group" aria-label="Start node"></span><span class="grp-b"><button class="btn go" id="c14-dstep">Next search ▸</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-diam" role="img" aria-label="A tree showing distances from the current search's start node; the farthest node is marked, and after the second search the diameter path is highlighted" viewBox="0 0 680 270"></svg></div>
+<p class="log" id="c14-dmlog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> The two-search diameter method. Whichever start node a you pick, the farthest node b is an endpoint of some longest path, and the farthest node from b, c, is the other endpoint. The numbers are distances from the current search's start. This tree's diameter is 4.</figcaption>
+</figure>
+<p><b>Why it works.</b> Laaksonen's argument: draw the tree with one longest path laid out horizontally and everything else hanging from it. The path from a joins that horizontal line at some node x. The farthest node from a must be at least as far from x as both ends of the diameter. Otherwise the diameter could be made longer, so b is a valid endpoint, and a search from b then finds the other end.</p>
+
+<h2 id="c14-all-s">The longest path starting at every node</h2>
+<p class="sub">Down through a child, or up through the parent.</p>
+<p>A generalisation: for every node x, find maxLength(x), the longest path that <i>starts</i> at x. The largest of these is the diameter. In the book's 6-node example the values are 2, 2, 3, 3, 3, 3; for instance, from node 4 the path 4 → 1 → 2 → 6 has length 3.</p>
+<p>Root the tree. The longest path from x either heads down through one of its children, which the usual DP computes, or goes up through its parent p. The obvious guess for the second case is "1 + the longest path from p", but that path might come straight back down through x. The fix: for each node keep its <b>two</b> best downward lengths in different directions, maxLength1 and maxLength2. If p's best path goes through x, the upward length for x is maxLength2(p) + 1; otherwise maxLength1(p) + 1. A second DFS, from the root downwards, pushes these upward values to the children. Two passes, O(n). This "compute down, then push up" pattern is known as <b>rerooting</b>.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-all" role="img" aria-label="A six-node tree rooted at 1 with each node's longest downward path and longest overall path; node 3's longest path goes up through node 1 and down to node 5 or 6" viewBox="0 0 680 262"></svg></div>
+<figcaption><b>Figure 3.</b> The book's example rooted at node 1. "down" is the best path into the node's own subtree; "best" also considers going up through the parent. Node 3 is a leaf (down = 0), but its best path climbs to 1 and then descends 1 → 2 → 6, for length 3 (red). Node 1's best path runs through child 2, so a node that is itself on that path must use node 1's second-best direction instead.</figcaption>
+</figure>
+
+<h2 id="c14-bin">Binary trees and their three orders</h2>
+<p class="sub">Pre-order, in-order, post-order; which pairs determine the tree.</p>
+<p>A <b>binary tree</b> is a rooted tree in which each node has a left and a right subtree, either of which may be empty, so every node has 0, 1 or 2 children. Walking it recursively gives three natural orders, depending on when the node itself is processed relative to its subtrees:</p>
+<ul>
+<li><b>Pre-order:</b> node, then left subtree, then right subtree.</li>
+<li><b>In-order:</b> left subtree, node, right subtree. For a binary search tree this lists the keys in sorted order.</li>
+<li><b>Post-order:</b> left subtree, right subtree, then node.</li>
+</ul>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Order"><button class="btn" data-c14o="pre" aria-pressed="true">Pre-order</button><button class="btn" data-c14o="in" aria-pressed="false">In-order</button><button class="btn" data-c14o="post" aria-pressed="false">Post-order</button></span><span class="grp-b"><button class="btn go" id="c14-ostep">Step ▸</button><button class="btn" id="c14-oall">All</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-bt" role="img" aria-label="A binary tree of seven nodes and the sequence produced by the chosen traversal order so far" viewBox="0 0 680 340"></svg></div>
+<p class="log" id="c14-olog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> The book's binary tree. Pre-order gives 1, 2, 4, 5, 6, 3, 7; in-order gives 4, 2, 6, 5, 1, 3, 7; post-order gives 4, 6, 5, 2, 7, 3, 1. Step through to see each order arise from the same recursion with the "process node" line moved.</figcaption>
+</figure>
+<p><b>Reconstructing a tree.</b> Pre-order plus in-order pins the tree down exactly. The first pre-order element is the root; its position in the in-order sequence splits the rest into left and right subtrees; recurse. Post-order plus in-order works the same way, with the root at the end. But pre-order plus post-order is <i>not</i> enough. A root with a single child has pre-order [1, 2] and post-order [2, 1] whether that child is on the left or the right.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-amb" role="img" aria-label="Two different binary trees, node 2 as left child of 1 and node 2 as right child of 1, which share the same pre-order and post-order" viewBox="0 0 680 220"></svg></div>
+<figcaption><b>Figure 5.</b> Two different binary trees with identical pre-order [1, 2] and post-order [2, 1]. Without the in-order, which would be [2, 1] for the left tree and [1, 2] for the right, you can't tell them apart.</figcaption>
+</figure>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>A tree has n − 1 edges and a unique path between any two nodes; tree DFS just skips the node it came from.</li>
+<li>Tree DP: compute each node's value from its children's after recursing. Subtree sizes, heights and sums are all O(n).</li>
+<li>Diameter: max over nodes of (two deepest child depths + 2), or two searches (farthest from anywhere, then farthest from that).</li>
+<li>Longest path from every node: down via children, up via the parent using its best or second-best direction (rerooting).</li>
+<li>Binary tree orders: pre (node first), in (node between), post (node last). Pre or post plus in-order determines the tree; pre plus post doesn't.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../spanning-trees/">Chapter 15: Spanning trees</a>, the cheapest way to connect every node, with Kruskal, Prim and union-find.</p>
+<footer class="chapter-source">A standalone summary of Chapter 14 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams and original code examples. Figures 1, 2 and 4 are interactive.</footer>

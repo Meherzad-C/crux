@@ -1,0 +1,92 @@
+<header class="reading-title">
+<p class="kick">Part II · Concurrency · Chapter 32 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 32</span>Common concurrency problems</h1>
+<p class="lead">What goes wrong in real concurrent code? A study of MySQL, Apache, Mozilla and OpenOffice found 105 concurrency bugs. 74 were not deadlocks, and nearly all of those were <b>atomicity violations</b> or <b>order violations</b>, usually easy to fix with a lock or a condition variable. The other 31 were <b>deadlocks</b>, which need four conditions at once. Removing any one condition prevents deadlock. Other options are scheduling around it, or detecting it and recovering.</p>
+<p class="meta">About 14 minutes to read · 5 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c32-study" role="img" aria-label="Bar chart of concurrency bugs found by Lu and colleagues: MySQL 14 non-deadlock and 9 deadlock; Apache 13 and 4; Mozilla 41 and 16; OpenOffice 6 and 2; in total 74 non-deadlock and 31 deadlock bugs"></svg></div>
+<figcaption><b>Figure 1.</b> Lu and colleagues' bug study, as summarised in the book: 105 fixed concurrency bugs from four mature applications, about 70% of them not deadlocks.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c32-kind-s">What types of bugs exist?</a>
+<a href="#c32-nd-s">Non-deadlock bugs</a>
+<a href="#c32-dl-s">Deadlock</a>
+<a href="#c32-prev-s">Prevention</a>
+<a href="#c32-avoid-s">Avoidance and detection</a>
+</nav>
+
+<h2 id="c32-kind-s">What types of bugs exist?</h2>
+<p class="sub">Learn the common patterns.</p>
+<p>Early research focused on deadlock; more recent work studies everything else. The crux: <b>concurrency bugs come in common patterns, and knowing which to look out for is the first step to robust code.</b> The book draws on Lu and colleagues' study of bugs that developers found and fixed: Mozilla had nearly 60, OpenOffice only 8.</p>
+
+<h2 id="c32-nd-s">Non-deadlock bugs</h2>
+<p class="sub">Atomicity and order violations: 97% of them.</p>
+<p>An <b>atomicity violation</b> (from MySQL): thread 1 checks that <code>thd-&gt;proc_info</code> is non-NULL and then passes it to <code>fputs</code>; thread 2 sets it to NULL. If thread 1 is interrupted between the check and the use, it dereferences NULL and crashes. Lu's definition: a code region meant to be atomic isn't treated as atomic during execution. The fix: a lock around every access to the field, here <code>proc_info_lock</code>, in both threads and anywhere else that touches it.</p>
+<p>An <b>order violation</b> (from Mozilla): thread 1 initialises <code>mThread</code> by creating a thread; thread 2 uses <code>mThread-&gt;State</code>, assuming initialisation has already happened. If thread 2 runs first, it dereferences NULL (or worse, garbage). Lu's definition: two accesses that must happen in a given order aren't forced to. The fix is to enforce the order with a lock, a condition variable and a state variable (<code>mtInit</code>): the initialiser sets it and signals, and the user waits while it's 0.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c32-viol" role="img" aria-label="Two timelines. Atomicity violation: thread 1 checks proc_info is not NULL, thread 2 sets it to NULL, thread 1 calls fputs on NULL and crashes. Order violation: thread 2 runs and reads mThread's state before thread 1 has initialised mThread, and crashes on NULL"></svg></div>
+<figcaption><b>Figure 2.</b> The two patterns. In the first, a check and a use that belong together get split. In the second, an initialisation and a use run in the wrong order. The fixes: a lock around the pair, or a condition variable that enforces the order.</figcaption>
+</figure>
+<p>Together these two account for 97% of the non-deadlock bugs Lu found, so they're the patterns for programmers and automated checkers to target. Not every fix is that easy; some need deeper restructuring of code or data structures.</p>
+
+<h2 id="c32-dl-s">Deadlock</h2>
+<p class="sub">A cycle of waiting.</p>
+<p>Thread 1 holds L1 and wants L2; thread 2 holds L2 and wants L1. Neither can proceed. It happens only if a context switch lands between one thread's two acquisitions, so it's rare, which makes it nasty. The crux: <b>how should systems prevent, avoid, or detect and recover from deadlock, and is it a real problem today?</b> Grabbing locks in the same order fixes this toy case, but in large systems dependencies are complex: virtual memory may call the file system to page in a block, while the file system needs memory. <b>Encapsulation</b> hides lock orders too. Java's <code>Vector.AddAll</code> locks both vectors in some order, so <code>v1.AddAll(v2)</code> racing <code>v2.AddAll(v1)</code> can deadlock invisibly to the caller.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Lock order"><button class="btn" data-c32o="opp" aria-pressed="true">T2 locks in opposite order</button><button class="btn" data-c32o="same" aria-pressed="false">Both lock L1 then L2</button></span>
+<button class="btn" id="c32-t1">Run thread 1 step</button><button class="btn" id="c32-t2">Run thread 2 step</button><button class="btn" id="c32-bad">Unlucky schedule</button><button class="btn" id="c32-r">Reset</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c32-dead" role="img" aria-label="Resource graph for two threads and two locks: arrows from a lock to the thread holding it, and from a thread to the lock it is waiting for; a cycle, shown in red, means deadlock"></svg></div>
+<p class="log" id="c32-dlog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Each thread takes two locks, works, and releases them. Holds go from lock to thread; waits go from thread to lock. With opposite orders, the unlucky schedule (T1 takes L1, then T2 takes L2) closes a cycle: deadlock. With one global order, every schedule finishes, because a cycle can never form.</figcaption>
+</figure>
+<p>Deadlock needs <b>four conditions</b> at once (Coffman and colleagues):</p>
+<ul>
+<li><b>Mutual exclusion</b>: threads claim exclusive control of resources, such as locks.</li>
+<li><b>Hold-and-wait</b>: threads hold some resources while waiting for others.</li>
+<li><b>No preemption</b>: held resources can't be forcibly taken away.</li>
+<li><b>Circular wait</b>: a cycle of threads, each holding something the next one wants.</li>
+</ul>
+
+<h2 id="c32-prev-s">Prevention: break one condition</h2>
+<p class="sub">Ordering, all-at-once, trylock, or no locks at all.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c32-cond" role="img" aria-label="The four deadlock conditions, each paired with the prevention technique that removes it and its cost: circular wait by lock ordering; hold-and-wait by acquiring all locks at once under a global prevention lock; no preemption by trylock and backing off; mutual exclusion by wait-free structures built with compare-and-swap"></svg></div>
+<figcaption><b>Figure 4.</b> One technique per condition, with its catch. Lock ordering is by far the most practical, but every technique depends on discipline. One careless programmer can bring back the "D word".</figcaption>
+</figure>
+<ul>
+<li><b>Circular wait → lock ordering.</b> A <b>total order</b> (always L1 before L2) makes a cycle impossible. Large systems use a <b>partial order</b>: Linux's memory-mapping code documents ten groups of ordering rules at the top of the file. Ordering is only a convention and needs deep knowledge of the code. The authors' tip: when a function must take two locks passed as arguments, order them <b>by address</b>, high to low or low to high, so that do_something(L1, L2) and do_something(L2, L1) agree.</li>
+<li><b>Hold-and-wait → take all locks at once</b>, inside a global <i>prevention</i> lock, so no switch can happen mid-acquisition. Encapsulation fights this, since you must know every lock in advance, and grabbing locks early reduces concurrency.</li>
+<li><b>No preemption → trylock and back off.</b> Take L1, try L2; if that fails, release L1 and start over. Any order is then safe, but <b>livelock</b> is possible: two threads endlessly retrying without progress. Adding a random delay before retrying helps. And any resources acquired along the way (memory, say) must be released on the retry path.</li>
+<li><b>Mutual exclusion → wait-free structures.</b> Herlihy showed that powerful instructions can replace locks entirely. To add atomically, read the old value and compare-and-swap in old + amount, retrying if someone changed it. To insert at a list head, point the new node at the current head and CAS it in, retrying if another thread won. No locks, so no deadlock, though livelock is still possible. A full wait-free list with delete and lookup is hard; there's a rich literature.</li>
+</ul>
+
+<h2 id="c32-avoid-s">Avoidance via scheduling, and detect-and-recover</h2>
+<p class="sub">Global knowledge, or a reboot now and then.</p>
+<p><b>Avoidance</b> uses global knowledge of which locks each thread may take to schedule threads so deadlock can't happen. With two CPUs, if T1 and T2 both take L1 and L2, T3 takes only L2 and T4 takes none, a scheduler just never runs T1 and T2 at the same time. With heavier contention (T1, T2 and T3 all needing both locks), it must run all three on one CPU, which is safe but much slower. Dijkstra's <b>Banker's Algorithm</b> is the famous example. Such schemes suit embedded systems where every task and lock is known in advance; they aren't general-purpose.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c32-sched" role="img" aria-label="Two deadlock-avoiding schedules on two CPUs. Light contention: CPU 1 runs T3 then T4, CPU 2 runs T1 then T2, so T1 and T2 never overlap. Heavy contention: CPU 1 runs only T4 while CPU 2 runs T1, T2 and T3 one after another, taking much longer"></svg></div>
+<figcaption><b>Figure 5.</b> Scheduling to avoid deadlock, after the book's two contention tables. Safety costs concurrency: with heavy contention, three threads are serialised on one CPU.</figcaption>
+</figure>
+<p><b>Detect and recover</b>: let deadlocks happen occasionally, then fix them. If an OS froze once a year, you'd reboot it and carry on. The authors' tip, <b>Tom West's Law</b>: not everything worth doing is worth doing well. If something bad is rare and cheap, don't spend much to prevent it, unless you're building a space shuttle. Many databases run a periodic detector that builds a resource graph and looks for cycles. When it finds one, the system restarts, sometimes with a human's help to repair data structures first.</p>
+<p>In practice, the best defence is care: define a lock acquisition order and prevent deadlock from the start. Wait-free structures are promising and are appearing in widely used libraries and critical systems such as Linux, but they're limited in generality and hard to build. Perhaps the best answer is new programming models: MapReduce, for example, lets programmers write parallel computations with no locks at all.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Most concurrency bugs aren't deadlocks: 97% of the rest are atomicity violations (fix: a lock) or order violations (fix: a condition variable plus state).</li>
+<li>Deadlock needs mutual exclusion, hold-and-wait, no preemption and circular wait; remove any one and it's prevented.</li>
+<li>Lock ordering (total, partial, or by address) is the practical prevention; trylock risks livelock; wait-free CAS structures avoid locks altogether.</li>
+<li>Avoidance by scheduling (the Banker's Algorithm) needs global knowledge and costs concurrency.</li>
+<li>Detect and recover is fine for rare deadlocks (Tom West's Law); databases do it with cycle detection.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../event-based-concurrency-advanced/">Chapter 33: Event-based concurrency</a>: concurrency without threads.</p>
+<footer class="chapter-source">A standalone summary of Chapter 32 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 3 is interactive.</footer>

@@ -1,0 +1,90 @@
+<header class="reading-title">
+<p class="kick">Part I · Virtualization · Chapter 18 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 18</span>Paging: introduction</h1>
+<p class="lead">Variable-sized pieces fragment; fixed-sized pieces don't. <b>Paging</b> divides the address space into equal <b>pages</b> and physical memory into equal <b>page frames</b>, and keeps a per-process <b>page table</b> saying which frame holds each page. Translation swaps the virtual page number for a frame number and keeps the offset. It's flexible and simple to manage, but a naive version is too <b>big</b> (megabytes of table per process) and too <b>slow</b> (an extra memory access for every access). The next chapters fix both.</p>
+<p class="meta">About 13 minutes to read · 5 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c18-map" role="img" aria-label="A 64-byte address space of four 16-byte pages mapped into a 128-byte physical memory of eight frames: page 0 to frame 3, page 1 to frame 7, page 2 to frame 5, page 3 to frame 2; frame 0 is reserved for the OS and frames 1, 4 and 6 are free"></svg></div>
+<figcaption><b>Figure 1.</b> The book's tiny example. Four virtual pages land in any four free frames, in any order. The page table records VP 0 → PF 3, VP 1 → PF 7, VP 2 → PF 5, VP 3 → PF 2. Finding space is easy: take any free frames off a list.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c18-idea-s">Pages and frames</a>
+<a href="#c18-tx-s">Translating an address</a>
+<a href="#c18-where-s">Where page tables live</a>
+<a href="#c18-pte-s">What's in an entry</a>
+<a href="#c18-slow-s">Paging is slow</a>
+<a href="#c18-trace-s">A memory trace</a>
+</nav>
+
+<h2 id="c18-idea-s">Pages and frames</h2>
+<p class="sub">Chop space into fixed-size units.</p>
+<p>The OS solves space-management problems in one of two ways: chop the space into variable-sized pieces (as segmentation does, and it fragments), or into fixed-sized ones. Paging, which goes back to the Atlas, takes the second route. The address space is a sequence of <b>pages</b>; physical memory is an array of <b>page frames</b>, each able to hold one page. The crux: <b>how can memory be virtualized with pages, avoiding segmentation's problems, with minimal space and time overhead?</b></p>
+<p>The gains are <b>flexibility</b>, since nothing is assumed about how the heap and stack grow or how the space is used, and <b>simple free-space management</b>: placing a 64-byte, four-page address space means grabbing any four free frames. To record the placement, the OS keeps a <b>page table</b> per process (except for inverted page tables, which come later). Another process has its own page table, mapping its pages to different frames unless something is shared. For a sense of scale, the authors suggest that if a 32-bit address space were a tennis court, a 64-bit one would be about the size of Europe.</p>
+
+<h2 id="c18-tx-s">Translating an address</h2>
+<p class="sub">Virtual page number plus offset; replace the VPN with the PFN.</p>
+<p>Split the virtual address into a <b>virtual page number</b> (VPN) and an <b>offset</b> within the page. With a 64-byte space and 16-byte pages, an address has 6 bits: the top 2 select one of 4 pages and the low 4 select a byte within it. Virtual address 21 is binary 01 0101: VPN 1, offset 5. The page table maps VPN 1 to <b>physical frame number</b> (PFN, also called physical page number) 7, binary 111. Replace the VPN with the PFN and keep the offset unchanged: 111 0101 = physical 117.</p>
+<figure class="panel">
+<div class="ctl"><label>Virtual address <input type="range" id="c18-va" min="0" max="63" value="21"> <output id="c18-vav">21</output></label>
+<span class="grp-b" role="group" aria-label="Page 2 valid"><button class="btn" data-c18v="1" aria-pressed="true">VP 2 valid</button><button class="btn" data-c18v="0" aria-pressed="false">VP 2 invalid</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c18-tx" role="img" aria-label="The chosen 6-bit virtual address split into a 2-bit page number and 4-bit offset, the page-table row it selects, and the 7-bit physical address formed from the frame number and the unchanged offset"></svg></div>
+<p class="log" id="c18-log" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Paging translation on the tiny example. Slide through all 64 virtual addresses and watch only the top two bits change meaning: the offset is copied straight across. Mark page 2 invalid to see what an unused page does.</figcaption>
+</figure>
+
+<h2 id="c18-where-s">Where page tables live, and how big they get</h2>
+<p class="sub">Too large for on-chip registers, so they go in memory.</p>
+<p>Page tables are far bigger than a segment table. A 32-bit address with 4 KB pages splits into a 20-bit VPN and a 12-bit offset. 2<sup>20</sup> is about a million translations per process; at 4 bytes per <b>page-table entry</b> (PTE), that's 4 MB per process, and 400 MB for 100 processes. For 64-bit spaces it's too gruesome to contemplate.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c18-size" role="img" aria-label="A 32-bit virtual address split into a 20-bit virtual page number and a 12-bit offset; two to the twentieth entries times 4 bytes is 4 MB per process, and 400 MB for 100 processes"></svg></div>
+<figcaption><b>Figure 3.</b> Why a linear page table hurts: one entry for every possible page, used or not.</figcaption>
+</figure>
+<p>So page tables don't live in the MMU. They sit in memory, for now in the OS's physical memory (later they'll be in OS virtual memory, and can even be swapped to disk). The simplest organisation is a <b>linear page table</b>: an array indexed by VPN, each entry holding a PFN. Better data structures come in Chapter 20.</p>
+
+<h2 id="c18-pte-s">What's in a page-table entry</h2>
+<p class="sub">Valid, protection, present, dirty, reference bits, and the PFN.</p>
+<ul>
+<li><b>Valid bit</b>: is this translation valid at all? The unused middle of a sparse address space is marked invalid; touching it traps, and the OS will likely kill the process. Invalid pages need no frames, which is how paging supports sparse spaces.</li>
+<li><b>Protection bits</b>: may the page be read, written or executed?</li>
+<li><b>Present bit</b>: is the page in memory, or swapped out to disk (Chapter 21)?</li>
+<li><b>Dirty bit</b>: has the page been modified since it was brought in?</li>
+<li><b>Reference (accessed) bit</b>: has the page been used recently? This is useful when choosing what to evict.</li>
+</ul>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c18-x86" role="img" aria-label="A 32-bit x86 page-table entry: bits 31 to 12 hold the page frame number, then flags G, PAT, D (dirty), A (accessed), PCD, PWT, U/S (user or supervisor), R/W (read or write) and P (present)"></svg></div>
+<figcaption><b>Figure 4.</b> An x86 PTE. It has present, read/write, user/supervisor, accessed and dirty bits, four bits controlling hardware caching (PWT, PCD, PAT, G), and the frame number. Note there's no separate valid bit: x86 uses "present" for both meanings, and the OS tells them apart. Intel's manuals have the details, for readers with patience.</figcaption>
+</figure>
+
+<h2 id="c18-slow-s">Paging is slow, too</h2>
+<p class="sub">An extra memory reference on every reference.</p>
+<p>To load from virtual 21, the hardware first needs the PTE. A <b>page-table base register</b> holds the table's physical address. The hardware masks and shifts the address to get the VPN (mask 0x30, shift 4 here), computes the PTE's address as base + VPN × PTE size, and fetches the PTE. It checks the valid bit and the protection bits. Then it forms the physical address, PFN shifted left by the offset width OR'd with the offset, and finally does the real access. So <b>every</b> instruction fetch, load and store costs an extra memory access, slowing the process down by a factor of two or more. With tables too big and translation too slow, paging needs careful hardware and software design.</p>
+
+<h2 id="c18-trace-s">A memory trace</h2>
+<p class="sub">Initialising a 1000-element array, access by access.</p>
+<p>The book traces a loop that zeroes an array of 1000 ints. Compiled, it's four instructions at virtual 1024, 1028, 1032 and 1036: store zero at the array base plus 4 × i, increment i, compare i with 1000, branch back. Assume a 64 KB virtual space, 1 KB pages, and a linear page table at physical 1024. The code page (VPN 1) maps to frame 4. The array (virtual 40,000 to 44,000) covers VPNs 39–42, mapped to frames 7–10. Every iteration makes ten memory accesses: four instruction fetches, one array store, and five page-table lookups, one before each of those.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c18-trace" role="img" aria-label="Three stacked plots over the first 50 memory accesses: page-table reads alternating between physical 1028 and 1180, array writes climbing by 4 from physical 7232, and instruction fetches cycling through physical 4096 to 4108"></svg></div>
+<figcaption><b>Figure 5.</b> The first five iterations, recomputed from the book's assumptions. Half of all accesses are page-table reads. As the loop continues, array writes march up through the page and cross into VPN 40, so the page-table read moves from PTE 39 to PTE 40.</figcaption>
+</figure>
+<p>Even a few lines of C produce intricate memory behaviour, and the mechanisms ahead only add to it (the authors apologise, then admit they aren't really sorry). Paging avoids external fragmentation and supports sparse address spaces, but done carelessly it doubles memory traffic and fills memory with page tables.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Paging: fixed-size pages in the address space, fixed-size frames in physical memory. No external fragmentation, and simple allocation.</li>
+<li>A virtual address = VPN + offset. The per-process page table maps VPN → PFN; the offset is unchanged.</li>
+<li>PTEs carry valid, protection, present, dirty and reference bits plus the PFN.</li>
+<li>Linear page tables are huge: 4 MB per process for a 32-bit space with 4 KB pages.</li>
+<li>Each access needs an extra memory read for the PTE. Paging is slow without help.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../paging-faster-translations-tlbs/">Chapter 19: Translation lookaside buffers</a>: making translation fast.</p>
+<footer class="chapter-source">A standalone summary of Chapter 18 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 2 is interactive.</footer>

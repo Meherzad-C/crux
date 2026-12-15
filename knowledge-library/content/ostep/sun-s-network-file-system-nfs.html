@@ -1,0 +1,100 @@
+<header class="reading-title">
+<p class="kick">Part III · Persistence · Chapter 48 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 48</span>Sun's Network File System (NFS)</h1>
+<p class="lead">In a distributed file system, many clients reach files on a server's disks through a <b>client-side file system</b> that speaks a protocol to a <b>file server</b>. Sun's NFS published that protocol openly, which created a whole market of compatible servers. NFSv2's goal was <b>fast, simple crash recovery</b>, achieved with a <b>stateless</b> protocol. Each request carries a <b>file handle</b> and everything else needed, and most operations are <b>idempotent</b>, so clients just retry. Client caching then raises the <b>cache consistency</b> problem, which NFS patches with flush-on-close and attribute checks.</p>
+<p class="meta">About 14 minutes to read · 5 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c48-arch" role="img" aria-label="Three client machines, each with applications over a client-side file system and a cache, connected over a network to one file server with its own cache and RAID disks; applications make ordinary system calls, and the client-side file system turns them into protocol messages"></svg></div>
+<figcaption><b>Figure 1.</b> The client/server file system. Applications see a local-looking file system (transparency); the client-side file system turns system calls into protocol messages. The payoff is easy sharing across machines, plus centralised administration and security.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c48-basic-s">The setup</a>
+<a href="#c48-state-s">Statelessness</a>
+<a href="#c48-proto-s">The protocol</a>
+<a href="#c48-idem-s">Idempotent retry</a>
+<a href="#c48-cache-s">Client caching</a>
+<a href="#c48-srv-s">Server write buffering</a>
+</nav>
+
+<h2 id="c48-basic-s">A basic distributed file system</h2>
+<p class="sub">Clients, a server, and a protocol between them.</p>
+<p>The crux: <b>how do you build a distributed file system, what is easy to get wrong, and what can existing systems teach?</b> A client application calls open(), read() and so on as usual. On a read, the client-side file system may ask the server for a block; the server reads it from disk or its cache and replies; the client copies it into the user's buffer, perhaps caching it for next time. Sun built NFS as an <b>open protocol</b>, specifying message formats so that anyone could build a server, rather than a closed product. Many vendors did (Oracle/Sun, NetApp, EMC, IBM). This chapter covers the classic NFSv2; NFSv3 changed it a little, and NFSv4 a lot.</p>
+<p>Servers crash for many reasons, as an aside lists: power outages, bugs in their huge code bases, memory leaks, and network partitions that make them merely look dead.</p>
+
+<h2 id="c48-state-s">Focus: simple and fast server crash recovery</h2>
+<p class="sub">Keep no client state on the server.</p>
+<p>With many clients and one server, every minute the server is down idles all of them. So NFSv2 is <b>stateless</b>: the server tracks nothing about clients, not what they cache, which files they have open, or where their file pointers are. Compare a <b>stateful</b> design. If open() returned a server-side descriptor, that descriptor would be <b>shared state</b> (Ousterhout calls it distributed state). After a server crash, a client's next read(fd) refers to a descriptor the server no longer knows. And if a client crashes after opening a file, the server never gets the close() and must somehow notice the crash. Statelessness avoids both: the server just restarts, and at worst a client retries. The refined crux: <b>how can a protocol be stateless yet support the POSIX API</b>, including open() and file pointers?</p>
+
+<h2 id="c48-proto-s">The NFSv2 protocol</h2>
+<p class="sub">File handles, and requests that say everything.</p>
+<p>The key is the <b>file handle</b>: a <b>volume identifier</b> (which exported file system), an <b>inode number</b> (which file) and a <b>generation number</b>, bumped when an inode number is reused, so an old handle can't reach a new file.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Request</th><th>Sends</th><th>Gets back</th></tr></thead>
+<tbody>
+<tr><td>LOOKUP</td><td>directory handle, name</td><td>file handle, attributes</td></tr>
+<tr><td>GETATTR</td><td>file handle</td><td>attributes (stat-like, including modification time)</td></tr>
+<tr><td>READ</td><td>file handle, offset, count</td><td>data, attributes</td></tr>
+<tr><td>WRITE</td><td>file handle, offset, count, data</td><td>attributes</td></tr>
+<tr><td>CREATE, REMOVE, MKDIR, RMDIR</td><td>directory handle, name (and attributes)</td><td>status (MKDIR also a handle)</td></tr>
+<tr><td>READDIR</td><td>directory handle, byte count, cookie</td><td>entries, cookie for more</td></tr>
+</tbody></table></div>
+<p>The root's handle comes from the <b>mount protocol</b>. Opening /home/remzi/foo.txt then sends three LOOKUPs, one per component. The <b>client</b> keeps all the state: its open-file table maps each descriptor to a file handle and a current offset. Every READ names the handle, the exact offset and the count, so the server needs nothing else. close() sends nothing at all.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c48-read" role="img" aria-label="Sequence: the application opens /foo, the client sends LOOKUP with the root handle and foo, the server replies with foo's handle and attributes; the client stores the handle and offset 0 in its open-file table; each read sends READ with the handle, the explicit offset and the count; close frees the descriptor locally with no message" viewBox="0 0 680 410"></svg></div>
+<figcaption><b>Figure 2.</b> Reading a file over NFSv2. The client turns implicit-offset read() calls into explicit-offset READ requests; the server's work for each is self-contained.</figcaption>
+</figure>
+
+<h2 id="c48-idem-s">Handling server failure with idempotent operations</h2>
+<p class="sub">One recovery rule for every kind of failure.</p>
+<p>When a reply doesn't come, the request may have been lost, the server may have been down, or the reply may have been lost. The client can't tell which, and doesn't need to: it <b>times out and retries</b>. That works because most requests are <b>idempotent</b>: doing them twice has the same effect as doing them once, like storing a value, unlike incrementing a counter. LOOKUP and READ only read. Crucially, WRITE is idempotent too, since it carries the exact offset and data. The authors' tip: <b>idempotency is powerful</b>.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c48-idem" role="img" aria-label="Three cases ending the same way: case 1, the WRITE request is lost; case 2, the server is down when the request arrives; case 3, the server performs the write but the reply is lost. In each, the client times out and resends the same WRITE with the same offset, and the final file is correct"></svg></div>
+<figcaption><b>Figure 3.</b> Three different failures, one response. In case 3 the server writes the same bytes to the same offset twice, which is harmless.</figcaption>
+</figure>
+<p>Some operations resist idempotency: if a MKDIR succeeds but its reply is lost, the retry fails with "already exists". NFS accepts that. The authors' tip, <b>perfect is the enemy of the good</b> (Voltaire's law): a clean design that handles the important cases beats chasing every corner case.</p>
+
+<h2 id="c48-cache-s">Client-side caching and cache consistency</h2>
+<p class="sub">Fast, but which version did you get?</p>
+<p>Networks are slow next to memory, so clients cache file data and metadata, and buffer writes so write() returns at once. With several clients, this creates the <b>cache consistency</b> problem, in two parts. <b>Update visibility</b>: while C2's new version sits in its cache, C3 reads the old one from the server. <b>Stale cache</b>: after C2 flushes, C1 still holds the old version. NFSv2's answers:</p>
+<ul>
+<li><b>Flush-on-close</b> (close-to-open consistency): closing a written file sends all its dirty blocks to the server, so a later open elsewhere sees them.</li>
+<li><b>Check before use</b>: on open, send GETATTR, and if the server's modification time is newer than the cached copy, discard the copy.</li>
+</ul>
+<p>The GETATTR checks flooded servers, even though most files are used by one client only, against the principle of designing for the common case. So clients got an <b>attribute cache</b> with a timeout of about 3 seconds. That made versions hard to reason about: within the timeout, a client might happily serve stale data. Flush-on-close also forces short-lived temporary files to the server needlessly. Here, implementation details ended up defining the semantics users see.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Actions"><button class="btn" data-c48a="r1">C1: open and read F</button><button class="btn" data-c48a="w2">C2: write F</button><button class="btn" data-c48a="c2">C2: close F</button><button class="btn" data-c48a="r3">C3: open and read F</button><button class="btn" data-c48a="wait">Wait 3 s</button><button class="btn" data-c48a="reset">Reset</button></span>
+<span class="grp-b" role="group" aria-label="Attribute cache"><button class="btn" data-c48t="1" aria-pressed="true">Attribute cache (3 s)</button><button class="btn" data-c48t="0" aria-pressed="false">Always GETATTR</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c48-cc" role="img" aria-label="Three NFS clients and a server: each client shows the version of F in its cache, whether it is dirty, and when its cached attributes expire; the server shows its version and modification time; the last read is marked fresh or stale, with counts of GETATTR and READ messages"></svg></div>
+<p class="log" id="c48-clog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Try: C1 reads; C2 writes; C3 reads (stale: C2 hasn't closed); C2 closes; C1 reads again at once. With the attribute cache, C1 trusts its 3-second-old attributes and serves stale data; wait 3 s and read again, and it notices the change.</figcaption>
+</figure>
+
+<h2 id="c48-srv-s">Server-side write buffering</h2>
+<p class="sub">Never say "done" before it's on disk.</p>
+<p>Servers cache reads freely, but must <b>not</b> acknowledge a WRITE until it's on stable storage. Suppose a client overwrites three blocks with a's, b's and c's. The server acks the second write from memory, crashes, restarts, and acks the third. The client saw only successes, yet the middle block still holds the old y's. Committing before replying means a crash shows up as a timeout, and the client retries. That makes writes a server bottleneck, so companies such as NetApp were founded on fast NFS writes. Their tricks were battery-backed memory, which can ack immediately without risk, and file systems designed to write to disk quickly.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c48-buf" role="img" aria-label="A three-block file starts as x, y and z. The client writes a, b, c to the three blocks. If the server acknowledges the b write from memory and crashes before saving it, the file ends as a, y, c, with the old middle block silently left behind"></svg></div>
+<figcaption><b>Figure 5.</b> Why NFS servers must commit before replying. The client believes all three writes succeeded.</figcaption>
+</figure>
+<p>Security went unaddressed here. Early NFS was notoriously lax, letting any client user masquerade as another; integration with authentication services like Kerberos fixed that later.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>A distributed file system splits into a client-side file system and a file server; NFS made the protocol open.</li>
+<li>NFSv2 is stateless for fast crash recovery: the client tracks descriptors and offsets, and each request carries a file handle (volume, inode, generation) plus exact offsets.</li>
+<li>Most requests (LOOKUP, READ, WRITE) are idempotent, so every failure is handled by timeout and retry; MKDIR-style corner cases are tolerated.</li>
+<li>Client caches cause update-visibility and stale-cache problems; NFS uses flush-on-close plus GETATTR checks, softened by a ~3 s attribute cache that blurs the semantics.</li>
+<li>Servers must commit writes to stable storage before replying, or acknowledged data can vanish.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../the-andrew-file-system-afs/">Chapter 49: The Andrew File System (AFS)</a>: a design built to scale.</p>
+<footer class="chapter-source">A standalone summary of Chapter 48 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 4 is an interactive toy model.</footer>

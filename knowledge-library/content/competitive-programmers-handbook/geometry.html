@@ -1,0 +1,100 @@
+<header class="reading-title">
+<p class="kick">Part III · Advanced topics · Chapter 29 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 29</span>Geometry</h1>
+<p class="lead">Geometry problems are usually easy to picture and hard to code, because the obvious method has special cases. Splitting a quadrilateral into triangles, for example, depends on which diagonal stays inside. Laaksonen's remedy is a few uniform tools: points as complex numbers, the <b>cross product</b> for "left or right?", the shoelace formula for polygon areas, ray casting for "inside or outside?", and a 45° rotation that turns Manhattan distances into something much simpler.</p>
+<p class="meta">About 13 minutes to read · 4 figures, 3 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Vector to place"><button class="btn" data-c29p="a" aria-pressed="false">Place a</button><button class="btn" data-c29p="b" aria-pressed="true">Place b</button></span><span class="grp-b"><button class="btn" data-c29x="6">Book: × = 6</button><button class="btn" data-c29x="0">× = 0</button><button class="btn" data-c29x="-8">× = −8</button></span><span data-appearance="control-hint">Click a grid point to move the tip.</span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c29-cross" role="img" aria-label="Two vectors a and b on a grid, b drawn starting from the tip of a; the cross product and whether b turns left, right or not at all"></svg></div>
+<p class="log" id="c29-clog" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> The cross product a × b = x<sub>a</sub>y<sub>b</sub> − x<sub>b</sub>y<sub>a</sub>. Draw b starting at the tip of a: a positive value means b turns left, zero means straight on (or straight back), negative means right. Its absolute value is the area of the parallelogram spanned by a and b (shaded). The book's three cases give 6, 0 and −8.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c29-why">Why uniform tools</a>
+<a href="#c29-cplx">Complex numbers</a>
+<a href="#c29-cross-s">Cross product</a>
+<a href="#c29-seg">Segments and distances</a>
+<a href="#c29-inside">Point in polygon</a>
+<a href="#c29-area-s">Polygon area and Pick</a>
+<a href="#c29-dist">Distance functions</a>
+</nav>
+
+<h2 id="c29-why">Prefer formulas without special cases</h2>
+<p class="sub">The quadrilateral area example.</p>
+<p>To find a quadrilateral's area, you could cut it along a diagonal into two triangles and add their areas with Heron's formula, √(s(s−a)(s−b)(s−c)) where s is half the perimeter. But for a non-convex quadrilateral one diagonal runs outside the shape. A person sees at once which diagonal to use; for a program it's an extra case to detect. The alternative is a single formula with no cases at all: half the absolute value of x<sub>1</sub>y<sub>2</sub> − x<sub>2</sub>y<sub>1</sub> + x<sub>2</sub>y<sub>3</sub> − x<sub>3</sub>y<sub>2</sub> + x<sub>3</sub>y<sub>4</sub> − x<sub>4</sub>y<sub>3</sub> + x<sub>4</sub>y<sub>1</sub> − x<sub>1</sub>y<sub>4</sub>. It works for any simple quadrilateral, and generalises to any polygon (below).</p>
+
+<h2 id="c29-cplx">Points as complex numbers</h2>
+<p class="sub">C++'s <code>complex</code> gives vector arithmetic for free.</p>
+<p>A complex number x + yi (with i = √−1) can stand for the point (x, y) or the vector from the origin to it. The C++ class <code>complex</code> then provides addition and subtraction of vectors and more. A common setup: <code>typedef long long C; typedef complex&lt;C&gt; P;</code> plus macros <code>X</code> and <code>Y</code> for <code>real()</code> and <code>imag()</code>. Then <code>P v = {3,1}, u = {2,2}; P s = v + u;</code> gives (5, 3).</p>
+<ul>
+<li>Use integer coordinates (<code>long long</code>) whenever possible: they're exact. With <code>long double</code>, compare values with a tolerance ε (|a − b| &lt; 10<sup>−9</sup>), as in Chapter 1.</li>
+<li><code>abs(v)</code> is the length √(x² + y²), so <code>abs(b − a)</code> is the distance between points: (4, 2) to (3, −1) is about 3.16228.</li>
+<li><code>arg(v)</code> is the angle from the x-axis in radians (counterclockwise positive). <code>polar(s, θ)</code> builds a vector of length s at angle θ, and multiplying by <code>polar(1, θ)</code> <b>rotates</b> a vector by θ: rotating (4, 2) by 0.5 radians moves its angle from about 0.4636 to 0.9636.</li>
+</ul>
+
+<h2 id="c29-cross-s">The cross product: left, right or straight</h2>
+<p class="sub">One subtraction of two products answers orientation questions.</p>
+<p>For a = (x<sub>1</sub>, y<sub>1</sub>) and b = (x<sub>2</sub>, y<sub>2</sub>), the <b>cross product</b> is a × b = x<sub>1</sub>y<sub>2</sub> − x<sub>2</sub>y<sub>1</sub>. Its sign tells you whether b turns left (positive), keeps the same line (zero) or turns right (negative) when placed after a. With complex numbers it is <code>(conj(a)*b).Y</code>: conj negates a's y, and the y part of the product is exactly x<sub>1</sub>y<sub>2</sub> − x<sub>2</sub>y<sub>1</sub>. For a = (4, 2), b = (1, 2) it's 6.</p>
+<p><b>Point location.</b> To test which side of the line through s<sub>1</sub> and s<sub>2</sub> (looking from s<sub>1</sub> towards s<sub>2</sub>) a point p lies on, compute (p − s<sub>1</sub>) × (p − s<sub>2</sub>). It's positive on the left, negative on the right and zero when the three points are collinear. With integer coordinates the test is exact.</p>
+
+<h2 id="c29-seg">Segment intersection and point–line distance</h2>
+<p class="sub">Three cases for segments; a triangle area for distance.</p>
+<p>Do segments ab and cd intersect? There are three cases:</p>
+<ol>
+<li><b>Collinear and overlapping:</b> all four points are on one line (cross products zero). Sort the points along the line and check whether the intervals overlap. There are infinitely many common points.</li>
+<li><b>A shared endpoint</b> is the only common point. Just check a = c, a = d, b = c and b = d.</li>
+<li><b>A single crossing point</b> inside both segments: they intersect exactly when c and d lie on opposite sides of line ab, <i>and</i> a and b lie on opposite sides of line cd. That's four cross-product signs.</li>
+</ol>
+<p><b>Distance from a point to a line.</b> The area of triangle abc is |(a − c) × (b − c)| / 2. The triangle s<sub>1</sub>s<sub>2</sub>p has area ½·|s<sub>2</sub> − s<sub>1</sub>|·d, where d is p's distance from the line, and also ½·|(s<sub>1</sub> − p) × (s<sub>2</sub> − p)|. Setting them equal gives d = |(s<sub>1</sub> − p) × (s<sub>2</sub> − p)| / |s<sub>2</sub> − s<sub>1</sub>|.</p>
+
+<h2 id="c29-inside">Is a point inside a polygon? Cast a ray</h2>
+<p class="sub">Odd number of crossings means inside.</p>
+<p>Send a ray from the point in any direction and count how many times it crosses the polygon's boundary. An <b>odd</b> count means inside; an <b>even</b> count means outside. Every crossing switches between inside and outside, and far away you are certainly outside. Care is needed when the ray passes exactly through a vertex; a standard fix counts an edge only if one endpoint is strictly above the ray and the other is not.</p>
+<figure class="panel">
+<div class="ctl"><span data-appearance="control-hint">Click anywhere in the grid to test that point.</span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c29-ray" role="img" aria-label="A non-convex polygon and a test point with a ray to the right; the crossings with the boundary are marked and counted"></svg></div>
+<p class="log" id="c29-rlog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Ray casting on a non-convex polygon. The ray goes right from the test point, and each red dot is a crossing with the boundary. An odd count means inside, an even count outside, however twisted the shape.</figcaption>
+</figure>
+
+<h2 id="c29-area-s">Polygon area: the shoelace formula and Pick's theorem</h2>
+<p class="sub">Signed trapezoids under each edge; or count lattice points.</p>
+<p>For a polygon with vertices p<sub>1</sub>, …, p<sub>n</sub> in boundary order (and p<sub>n+1</sub> = p<sub>1</sub>), the <b>shoelace formula</b> gives the area as ½·|Σ (x<sub>i</sub>y<sub>i+1</sub> − x<sub>i+1</sub>y<sub>i</sub>)|, a sum of cross products. Why it works: each edge together with the x-axis bounds a trapezoid of area (x<sub>i+1</sub> − x<sub>i</sub>)(y<sub>i</sub> + y<sub>i+1</sub>)/2. Its sign depends on the edge's direction, so walking around the polygon the trapezoids under the top edges count positively and those under the bottom edges cancel them, leaving exactly the polygon. The absolute value removes the dependence on clockwise versus counterclockwise order. The book's polygon (2, 4), (5, 5), (7, 3), (4, 1), (4, 3) has area 17/2.</p>
+<p><b>Pick's theorem.</b> If every vertex has integer coordinates, the area is a + b/2 − 1, where a counts lattice points strictly inside and b counts lattice points on the boundary. For the same polygon: 6 + 7/2 − 1 = 17/2.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="View"><button class="btn" data-c29a="trap" aria-pressed="true">Shoelace trapezoids</button><button class="btn" data-c29a="pick" aria-pressed="false">Pick's lattice points</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c29-area" role="img" aria-label="The book's pentagon on a grid, shown either with the signed trapezoid under each edge or with its interior and boundary lattice points counted"></svg></div>
+<p class="log" id="c29-alog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Two routes to the same area, 17/2. Left view: each edge's trapezoid down to y = 0, blue where the edge runs right (added) and red where it runs left (subtracted). Right view: Pick's theorem with 6 interior points (blue) and 7 boundary points (red), giving 6 + 7/2 − 1.</figcaption>
+</figure>
+
+<h2 id="c29-dist">Euclidean and Manhattan distance, and the 45° rotation</h2>
+<p class="sub">(x, y) → (x + y, y − x) turns Manhattan into Chebyshev.</p>
+<p>The <b>Euclidean distance</b> between (x<sub>1</sub>, y<sub>1</sub>) and (x<sub>2</sub>, y<sub>2</sub>) is √((x<sub>2</sub>−x<sub>1</sub>)² + (y<sub>2</sub>−y<sub>1</sub>)²); the <b>Manhattan distance</b> is |x<sub>1</sub>−x<sub>2</sub>| + |y<sub>1</sub>−y<sub>2</sub>|, the length of a grid walk. From (2, 1) to (5, 2) they are √10 and 4. The points within distance 1 of a centre form a circle in the first case and a diamond in the second.</p>
+<p>Manhattan problems often get easier after <b>rotating coordinates 45°</b>: map (x, y) to (x + y, y − x). Then the Manhattan distance becomes max(|Δx'|, |Δy'|), the larger of the two coordinate differences, so x and y can be handled separately. For example, to find the two points at maximum Manhattan distance among n points, just take the largest spread of the rotated x' values and of the rotated y' values, and keep the bigger one. That's O(n) instead of checking all pairs. The book's check: (1, 0) and (3, 3) become (1, −1) and (6, 0), and |1−3| + |0−3| = max(|1−6|, |−1−0|) = 5.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c29-rot" role="img" aria-label="Four points A, B, C, D and the same points after rotating coordinates by 45 degrees; the farthest Manhattan pair B and C at distance 5 becomes the pair with the largest single-coordinate difference"></svg></div>
+<figcaption><b>Figure 4.</b> Left: four points (my own coordinates, chosen so B and C are the farthest pair, at Manhattan distance 5 as in the book). Right: after (x, y) → (x + y, y − x), the same pair is 5 apart in the y' coordinate alone, the largest spread of either rotated coordinate.</figcaption>
+</figure>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Choose formulas without special cases; prefer integer coordinates, and compare floats with ε.</li>
+<li>Complex numbers: abs = length, arg = angle, multiply by polar(1, θ) = rotate.</li>
+<li>Cross product x<sub>1</sub>y<sub>2</sub> − x<sub>2</sub>y<sub>1</sub>: sign gives left/right/collinear, absolute value is twice the triangle area.</li>
+<li>Segments intersect iff each straddles the other's line (plus the collinear and shared-endpoint cases).</li>
+<li>Point in polygon: ray casting, odd crossings = inside.</li>
+<li>Area = ½|Σ(x<sub>i</sub>y<sub>i+1</sub> − x<sub>i+1</sub>y<sub>i</sub>)|; for lattice polygons, Pick: a + b/2 − 1.</li>
+<li>Rotate (x, y) → (x+y, y−x) to turn Manhattan distance into max(|Δx'|, |Δy'|).</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../sweep-line-algorithms/">Chapter 30: Sweep line algorithms</a>, which process geometric events in sorted order: intersections, closest pairs and convex hulls.</p>
+<footer class="chapter-source">A standalone summary of Chapter 29 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams. Figures 1–3 are interactive; Figure 3 uses the book's polygon and reproduces its area.</footer>

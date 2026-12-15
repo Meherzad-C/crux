@@ -1,0 +1,92 @@
+<header class="reading-title">
+<p class="kick">Part III · Persistence · Chapter 43 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 43</span>Log-structured file systems</h1>
+<p class="lead">If memory caches most reads, disk traffic is mostly writes, and disks are far faster sequentially than randomly. Rosenblum and Ousterhout's <b>log-structured file system</b> (LFS) therefore buffers every update, data and metadata alike, into a large in-memory <b>segment</b> and writes it in one sequential transfer to free space. It never overwrites. An <b>inode map</b>, itself written into the log, tracks where inodes now live, and a fixed <b>checkpoint region</b> points to the map. Old versions become garbage that a <b>cleaner</b> compacts segment by segment.</p>
+<p class="meta">About 14 minutes to read · 5 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c43-lay" role="img" aria-label="An LFS disk: the checkpoint region at address 0 points to the latest inode-map chunk in the log; the imap chunk points to inode k at address A1; inode k points to data block D at address A0. The data, inode and imap chunk were written together, sequentially"></svg></div>
+<figcaption><b>Figure 1.</b> Reading a file in LFS: the fixed checkpoint region leads to the inode-map pieces (cached in memory after mount), the map gives inode k's current address, and the inode points to its data. Everything except the checkpoint region was written sequentially in the log.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c43-why-s">Motivation</a>
+<a href="#c43-seq-s">Writing sequentially, effectively</a>
+<a href="#c43-imap-s">The inode map</a>
+<a href="#c43-gc-s">Garbage collection</a>
+<a href="#c43-crash-s">Crash recovery</a>
+</nav>
+
+<h2 id="c43-why-s">Motivation</h2>
+<p class="sub">Four observations from the early 1990s.</p>
+<ul>
+<li><b>Memories are growing</b>, so more reads hit the cache and file-system performance is set by writes.</li>
+<li><b>Sequential I/O far outpaces random I/O</b>: transfer bandwidth improves quickly, while seek and rotation improve slowly.</li>
+<li><b>Existing file systems handle common workloads poorly</b>. Creating a one-block file in FFS writes a new inode, the inode bitmap, the directory's data and inode, the data block and the data bitmap: many short seeks and rotations, so it falls far short of peak bandwidth.</li>
+<li><b>File systems aren't RAID-aware</b>: RAID-4 and RAID-5 turn each small write into 4 physical I/Os.</li>
+</ul>
+<p>The crux: <b>how can a file system turn all writes into sequential writes?</b> Reads can't be helped, since the wanted block may be anywhere, but for writes the file system always chooses where. The authors' tip, <b>details matter</b>, fits this chapter: the idea is easy, but a working system needs all the tricky cases.</p>
+
+<h2 id="c43-seq-s">Writing to disk sequentially, and effectively</h2>
+<p class="sub">Buffer into segments; size them to amortize positioning.</p>
+<p>Writing a data block D at address A0 and then its inode right after it is sequential. But sequential isn't enough: if a second write arrives a moment after the first, the disk has rotated and the write waits most of a rotation. So LFS uses <b>write buffering</b>: it collects updates in an in-memory <b>segment</b> (a few MB in practice) and writes it all at once. A segment might hold four blocks of file j, j's inode, a new block of file k and k's inode, written as one transfer.</p>
+<p>How much to buffer? Each write pays a positioning cost T<sub>position</sub>, then transfers D at R<sub>peak</sub>. To reach a fraction F of peak, solve for the buffer size: D = F ÷ (1 − F) × R<sub>peak</sub> × T<sub>position</sub>. With 10 ms positioning, 100 MB/s and F = 90%, that's 9 MB.</p>
+<figure class="panel">
+<div class="ctl"><label>Positioning time <input type="range" id="c43-t" min="2" max="20" value="10"> <output id="c43-tv">10 ms</output></label>
+<label>Peak transfer <input type="range" id="c43-r" min="50" max="500" step="10" value="100"> <output id="c43-rv">100 MB/s</output></label>
+<label>Target <input type="range" id="c43-f" min="50" max="99" value="90"> <output id="c43-fv">90%</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c43-buf" role="img" aria-label="Effective bandwidth as a share of peak against buffer size, on a log scale, for the chosen positioning time and transfer rate, with the buffer size needed for the target share marked"></svg></div>
+<p class="log" id="c43-blog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> How big should a segment be? The effective rate is D ÷ (T<sub>position</sub> + D ÷ R<sub>peak</sub>). Faster transfer rates need bigger segments to get the same share of peak.</figcaption>
+</figure>
+
+<h2 id="c43-imap-s">Finding inodes: the inode map</h2>
+<p class="sub">A level of indirection, written into the log too.</p>
+<p>In UNIX file systems and FFS, an inode's address is computed from its number, because inodes sit in fixed arrays. LFS scatters inodes across the disk and never overwrites, so the latest version keeps moving. The fix is the <b>inode map</b> (imap): inode number to the disk address of its newest version, roughly an array of 4-byte pointers. The authors' tip, <b>use a level of indirection</b>: often said to solve every problem in computer science, it solves most of them. The imap virtualizes inode numbers.</p>
+<p>The imap must persist, but a fixed location would add a seek to every update. So LFS writes the changed piece of the imap into the log alongside the data and inode. To find those pieces, there is one fixed spot: the <b>checkpoint region</b> (CR) at the start of the disk, pointing to the latest imap pieces and updated only every 30 seconds or so. After mount, LFS reads the CR and caches the whole imap. A lookup then costs about what it does in a typical file system.</p>
+<p>Directories are just files of name-to-inode-number pairs. Creating foo in dir writes foo's data and inode, dir's data and inode, and an imap piece covering both. The imap also avoids the <b>recursive update problem</b>. Without it, moving an inode would change the directory entry pointing to it, which would move the directory, which would change its parent, all the way to the root. With it, directories hold inode numbers, and only the imap changes.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c43-rec" role="img" aria-label="Left: without an inode map, rewriting a file's inode at a new address forces its directory, the directory's parent and so on up to the root to be rewritten. Right: with the inode map, directories keep the same inode number, and only the inode map entry changes"></svg></div>
+<figcaption><b>Figure 3.</b> The recursive update problem, and how indirection stops it. Directories name inode <i>numbers</i>, not addresses.</figcaption>
+</figure>
+
+<h2 id="c43-gc-s">Garbage collection</h2>
+<p class="sub">Clean segment by segment; decide liveness with the summary.</p>
+<p>Overwriting block 0 of file k writes a new data block and a new inode; the old ones are <b>garbage</b>. Appending a block writes a new inode, but the old data block stays live. A <b>versioning file system</b> could keep old versions for users. LFS keeps only the latest, so a <b>cleaner</b> must reclaim space, a kind of garbage collection. Freeing individual blocks would leave holes and ruin the large writes, so the cleaner works on whole segments. It reads M partly-used segments, compacts their live blocks into N new segments (N &lt; M), and frees the old ones.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Operations"><button class="btn" data-c43op="appk">Append block to k</button><button class="btn" data-c43op="ovk">Overwrite k block 0</button><button class="btn" data-c43op="appj">Append block to j</button><button class="btn" data-c43op="clean">Run cleaner</button><button class="btn" data-c43op="reset">Reset</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c43-log" role="img" aria-label="A small LFS disk of five 8-block segments, each starting with a segment summary block; live data blocks, inodes and imap chunks are coloured, dead blocks are grey, and the log head is marked"></svg></div>
+<p class="log" id="c43-llog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> A toy LFS. Each update appends the data block, the file's new inode and a new imap chunk, so old copies die. The cleaner picks the full segment with the fewest live blocks, rewrites them at the log head, and frees the segment.</figcaption>
+</figure>
+<p><b>Mechanism</b>: each segment starts with a <b>segment summary block</b> recording, for each data block, its inode number N and offset T. Block D at address A is live if the imap's current inode N says block T is at A. A shortcut: deleting or truncating a file bumps a version number kept in both the imap and the segment, so a mismatch proves a block dead without reading the inode.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c43-live" role="img" aria-label="Liveness check: the segment summary says the block at A0 belongs to inode k at offset 0; the imap gives inode k's address A1; inode k's pointer for offset 0 is A0, which matches, so the block is live"></svg></div>
+<figcaption><b>Figure 5.</b> Determining liveness: (N, T) from the summary, inode N via the imap, then compare the inode's T-th pointer with A.</figcaption>
+</figure>
+<p><b>Policy</b>: <i>when</i> to clean is easy (periodically, when idle, or when the disk is full). <i>Which</i> segments is harder. The original paper separates <b>hot</b> segments, whose blocks are overwritten often and should be left to die further, from <b>cold</b> ones, with a few dead blocks and stable contents, which should be cleaned sooner. Later work improved on that heuristic.</p>
+
+<h2 id="c43-crash-s">Crash recovery and the log</h2>
+<p class="sub">Two CRs, timestamps, and roll-forward.</p>
+<p>LFS can crash while writing a segment or while updating the CR. For the CR, it keeps <b>two</b>, one at each end of the disk, and alternates between them. Each update writes a header with a timestamp, then the body, then a final block with a timestamp. After a crash, LFS uses the most recent CR whose two timestamps match. Since the CR is written only every 30 seconds or so, recovering from it alone would lose recent work. So LFS uses <b>roll forward</b>: start from the CR's record of the log's end, read the segments after it, and apply any valid updates found.</p>
+<p>LFS's approach, writing to unused space and reclaiming the old later, is called <b>shadow paging</b> in databases and <b>copy-on-write</b> in file systems. Concerns about cleaning costs limited its first impact, but NetApp's WAFL, Sun's ZFS, Linux btrfs and flash-based SSDs all write this way. WAFL even turns the flaw into a feature: by keeping old versions as snapshots, it cleans less often, an example of the authors' tip to <b>turn flaws into virtues</b>.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>With big caches, writes dominate; LFS makes every write sequential by buffering updates (data and metadata) into large segments written to free space.</li>
+<li>Segment size: D = F ÷ (1 − F) × R<sub>peak</sub> × T<sub>position</sub>; 9 MB for 90% of 100 MB/s with 10 ms positioning.</li>
+<li>Inodes move, so an inode map (written into the log in pieces) gives their current addresses; a fixed checkpoint region points to the map.</li>
+<li>Indirection also prevents the recursive update problem, since directories store inode numbers.</li>
+<li>Old versions are garbage. The cleaner compacts live blocks from whole segments, using segment summaries (inode, offset) to test liveness; clean cold segments sooner, hot ones later.</li>
+<li>Two alternating, timestamped CRs make checkpoints atomic; roll-forward recovers updates since the last one. The copy-on-write idea lives on in WAFL, ZFS, btrfs and SSDs.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../data-integrity-and-protection/">Chapter 44: Data integrity and protection</a>: when the disk itself returns the wrong bits.</p>
+<footer class="chapter-source">A standalone summary of Chapter 43 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figures 2 and 4 are interactive.</footer>

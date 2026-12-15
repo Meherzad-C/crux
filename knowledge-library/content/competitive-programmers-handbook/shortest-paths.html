@@ -1,0 +1,119 @@
+<header class="reading-title">
+<p class="kick">Part II · Graph algorithms · Chapter 13 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 13</span>Shortest paths</h1>
+<p class="lead">When edges have lengths, breadth-first search is no longer enough. This chapter gives three shortest-path algorithms, each with its niche. Bellman–Ford is the slow, general one that tolerates negative edges and detects negative cycles. Dijkstra is the fast workhorse for non-negative weights. Floyd–Warshall computes the distance between every pair of nodes in three nested loops. All three rest on one move: <b>relaxing</b> an edge, which means checking whether going through it gives a shorter route.</p>
+<p class="meta">About 14 minutes to read · 4 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl">
+<span class="grp-b" role="group" aria-label="Algorithm"><button class="btn" data-c13a="dij" aria-pressed="true">Dijkstra</button><button class="btn" data-c13a="bf" aria-pressed="false">Bellman–Ford</button></span>
+<span class="grp-b"><button class="btn" id="c13-back">◂ Back</button><button class="btn go" id="c13-step">Step ▸</button><button class="btn" id="c13-reset">Reset</button></span>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c13-sp" role="img" aria-label="A five-node weighted graph with current distance estimates from node 1; edges that just shortened a distance are highlighted" viewBox="0 0 680 346"></svg></div>
+<p class="log" id="c13-log" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> The book's Dijkstra example, solved two ways from node 1. Dijkstra settles one node per step: always the unsettled node with the smallest distance (red), whose distance is then final (blue). Bellman–Ford instead sweeps every edge each round until nothing improves. Both end with the same distances: 0, 5, 7, 3 and 1 for nodes 1–5. Red edges are the ones that just shortened a distance.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c13-bf">Bellman–Ford</a>
+<a href="#c13-neg">Negative cycles</a>
+<a href="#c13-spfa">SPFA</a>
+<a href="#c13-dij">Dijkstra</a>
+<a href="#c13-fw-s">Floyd–Warshall</a>
+<a href="#c13-choose">Choosing</a>
+</nav>
+
+<p>In an unweighted graph a path's length is its number of edges and BFS (Chapter 12) finds shortest paths. Here edges have weights, and the length of a path is the sum of its weights. Every algorithm keeps a <b>distance estimate</b> for each node, starting at 0 for the source and ∞ for everyone else, and lowers estimates by <b>relaxing</b> edges: if dist[a] + w &lt; dist[b] for an edge a → b of weight w, set dist[b] = dist[a] + w.</p>
+
+<h2 id="c13-bf">Bellman–Ford: relax every edge, n − 1 times</h2>
+<p class="sub">Slow but handles negative edges. O(nm).</p>
+<p>The <b>Bellman–Ford algorithm</b> (Bellman 1958, Ford 1956, published independently) finds the shortest distances from one start node to all others in any graph without a negative cycle. It runs n − 1 rounds; in each round it goes through every edge and relaxes it. An edge list (Chapter 11) is the natural input.</p>
+<div class="pre"><pre tabindex="0"><code>fill(dist, dist + n + 1, INF); dist[s] = 0;
+<span class="k">for</span> (<span class="k">int</span> round = 1; round &lt;= n - 1; round++)
+    <span class="k">for</span> (<span class="k">auto</span> [a, b, w] : edges)
+        <span class="k">if</span> (dist[a] != INF) dist[b] = min(dist[b], dist[a] + w);</code></pre></div>
+<p><b>Why n − 1 rounds suffice.</b> A shortest path never needs to repeat a node, so it has at most n − 1 edges. After round 1, every node whose shortest path has one edge has its correct distance; after round 2, every node whose shortest path has two edges; and so on. The result is O(nm). In practice the distances often settle much earlier, so a common speed-up is to stop as soon as a round changes nothing.</p>
+
+<h2 id="c13-neg">Negative cycles: when "shortest" has no meaning</h2>
+<p class="sub">One extra round exposes them.</p>
+<p>A <b>negative cycle</b> is a cycle whose weights add up to less than zero. If a path can reach one, it can go around it again and again and get shorter every time, so no shortest path exists. Bellman–Ford detects this: run an <i>n</i>-th round, and if any distance still drops, a negative cycle exists. If you start with every distance at 0 instead of ∞, the same test finds a negative cycle anywhere in the graph, whichever node you would have started from.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c13-negfig" role="img" aria-label="A directed graph with the cycle 2 to 3 to 4 to 2 of weights 2, 1 and minus 7, total minus 4" viewBox="0 0 680 260"></svg></div>
+<figcaption><b>Figure 2.</b> The cycle 2 → 3 → 4 → 2 has total weight 2 + 1 − 7 = −4. Each extra lap lowers the distance to node 2 by another 4, so distances to 2, 3 and 4 have no minimum, and Bellman–Ford's n-th round still finds an improvement.</figcaption>
+</figure>
+
+<h2 id="c13-spfa">SPFA: only relax what might help</h2>
+<p class="sub">Often faster, worst case the same.</p>
+<p>The <b>SPFA</b> ("Shortest Path Faster Algorithm") is a Bellman–Ford variant that avoids pointless work. Keep a queue of nodes whose distance recently dropped, since only their outgoing edges can improve anything. Start with the source in the queue; pop a node, relax its edges, and push any node whose distance improved. It is often much faster in practice, but Laaksonen warns that its worst case is still O(nm), and test data can be built to hit it.</p>
+
+<h2 id="c13-dij">Dijkstra: settle the closest node, never look back</h2>
+<p class="sub">Non-negative weights only, O(n + m log m) with a priority queue.</p>
+<p><b>Dijkstra's algorithm</b> (published in 1959) also finds distances from one source, much faster, but requires that no edge weight is negative. At each step it picks the unprocessed node with the smallest current distance, marks it processed, and relaxes its outgoing edges. The remarkable property: <b>when a node is selected, its distance is already final.</b> Any other route to it would have to leave the processed region through some node whose distance is at least as large, and with no negative edges the rest of that route can only add length. So each edge is relaxed once, from its processed end.</p>
+<p>To find the closest unprocessed node quickly, keep a <b>priority queue</b> of (distance, node) pairs. C++'s <code>priority_queue</code> gives the <i>maximum</i>, so the book's trick is to store negated distances (or declare a min-queue with <code>greater</code>, as in Chapter 4). A node may sit in the queue several times with different distances; only the first time it's popped matters, and later copies are skipped.</p>
+<div class="pre"><pre tabindex="0"><code>fill(dist, dist + n + 1, INF); dist[s] = 0;
+priority_queue&lt;pair&lt;<span class="k">long long</span>,<span class="k">int</span>&gt;&gt; pq; pq.push({0, s});      <span class="c">// (−distance, node)</span>
+<span class="k">while</span> (!pq.empty()) {
+    <span class="k">int</span> a = pq.top().second; pq.pop();
+    <span class="k">if</span> (done[a]) <span class="k">continue</span>;                  <span class="c">// a stale copy</span>
+    done[a] = <span class="k">true</span>;
+    <span class="k">for</span> (<span class="k">auto</span> [b, w] : adj[a])
+        <span class="k">if</span> (dist[a] + w &lt; dist[b]) { dist[b] = dist[a] + w; pq.push({-dist[b], b}); }
+}</code></pre></div>
+<p>Every edge adds at most one entry to the queue, so the running time is O(n + m log m), fast enough for graphs with hundreds of thousands of edges.</p>
+<p><b>Negative edges break it.</b> The guarantee rests on the idea that a path can only get longer as it continues. With a negative edge that's false, and Dijkstra can settle a node too early:</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c13-dneg" role="img" aria-label="Nodes 1 to 4 with edges 1 to 2 weight 2, 2 to 4 weight 3, 1 to 3 weight 6 and 3 to 4 weight minus 5; Dijkstra settles node 4 at distance 5 via node 2, but the true shortest path through node 3 has length 1" viewBox="0 0 680 270"></svg></div>
+<figcaption><b>Figure 3.</b> Dijkstra follows the cheap-looking edges first and settles node 4 at 2 + 3 = 5 (red) before it ever examines node 3. The true shortest path 1 → 3 → 4 has length 6 − 5 = 1: the large first step is more than repaid by the −5. Use Bellman–Ford when weights can be negative.</figcaption>
+</figure>
+
+<h2 id="c13-fw-s">Floyd–Warshall: all pairs in three loops</h2>
+<p class="sub">Allow one more intermediate node per round. O(n³).</p>
+<p>The <b>Floyd–Warshall algorithm</b> (Floyd and Warshall, 1962) finds the shortest distance between <i>every</i> pair of nodes in one run. Start with a matrix holding 0 on the diagonal, the edge weight where an edge exists, and ∞ elsewhere. Then for k = 1, …, n, allow node k as a stepping stone: for every pair (i, j), check whether going i → k → j beats the current distance. After round k, the matrix holds the shortest distances using only nodes 1…k as intermediate stops; after round n, there are no restrictions left.</p>
+<div class="pre"><pre tabindex="0"><code><span class="k">for</span> (<span class="k">int</span> k = 1; k &lt;= n; k++)                 <span class="c">// k must be the outer loop</span>
+    <span class="k">for</span> (<span class="k">int</span> i = 1; i &lt;= n; i++)
+        <span class="k">for</span> (<span class="k">int</span> j = 1; j &lt;= n; j++)
+            d[i][j] = min(d[i][j], d[i][k] + d[k][j]);</code></pre></div>
+<figure class="panel">
+<div class="ctl"><span class="grp-b"><button class="btn" id="c13-fback">◂ Back</button><button class="btn go" id="c13-fstep">Next round ▸</button><button class="btn" id="c13-freset">Reset</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c13-fw" role="img" aria-label="The five-by-five distance matrix of the Floyd–Warshall algorithm after each round, with cells improved in the latest round highlighted"></svg></div>
+<p class="log" id="c13-flog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Floyd–Warshall on the same graph as Figure 1. Each round lets one more node (blue row and column) serve as a stopping point; red cells just got shorter. Round 1 creates 2 ↔ 4 = 14 and 2 ↔ 5 = 6 through node 1. The final matrix gives, for example, a distance of 8 between nodes 2 and 4 (2 → 1 → 5 → 4 = 5 + 1 + 2).</figcaption>
+</figure>
+<p>Its appeal is the code: five lines, no data structures, almost impossible to get wrong. That's why Laaksonen suggests it even when you need only one shortest path, provided n is small enough for O(n³), roughly n ≤ 400–500. The loop order matters: k must be outermost, or the invariant breaks.</p>
+
+<h2 id="c13-choose">Which algorithm when</h2>
+<p class="sub">Decide from the weights and the size.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Situation</th><th>Algorithm</th><th>Time</th></tr></thead>
+<tbody>
+<tr><td>All edges the same length</td><td>BFS (Chapter 12)</td><td>O(n + m)</td></tr>
+<tr><td>Non-negative weights, one source</td><td>Dijkstra with a priority queue</td><td>O(n + m log m)</td></tr>
+<tr><td>Negative weights possible, or need to detect negative cycles</td><td>Bellman–Ford (or SPFA)</td><td>O(nm)</td></tr>
+<tr><td>Distances between all pairs, small n</td><td>Floyd–Warshall</td><td>O(n³)</td></tr>
+</tbody></table></div>
+<p>To recover the actual path rather than just its length, record for each node the predecessor that last improved it, then walk backwards from the target, exactly as with BFS on a grid:</p>
+<div class="pre"><pre tabindex="0"><code><span class="c">// inside the relaxation: if (dist[a] + w &lt; dist[b]) { dist[b] = dist[a] + w; prev[b] = a; ... }</span>
+vector&lt;<span class="k">int</span>&gt; path;
+<span class="k">for</span> (<span class="k">int</span> v = target; v != source; v = prev[v]) path.push_back(v);
+path.push_back(source);
+reverse(path.begin(), path.end());               <span class="c">// source … target</span></code></pre></div>
+<p>Two practical warnings. First, choose INF carefully: if it is close to the type's maximum, dist[a] + w overflows and wraps negative (Chapter 1's trap again), so either skip nodes whose distance is still INF or pick something like 10<sup>18</sup> in <code>long long</code>. Second, many problems that don't look like shortest-path problems are: "cheapest way to reach a state", with states such as (city, fuel left) or (square, keys collected), is Dijkstra on a graph you never build explicitly. Each state is a node, and its neighbours are generated on the fly when it's popped.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Relaxation: if dist[a] + w &lt; dist[b], lower dist[b]. Every algorithm here is relaxation in some order.</li>
+<li>Bellman–Ford: n − 1 rounds over all edges, O(nm); handles negative edges, and an n-th improving round means a negative cycle.</li>
+<li>Dijkstra: repeatedly settle the closest unsettled node with a priority queue, O(n + m log m); no negative edges.</li>
+<li>Skip stale priority-queue entries; negate distances to use C++'s max-queue as a min-queue.</li>
+<li>Floyd–Warshall: k outermost, d[i][j] = min(d[i][j], d[i][k] + d[k][j]); O(n³), all pairs.</li>
+<li>Store predecessors to rebuild paths.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../tree-algorithms/">Chapter 14: Tree algorithms</a>, where graphs with exactly one path between nodes allow elegant linear-time tricks.</p>
+<footer class="chapter-source">A standalone summary of Chapter 13 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams and original code examples. Figures 1 and 4 are step-through simulations that reproduce the book's numbers.</footer>

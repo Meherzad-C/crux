@@ -1,0 +1,242 @@
+{
+  "title": "Competitive Programmer’s Handbook",
+  "libraryOrder": 3,
+  "author": "Antti Laaksonen",
+  "edition": "July 3, 2018 draft",
+  "subject": "Competitive programming",
+  "description": "A guide to contest problem-solving, from sorting and dynamic programming to graphs, number theory, strings, and geometry.",
+  "theme": {
+    "accent": [
+      "#c42b3b",
+      "#ff6b7a"
+    ],
+    "cover": [
+      "#26306e",
+      "#1d2453"
+    ],
+    "heading": [
+      "#26306e",
+      "#eceefe"
+    ],
+    "support": [
+      "#1f6f8b",
+      "#7cc3dc"
+    ],
+    "tint": [
+      "#e3e6f6",
+      "#20264a"
+    ]
+  },
+  "chapters": [
+    {
+      "number": 1,
+      "title": "Introduction",
+      "slug": "introduction",
+      "part": "Part I · Basic techniques",
+      "interactive": true
+    },
+    {
+      "number": 2,
+      "title": "Time complexity",
+      "slug": "time-complexity",
+      "part": "Part I · Basic techniques",
+      "interactive": true
+    },
+    {
+      "number": 3,
+      "title": "Sorting",
+      "slug": "sorting",
+      "part": "Part I · Basic techniques",
+      "interactive": true
+    },
+    {
+      "number": 4,
+      "title": "Data structures",
+      "slug": "data-structures",
+      "part": "Part I · Basic techniques",
+      "interactive": true
+    },
+    {
+      "number": 5,
+      "title": "Complete search",
+      "slug": "complete-search",
+      "part": "Part I · Basic techniques",
+      "interactive": true
+    },
+    {
+      "number": 6,
+      "title": "Greedy algorithms",
+      "slug": "greedy-algorithms",
+      "part": "Part I · Basic techniques",
+      "interactive": true
+    },
+    {
+      "number": 7,
+      "title": "Dynamic programming",
+      "slug": "dynamic-programming",
+      "part": "Part I · Basic techniques",
+      "interactive": true
+    },
+    {
+      "number": 8,
+      "title": "Amortized analysis",
+      "slug": "amortized-analysis",
+      "part": "Part I · Basic techniques",
+      "interactive": true
+    },
+    {
+      "number": 9,
+      "title": "Range queries",
+      "slug": "range-queries",
+      "part": "Part I · Basic techniques",
+      "interactive": true
+    },
+    {
+      "number": 10,
+      "title": "Bit manipulation",
+      "slug": "bit-manipulation",
+      "part": "Part I · Basic techniques",
+      "interactive": true
+    },
+    {
+      "number": 11,
+      "title": "Basics of graphs",
+      "slug": "basics-of-graphs",
+      "part": "Part II · Graph algorithms",
+      "interactive": true
+    },
+    {
+      "number": 12,
+      "title": "Graph traversal",
+      "slug": "graph-traversal",
+      "part": "Part II · Graph algorithms",
+      "interactive": true
+    },
+    {
+      "number": 13,
+      "title": "Shortest paths",
+      "slug": "shortest-paths",
+      "part": "Part II · Graph algorithms",
+      "interactive": true
+    },
+    {
+      "number": 14,
+      "title": "Tree algorithms",
+      "slug": "tree-algorithms",
+      "part": "Part II · Graph algorithms",
+      "interactive": true
+    },
+    {
+      "number": 15,
+      "title": "Spanning trees",
+      "slug": "spanning-trees",
+      "part": "Part II · Graph algorithms",
+      "interactive": true
+    },
+    {
+      "number": 16,
+      "title": "Directed graphs",
+      "slug": "directed-graphs",
+      "part": "Part II · Graph algorithms",
+      "interactive": true
+    },
+    {
+      "number": 17,
+      "title": "Strong connectivity",
+      "slug": "strong-connectivity",
+      "part": "Part II · Graph algorithms",
+      "interactive": true
+    },
+    {
+      "number": 18,
+      "title": "Tree queries",
+      "slug": "tree-queries",
+      "part": "Part II · Graph algorithms",
+      "interactive": true
+    },
+    {
+      "number": 19,
+      "title": "Paths and circuits",
+      "slug": "paths-and-circuits",
+      "part": "Part II · Graph algorithms",
+      "interactive": true
+    },
+    {
+      "number": 20,
+      "title": "Flows and cuts",
+      "slug": "flows-and-cuts",
+      "part": "Part II · Graph algorithms",
+      "interactive": true
+    },
+    {
+      "number": 21,
+      "title": "Number theory",
+      "slug": "number-theory",
+      "part": "Part III · Advanced topics",
+      "interactive": true
+    },
+    {
+      "number": 22,
+      "title": "Combinatorics",
+      "slug": "combinatorics",
+      "part": "Part III · Advanced topics",
+      "interactive": true
+    },
+    {
+      "number": 23,
+      "title": "Matrices",
+      "slug": "matrices",
+      "part": "Part III · Advanced topics",
+      "interactive": true
+    },
+    {
+      "number": 24,
+      "title": "Probability",
+      "slug": "probability",
+      "part": "Part III · Advanced topics",
+      "interactive": true
+    },
+    {
+      "number": 25,
+      "title": "Game theory",
+      "slug": "game-theory",
+      "part": "Part III · Advanced topics",
+      "interactive": true
+    },
+    {
+      "number": 26,
+      "title": "String algorithms",
+      "slug": "string-algorithms",
+      "part": "Part III · Advanced topics",
+      "interactive": true
+    },
+    {
+      "number": 27,
+      "title": "Square root algorithms",
+      "slug": "square-root-algorithms",
+      "part": "Part III · Advanced topics",
+      "interactive": true
+    },
+    {
+      "number": 28,
+      "title": "Segment trees revisited",
+      "slug": "segment-trees-revisited",
+      "part": "Part III · Advanced topics",
+      "interactive": true
+    },
+    {
+      "number": 29,
+      "title": "Geometry",
+      "slug": "geometry",
+      "part": "Part III · Advanced topics",
+      "interactive": true
+    },
+    {
+      "number": 30,
+      "title": "Sweep line algorithms",
+      "slug": "sweep-line-algorithms",
+      "part": "Part III · Advanced topics",
+      "interactive": true
+    }
+  ]
+}

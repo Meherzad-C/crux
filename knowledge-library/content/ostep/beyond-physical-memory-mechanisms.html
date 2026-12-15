@@ -1,0 +1,76 @@
+<header class="reading-title">
+<p class="kick">Part I · Virtualization · Chapter 21 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 21</span>Beyond physical memory: mechanisms</h1>
+<p class="lead">To give processes more memory than physically exists, the OS adds a level below memory in the hierarchy: <b>swap space</b> on disk. Each PTE gains a <b>present bit</b>. Touching a valid page that isn't present triggers a <b>page fault</b>, and the OS's handler reads the page in from disk, evicting another page if memory is full, while other processes run. A background <b>swap daemon</b> keeps some memory free ahead of time. All of it is invisible to the process, which still sees one private, contiguous address space.</p>
+<p class="meta">About 11 minutes to read · 4 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c21-swap" role="img" aria-label="A four-frame physical memory and an eight-block swap space shared by four processes: processes 0, 1 and 2 have some pages in memory and others in swap; process 3 is entirely swapped out; one swap block is free"></svg></div>
+<figcaption><b>Figure 1.</b> Swap space, after the book's tiny example. Processes 0–2 each have some valid pages in memory and the rest on disk. Process 3 is entirely swapped out, so it can't be running. Memory appears bigger than it is.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c21-why-s">Why go beyond memory</a>
+<a href="#c21-sw-s">Swap space</a>
+<a href="#c21-pb-s">The present bit and page faults</a>
+<a href="#c21-flow-s">The full control flow</a>
+<a href="#c21-full-s">When memory is full</a>
+</nav>
+
+<h2 id="c21-why-s">Why go beyond physical memory?</h2>
+<p class="sub">Convenience, and many processes at once.</p>
+<p>Until now every address space fit in memory. Now we want many large ones running at once, which needs a bigger, and therefore slower, place to stash pages that aren't in demand. Usually that's a hard disk; it could be a flash SSD. The crux: <b>how can the OS use a larger, slower device to transparently provide the illusion of a large virtual address space?</b> The motive is ease of use: programs just allocate what they need, without the manual <b>overlays</b> older systems demanded, where programmers moved code and data in and out by hand. Multiprogramming made it almost mandatory, since early machines couldn't hold every page of every process.</p>
+
+<h2 id="c21-sw-s">Swap space</h2>
+<p class="sub">A disk area for pages, read and written in page-sized units.</p>
+<p>The OS reserves <b>swap space</b> on disk and swaps pages out to it and back in, remembering each swapped page's disk address. Its size limits how many pages the system can have in use. Swap isn't the only backing store: a program's code pages come from its executable file. They can be dropped from memory and reread from the binary later, with no need to write them to swap.</p>
+
+<h2 id="c21-pb-s">The present bit, and page faults</h2>
+<p class="sub">Legal but not resident: the OS must fetch it.</p>
+<p>On a TLB miss the hardware reads the PTE as before. A new <b>present bit</b> says whether the page is in physical memory. If it is 0, the page is on disk, and accessing it raises a <b>page fault</b>. That's an odd name for a perfectly legal access; it's called a fault because, as with illegal accesses, the hardware doesn't know what to do and hands control to the OS. (The term sometimes also covers illegal accesses, so terminology varies.)</p>
+<p>The OS's <b>page-fault handler</b> runs in software even on machines whose hardware walks page tables. Why trust the OS with this? Disk I/O is so slow that the handler's instructions hardly matter. And the hardware would otherwise have to understand swap space and disk I/O. Where's the page? The PTE's bits that normally hold the PFN can hold the <b>disk address</b> instead. The handler issues the read; the faulting process is <b>blocked</b> during the I/O, and the OS runs other processes meanwhile (overlap again). When the read completes, the OS marks the PTE present, fills in the PFN, and retries the instruction. The retry may miss in the TLB, refill it, and retry once more to hit.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c21-seq" role="img" aria-label="Sequence: process A touches a non-present page; the hardware raises a page fault; the OS handler finds a free frame and issues a disk read, and while A is blocked the OS runs process B; when the disk interrupt arrives, the OS marks the page present, updates the PFN and retries A's instruction" viewBox="0 0 690 380"></svg></div>
+<figcaption><b>Figure 2.</b> Servicing a page fault. The disk read takes milliseconds, so the OS runs someone else in the meantime.</figcaption>
+</figure>
+
+<h2 id="c21-flow-s">The full control flow of a memory access</h2>
+<p class="sub">Three outcomes of a TLB miss.</p>
+<p>On a TLB miss the hardware finds one of three things. If the page is <b>valid and present</b>, it installs the PFN in the TLB and retries. If it is <b>valid but not present</b>, the page-fault handler runs. If it is <b>invalid</b>, a bug in the program, it raises a segmentation fault and the OS likely kills the process. The handler's own steps: find a free frame (or wait for replacement to free one), read the page from its disk address into that frame (sleeping during the I/O), then mark the PTE present with the new PFN and retry.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Case"><button class="btn" data-c21c="0" aria-pressed="true">TLB hit</button><button class="btn" data-c21c="1" aria-pressed="false">TLB miss, present</button><button class="btn" data-c21c="2" aria-pressed="false">Page fault, free frame</button><button class="btn" data-c21c="3" aria-pressed="false">Page fault, memory full</button><button class="btn" data-c21c="4" aria-pressed="false">Invalid page</button></span>
+<button class="btn" id="c21-step">Step ▶</button><button class="btn" id="c21-all">Show all</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c21-path" role="img" aria-label="The steps taken for one memory access in the chosen case, who performs each, and the time each takes on a logarithmic scale from nanoseconds to milliseconds"></svg></div>
+<p class="log" id="c21-log" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> One memory access, five possible fates. Bars use a log scale, with typical rather than measured times. A TLB hit costs about a nanosecond; a page fault costs milliseconds, a million times more, and evicting a dirty page first can double it. As the book notes, a single instruction can take milliseconds in the worst case.</figcaption>
+</figure>
+
+<h2 id="c21-full-s">When memory is full: replacement and the swap daemon</h2>
+<p class="sub">Evict to make room, preferably ahead of time.</p>
+<p>If no frame is free, the OS must first <b>page out</b> a victim, chosen by the <b>page-replacement policy</b>. Choosing badly can make a program run at disk speed instead of memory speed, 10,000 to 100,000 times slower, so the next chapter is devoted to it.</p>
+<p>Waiting until memory is completely full is unrealistic. Most systems keep a little free memory using two thresholds. When free pages drop below the <b>low watermark</b> (LW), a background <b>swap daemon</b> (or page daemon) evicts pages until there are <b>high watermark</b> (HW) pages free, then sleeps. "Daemon", pronounced "demon", is an old word for a useful background process, from Multics once again. Evicting in batches allows <b>clustering</b>: writing many pages to swap at once, which reduces disk seek and rotation overhead. A faulting process now checks for free frames and, if there are none, wakes the daemon and waits.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c21-wm" role="img" aria-label="Free memory pages over time: page faults gradually consume free pages; whenever the count drops below the low watermark the swap daemon evicts a batch of pages, raising free memory back to the high watermark"></svg></div>
+<figcaption><b>Figure 4.</b> Watermarks. Free memory drifts down as pages are faulted in. Crossing the low watermark wakes the daemon, which evicts a cluster of pages up to the high watermark.</figcaption>
+</figure>
+<p>The authors' tip: <b>do work in the background</b>. Buffering file writes and flushing them later is the same idea: better disk scheduling, lower apparent latency, possibly less work (if the data is deleted before it's written), and use of idle time.</p>
+<p>Behind the process's private, contiguous virtual memory, pages sit in arbitrary frames and sometimes aren't in memory at all. One simple instruction may, in the worst case, take several disk operations to complete. Supporting this needs only a present bit and a page-fault handler, plus a policy, which comes next.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Swap space on disk extends memory; code pages can be reloaded from the executable instead.</li>
+<li>The PTE's present bit marks pages on disk; touching one causes a page fault, handled by the OS.</li>
+<li>The handler finds a frame, reads the page from the disk address stored in the PTE, updates the PTE and retries; the process blocks meanwhile and others run.</li>
+<li>A TLB miss finds the page present (refill), not present (page fault) or invalid (segfault).</li>
+<li>When memory is full a replacement policy picks victims; a swap daemon evicts in clusters between low and high watermarks.</li>
+<li>It's all transparent to the process, but one access can take milliseconds.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../beyond-physical-memory-policies/">Chapter 22: Beyond physical memory: policies</a>: which page to evict.</p>
+<footer class="chapter-source">A standalone summary of Chapter 21 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 3 is interactive; its timings are illustrative orders of magnitude.</footer>

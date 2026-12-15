@@ -1,0 +1,87 @@
+<header class="reading-title">
+<p class="kick">Part I · Virtualization · Chapter 6 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 6</span>Mechanism: limited direct execution</h1>
+<p class="lead">To be fast, the OS runs programs <b>directly</b> on the CPU. To stay in charge, it puts <b>limits</b> on them. Hardware supplies the limits: a user mode that can't touch devices, a trap instruction that enters the kernel only at addresses the OS registered at boot, and a timer interrupt that hands the CPU back to the OS every few milliseconds. With those, the OS can carry out system calls safely and switch between processes with a <b>context switch</b>.</p>
+<p class="meta">About 12 minutes to read · 4 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-modes" role="img" aria-label="User mode and kernel mode: a user program traps into the kernel via the trap table on a system call, and a timer interrupt also enters the kernel; return-from-trap goes back to user mode" viewBox="0 0 700 320"></svg></div>
+<figcaption><b>Figure 1.</b> Two modes and two ways in. A program in user mode can't do I/O or other privileged things. It enters the kernel only through a <b>trap</b>, either deliberately (a system call) or because the hardware forces it (a timer or device interrupt, or an illegal action). Every entry goes through the handler addresses in the <b>trap table</b>, which the OS installed at boot. <b>Return-from-trap</b> drops back to user mode.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c6-lde-s">Direct execution</a>
+<a href="#c6-restrict-s">Restricted operations</a>
+<a href="#c6-switch-s">Regaining control</a>
+<a href="#c6-ctx-s">Context switch</a>
+<a href="#c6-conc-s">Concurrency and cost</a>
+</nav>
+
+<h2 id="c6-lde-s">Direct execution, and its two problems</h2>
+<p class="sub">Performance and control.</p>
+<p>Time sharing raises two challenges: <b>performance</b> (virtualize without heavy overhead) and <b>control</b> (stop a process from running forever or reading what it shouldn't). The crux: <b>how can the OS virtualize the CPU efficiently while keeping control?</b> Both answers need some hardware support.</p>
+<p>The fast part is <b>direct execution</b>: create a process-list entry, allocate memory, load the program, set up its stack with argc and argv, clear the registers, and simply call <code>main()</code>. When main returns, free the memory and remove the entry. The program runs at native speed. But two questions arise at once. If the program runs directly, how does the OS stop it doing things it shouldn't? And while it runs, the OS isn't running at all, so how can the OS switch to another process? Without limits, the OS would be "just a library".</p>
+
+<h2 id="c6-restrict-s">Problem 1: restricted operations</h2>
+<p class="sub">User mode, kernel mode, system calls and the trap table.</p>
+<p>A process needs I/O and more memory, but if it could issue disk I/O directly, it could read or overwrite the whole disk and no file permissions would mean anything. So the processor gets a <b>user mode</b>, in which privileged actions such as I/O raise an exception (and the OS will likely kill the offender), and a <b>kernel mode</b>, in which the OS can do anything.</p>
+<p>To ask for privileged work, a program makes a <b>system call</b>, an idea that goes back to the Atlas machine. Modern systems offer a few hundred; early UNIX offered about twenty. The program executes a special <b>trap</b> instruction, which jumps into the kernel and raises the privilege level in one step. The kernel does the work (if allowed) and executes <b>return-from-trap</b>, which returns and lowers the privilege level. On x86, the hardware saves the program counter, flags and a few registers onto a per-process <b>kernel stack</b> on the trap and pops them on return.</p>
+<p>A system call looks like an ordinary C procedure call because it <i>is</i> one: <code>open()</code> calls into the C library, which puts the arguments and a <b>system-call number</b> where the kernel expects them, then executes the trap. Those library stubs are hand-written assembly, so you never write it yourself.</p>
+<p>The caller can't name an address to jump to in the kernel. Otherwise it could jump past a permission check. Instead, at boot (in kernel mode) the OS sets up a <b>trap table</b>, telling the hardware which handler code to run for a system call, a disk interrupt, a keyboard interrupt and so on. The hardware remembers these until reboot, and installing a trap table is itself privileged: if user code could install one, it could take over the machine.</p>
+
+<h2 id="c6-switch-s">Problem 2: getting the CPU back</h2>
+<p class="sub">Cooperative yielding, or a timer interrupt.</p>
+<p>If a process is running, the OS is by definition not. The crux: <b>how does the OS regain control of the CPU in order to switch processes?</b></p>
+<div class="two">
+<div class="card"><h4>Cooperative (wait for system calls)</h4><p>Early Mac OS and the Xerox Alto trusted processes to give up the CPU. Most programs make system calls often, and an explicit <code>yield</code> call hands control to the OS. Illegal actions (divide by zero, a bad memory access) also trap. But a process stuck in an infinite loop that never makes a call can only be stopped by <b>rebooting</b>.</p></div>
+<div class="card"><h4>Non-cooperative (timer interrupt)</h4><p>A <b>timer</b> device raises an interrupt every few milliseconds. The running process halts, the hardware saves its state, and the OS's pre-registered interrupt handler runs. The OS has control again whatever the process does. At boot the OS registers the timer handler and starts the timer (both privileged). It can later turn the timer off, which matters for concurrency.</p></div>
+</div>
+<p>Misbehaving processes get one strike: try something illegal and the OS terminates you. And rebooting, the authors point out, isn't just a hack. It returns software to a well-tested state, reclaims leaked resources and is easy to automate, so large services restart machines routinely.</p>
+
+<h2 id="c6-ctx-s">Saving and restoring context</h2>
+<p class="sub">Two kinds of register save, and a switch of kernel stacks.</p>
+<p>Once back in control, through a system call or the timer, the OS's <b>scheduler</b> decides whether to keep running the current process or switch. Switching is a <b>context switch</b>: save a few registers of the current process and restore those of the next, so that the coming return-from-trap resumes a <i>different</i> process. Concretely, low-level assembly saves process A's general-purpose registers, program counter and kernel stack pointer, restores B's, and switches to B's kernel stack. The OS entered the switch code in the context of A and leaves it in the context of B. There are two different saves in a timer-driven switch:</p>
+<ul>
+<li>When the interrupt arrives, the <b>hardware</b> implicitly saves A's <i>user</i> registers onto A's kernel stack.</li>
+<li>When the OS decides to switch, the <b>software</b> explicitly saves A's <i>kernel</i> registers into A's process structure and loads B's. That makes the system look as if it had just trapped in from B rather than A.</li>
+</ul>
+<p>Step through the whole limited direct execution protocol to see who does what, and in which mode:</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Scenario"><button class="btn" data-c6m="sys" aria-pressed="true">System call</button><button class="btn" data-c6m="tmr" aria-pressed="false">Timer switch A → B</button></span>
+<button class="btn" id="c6-back">◀ Back</button><button class="btn" id="c6-step">Step ▶</button><button class="btn" id="c6-reset">Reset</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-proto" role="img" aria-label="Three-column protocol timeline, OS, hardware and program, stepping through boot setup and then either a system call or a timer-driven context switch"></svg></div>
+<p class="log" id="c6-log" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> The limited direct execution protocol, after the book's two timelines. Time runs downward. Privileged steps are marked ★. Red rows run in kernel mode, blue rows in user mode, and grey rows are the hardware's own work.</figcaption>
+</figure>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-ctx" role="img" aria-label="Context switch: A's user registers go to A's kernel stack by hardware; the OS saves A's kernel registers into A's process structure, restores B's from B's process structure and switches to B's kernel stack; return-from-trap restores B's user registers"></svg></div>
+<figcaption><b>Figure 3.</b> The two save/restore pairs in a context switch. xv6's switch routine is about twenty lines of x86 assembly that store eight registers into the old context structure and load them from the new one. Changing the stack pointer is the moment the switch takes effect.</figcaption>
+</figure>
+
+<h2 id="c6-conc-s">Worried about concurrency? And how long it all takes</h2>
+<p class="sub">Interrupts during interrupts, and lmbench's numbers.</p>
+<p>What if a timer interrupt arrives during a system call, or one interrupt arrives while another is being handled? The OS must care, and that is the subject of Part II. Early answers include <b>disabling interrupts</b> while handling one (but not for too long, or interrupts get lost) and <b>locking</b> schemes that protect kernel data structures so several activities can proceed in the kernel at once, especially on multiprocessors.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-cost" role="img" aria-label="Bar chart: in 1996 on a 200 MHz CPU a system call took about 4 microseconds and a context switch about 6; modern multi-gigahertz systems take under a microsecond"></svg></div>
+<figcaption><b>Figure 4.</b> Measured with lmbench: in 1996, Linux 1.3.37 on a 200 MHz P6 took about 4 µs per system call and 6 µs per context switch. Machines at 2 to 3 GHz do roughly ten times better. Not everything tracks CPU speed, though. As Ousterhout observed, many OS operations are memory-bound, and memory bandwidth has improved far less.</figcaption>
+</figure>
+<p>The summary image is <b>baby-proofing</b>. Lock the dangerous cabinets and cover the sockets, then let the baby roam. The OS sets up the trap handlers and starts the timer at boot, then runs processes in restricted mode. They run at full speed, and the OS steps in only for privileged operations or when a process has held the CPU too long. What remains is <i>which</i> process to run: scheduling policy.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Limited direct execution: run programs directly on the CPU, but limited by hardware support set up at boot.</li>
+<li>User mode can't do privileged things; system calls trap into kernel mode and return-from-trap comes back.</li>
+<li>Traps go only to handlers in the trap table, which the OS installs at boot with a privileged instruction.</li>
+<li>Cooperative systems wait for system calls; a timer interrupt lets the OS reclaim the CPU regardless.</li>
+<li>Context switch: save the current process's registers and kernel stack pointer, restore the next one's, return-from-trap into it.</li>
+<li>Interrupts during handling raise concurrency problems: disable interrupts briefly, or use locks.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../scheduling-introduction/">Chapter 7: Scheduling: introduction</a>: FIFO, SJF, STCF and round robin.</p>
+<footer class="chapter-source">A standalone summary of Chapter 6 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 2 is interactive.</footer>

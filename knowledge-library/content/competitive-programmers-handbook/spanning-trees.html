@@ -1,0 +1,94 @@
+<header class="reading-title">
+<p class="kick">Part II · Graph algorithms · Chapter 15 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 15</span>Spanning trees</h1>
+<p class="lead">Connect every node using some of the edges, without cycles, as cheaply as possible: that is a minimum spanning tree. Surprisingly, simple greedy rules find it exactly. Kruskal's algorithm takes edges from cheapest upwards and skips any that would close a cycle; Prim's grows one tree outwards by its cheapest edge. Kruskal needs a fast way to ask "are these two nodes already connected?", and the answer is the union-find structure, one of the most useful small data structures in contest programming.</p>
+<p class="meta">About 12 minutes to read · 4 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl">
+<span class="grp-b" role="group" aria-label="Algorithm"><button class="btn" data-c15a="kmin" aria-pressed="true">Kruskal (minimum)</button><button class="btn" data-c15a="kmax" aria-pressed="false">Kruskal (maximum)</button><button class="btn" data-c15a="prim" aria-pressed="false">Prim (minimum)</button></span>
+<span class="grp-b"><button class="btn go" id="c15-step">Step ▸</button><button class="btn" id="c15-reset">Reset</button></span>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c15-mst" role="img" aria-label="A six-node weighted graph with the spanning tree edges chosen so far, rejected edges, and the sorted edge list or the set of nodes already in the tree" viewBox="0 0 780 300"></svg></div>
+<p class="log" id="c15-log" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> The book's graph, solved three ways. Kruskal walks the sorted edge list (right), adding an edge (red) unless its ends are already connected (grey, dashed). Prim starts at node 1 and repeatedly adds the cheapest edge leaving the tree. The minimum spanning tree weighs 20 (2 + 3 + 3 + 5 + 7); taking edges in reverse order gives a maximum spanning tree of 32.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c15-def">Spanning trees</a>
+<a href="#c15-kruskal">Kruskal</a>
+<a href="#c15-why">Why greedy works</a>
+<a href="#c15-uf-s">Union-find</a>
+<a href="#c15-prim">Prim</a>
+</nav>
+
+<h2 id="c15-def">Spanning trees, minimum and maximum</h2>
+<p class="sub">All the nodes, just enough edges, no cycles.</p>
+<p>A <b>spanning tree</b> of a connected graph uses all of its nodes and some of its edges, so that every pair of nodes is connected and there are no cycles. It is a tree, so it has exactly n − 1 edges. A graph usually has many spanning trees. With weighted edges, a tree's <b>weight</b> is the sum of its edges. A <b>minimum spanning tree</b> (MST) has the smallest possible weight, and a <b>maximum spanning tree</b> the largest. Neither is necessarily unique, since several trees can tie. The classic use is the cheapest network (roads, cables, pipes) that links everything.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c15-three" role="img" aria-label="Three spanning trees of the same graph: an arbitrary one of weight 22, a minimum one of weight 20 and a maximum one of weight 32" viewBox="0 0 780 176"></svg></div>
+<figcaption><b>Figure 2.</b> Three of the many spanning trees of the book's graph. Each uses all six nodes and five edges. Their weights differ: an arbitrary one weighs 3 + 5 + 9 + 3 + 2 = 22, the minimum 20, the maximum 32.</figcaption>
+</figure>
+<p>Both algorithms below build minimum trees; for a maximum tree, simply process edges from heaviest to lightest.</p>
+
+<h2 id="c15-kruskal">Kruskal: cheapest edge that doesn't make a cycle</h2>
+<p class="sub">Sort the edges, then add greedily. O(m log n).</p>
+<p><b>Kruskal's algorithm</b> (1956) starts with all nodes and no edges, so every node is its own component. It sorts the edges by weight and goes through them in order. An edge whose ends lie in different components is added, merging the two components; an edge whose ends are already in the same component would create a cycle, so it's skipped. When one component remains, the tree is complete. In the book's example, edges 5–6, 1–2, 3–6 and 1–5 go in. Then 2–3 and 2–5 are skipped (their ends are already connected), and 4–6 finishes a tree of weight 20.</p>
+<p>The implementation needs an edge list and two operations: <code>same(a, b)</code> ("are a and b in the same component?") and <code>unite(a, b)</code> ("merge their components"). Answering <code>same</code> with a graph search would cost O(n + m) per edge, far too slow. The union-find structure below does both in O(log n), making Kruskal O(m log m) for the sort plus O(m log n) for the loop.</p>
+
+<h2 id="c15-why">Why the greedy choice is safe</h2>
+<p class="sub">An exchange argument, again.</p>
+<p>Suppose some spanning tree does <i>not</i> contain the lightest edge, say 5–6 with weight 2. Add 5–6 to it: that creates exactly one cycle, since a tree plus an edge always does. Every other edge on that cycle weighs at least 2, so removing one of them gives a spanning tree that is no heavier, and strictly lighter if that edge weighed more. So some minimum spanning tree contains the lightest edge. Applying the same argument to each next edge Kruskal accepts shows the whole greedy construction is optimal.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c15-swap" role="img" aria-label="A spanning tree without edge 5 to 6; adding 5 to 6 closes a cycle, and removing the heavier edge 2 to 5 from that cycle gives a lighter spanning tree" viewBox="0 0 760 210"></svg></div>
+<figcaption><b>Figure 3.</b> The exchange argument on the book's graph. Left: a spanning tree that avoids the lightest edge 5–6. Adding 5–6 (blue) closes a cycle; dropping the heaviest edge on it, 2–5 with weight 6 (red, dashed), leaves a spanning tree that is 4 lighter.</figcaption>
+</figure>
+
+<h2 id="c15-uf-s">Union-find: sets that only ever merge</h2>
+<p class="sub">Chains to a representative; join smaller into larger.</p>
+<p>A <b>union-find</b> structure (introduced by Hopcroft and Ullman in 1971) maintains a collection of disjoint sets with two operations: <b>find</b>(x) returns the <b>representative</b> of x's set, and <b>unite</b>(a, b) merges two sets. Each element stores a link to another element of its set. Following links from any element ends at the representative, which links to itself. Two elements are in the same set exactly when their chains end at the same representative.</p>
+<p>To merge two sets, link one representative to the other. The trick that keeps it fast: <b>always link the smaller set's representative to the larger set's.</b> An element's chain then gets one step longer only when its set at least doubles in size, which can happen at most log₂ n times, so every chain has length O(log n).</p>
+<div class="pre"><pre tabindex="0"><code><span class="k">int</span> link[N], sz[N];                            <span class="c">// init: link[i] = i, sz[i] = 1</span>
+<span class="k">int</span> find(<span class="k">int</span> x) { <span class="k">while</span> (x != link[x]) x = link[x]; <span class="k">return</span> x; }
+<span class="k">bool</span> same(<span class="k">int</span> a, <span class="k">int</span> b) { <span class="k">return</span> find(a) == find(b); }
+<span class="k">void</span> unite(<span class="k">int</span> a, <span class="k">int</span> b) {
+    a = find(a); b = find(b);
+    <span class="k">if</span> (sz[a] &lt; sz[b]) swap(a, b);           <span class="c">// a is the larger set</span>
+    sz[a] += sz[b]; link[b] = a;
+}</code></pre></div>
+<figure class="panel">
+<div class="ctl">
+<label>a <input type="number" id="c15-ua" value="6" min="1" max="8" aria-label="Element a"></label><label>b <input type="number" id="c15-ub" value="7" min="1" max="8" aria-label="Element b"></label>
+<span class="grp-b"><button class="btn" id="c15-find">find(a)</button><button class="btn go" id="c15-unite">unite(a, b)</button><button class="btn" id="c15-ureset">Reset</button></span>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c15-uf" role="img" aria-label="The union-find forest: each element points towards its set's representative, with set sizes beside the representatives"></svg></div>
+<p class="log" id="c15-ulog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> The book's starting sets {1, 4, 7}, {5} and {2, 3, 6, 8}, with representatives 4, 5 and 2. find(6) follows 6 → 3 → 2. unite(6, 7) links the smaller set's representative (4, size 3) under the larger one's (2, size 4). Try uniting everything and watch the chains stay short.</figcaption>
+</figure>
+<p>A later refinement studied by Tarjan (1975), <b>path compression</b>, makes every element on a find chain point straight at the representative. Combined with union by size it makes operations practically constant time, and it's the version most textbooks present. It's a one-line change to <code>find</code>:</p>
+<div class="pre"><pre tabindex="0"><code><span class="k">int</span> find(<span class="k">int</span> x) { <span class="k">return</span> x == link[x] ? x : link[x] = find(link[x]); }</code></pre></div>
+<p>Union-find is useful well beyond Kruskal. Anything of the form "items get merged into groups, and we ask whether two items share a group" fits: counting how many separate networks remain as cables are added (each successful unite lowers the count by one), noticing the first edge that closes a cycle, or grouping accounts that share an email address. It handles only merging, though. Undoing a merge or deleting an edge needs heavier tools.</p>
+<p>Kruskal's greedy order also answers a related question for free. In a minimum spanning tree, the path between two nodes minimises the <b>heaviest</b> edge along the way, over all paths in the graph. So "what's the lowest bridge height limit that still lets a truck get from a to b?" is answered by adding edges in sorted order until a and b become connected; the last edge added is the answer.</p>
+
+<h2 id="c15-prim">Prim: grow one tree from a seed</h2>
+<p class="sub">Dijkstra's shape, a different priority. O(n + m log m).</p>
+<p><b>Prim's algorithm</b> (published by Prim in 1957, but found by Jarník already in 1930) starts from any single node and repeatedly adds the cheapest edge that connects a new node to the tree. With a priority queue holding the candidate edges, it looks almost exactly like Dijkstra's algorithm. The one difference is the priority: Dijkstra orders by total distance from the start, while Prim orders by the weight of the single connecting edge. It runs in O(n + m log m). Laaksonen calls the choice between Prim and Kruskal a matter of taste, noting that most competitive programmers reach for Kruskal, whose sort-then-union-find code is very short.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>A spanning tree connects all n nodes with n − 1 edges; an MST has minimum total weight (not necessarily unique).</li>
+<li>Kruskal: sort edges, add each one that joins two different components. O(m log m).</li>
+<li>Correctness: swapping a heavier cycle edge for the lightest edge never hurts (exchange argument).</li>
+<li>Union-find: find follows links to the representative; unite links the smaller set under the larger, keeping chains O(log n).</li>
+<li>Prim: grow from one node by the cheapest outgoing edge; a priority queue, O(n + m log m).</li>
+<li>Reverse the edge order for a maximum spanning tree.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../directed-graphs/">Chapter 16: Directed graphs</a>, topological sorting, DP on acyclic graphs, and successor graphs.</p>
+<footer class="chapter-source">A standalone summary of Chapter 15 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams and original code examples. Figures 1 and 4 are interactive.</footer>

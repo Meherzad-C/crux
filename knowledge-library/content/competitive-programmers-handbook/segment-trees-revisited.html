@@ -1,0 +1,90 @@
+<header class="reading-title">
+<p class="kick">Part III · Advanced topics · Chapter 28 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 28</span>Segment trees revisited</h1>
+<p class="lead">Chapter 9's segment tree handled point updates and range queries. Writing it top-down instead, as a recursion from the root, unlocks much more. Lazy propagation adds whole-range updates in O(log n), even with polynomials. Dynamic trees create nodes only when needed, which allows huge index ranges and persistent histories of every version. And nodes can hold entire data structures, or whole segment trees in two dimensions.</p>
+<p class="meta">About 14 minutes to read · 3 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl">
+<label>a <input type="range" id="c28-a" min="0" max="15" value="5" aria-label="Range start a"><output id="c28-av"></output></label>
+<label>b <input type="range" id="c28-b" min="0" max="15" value="13" aria-label="Range end b"><output id="c28-bv"></output></label>
+<span class="grp-b"><button class="btn go" id="c28-add">Add 2 to [a, b]</button><button class="btn" id="c28-sum">Query sum(a, b)</button><button class="btn" id="c28-reset">Reset</button></span>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c28-lazy" role="img" aria-label="A lazy segment tree over sixteen values; each node shows its sum and its pending lazy addition; the nodes touched by the last operation are highlighted"></svg></div>
+<p class="log" id="c28-log" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> A lazy segment tree on the book's array, each node showing s/z: its sum s and a pending addition z for every element below it. Adding 2 to [5, 13] (the book's example) stops at the fully covered nodes (red: three internal nodes plus the single leaf 5), tags them with z = 2 instead of updating their subtrees, and fixes the sums on the way back up: the root goes from 72 to 90. A later query pushes tags down only where it needs to look (blue).</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c28-top">Top-down segment trees</a>
+<a href="#c28-lazy-s">Lazy propagation</a>
+<a href="#c28-poly">Polynomial updates</a>
+<a href="#c28-dyn">Dynamic and sparse trees</a>
+<a href="#c28-pers-s">Persistent trees</a>
+<a href="#c28-ds">Nodes holding data structures</a>
+<a href="#c28-2d">Two dimensions</a>
+</nav>
+
+<h2 id="c28-top">Writing the segment tree top-down</h2>
+<p class="sub">A recursion over node ranges.</p>
+<p>Chapter 9 walked the tree bottom-up. Most advanced variants need the <b>top-down</b> form: a recursive function over node k, which covers the range [x, y], answering a query on [a, b]. If [x, y] lies outside [a, b], return 0. If it lies completely inside, return the node's stored value. Otherwise split at d = ⌊(x+y)/2⌋ and recurse into both halves. The call starts at the root, k = 1 covering [0, n−1]. It still visits O(log n) nodes, but every operation now passes through each node's ancestors on the way down, which is exactly where extra work such as pushing lazy tags can happen.</p>
+<div class="pre"><pre tabindex="0"><code><span class="k">long long</span> query(<span class="k">int</span> a, <span class="k">int</span> b, <span class="k">int</span> k, <span class="k">int</span> x, <span class="k">int</span> y) {
+    <span class="k">if</span> (b &lt; x || y &lt; a) <span class="k">return</span> 0;                  <span class="c">// disjoint</span>
+    <span class="k">if</span> (a &lt;= x &amp;&amp; y &lt;= b) <span class="k">return</span> seg[k];           <span class="c">// fully covered</span>
+    push(k, x, y);                                      <span class="c">// lazy trees: hand tags to children</span>
+    <span class="k">int</span> d = (x + y) / 2;
+    <span class="k">return</span> query(a, b, 2*k, x, d) + query(a, b, 2*k+1, d+1, y);
+}</code></pre></div>
+
+<h2 id="c28-lazy-s">Lazy propagation: range updates in O(log n)</h2>
+<p class="sub">Postpone work until someone needs to look below.</p>
+<p>To support "add u to every element of [a, b]" together with range sums, each node stores two numbers, s/z: s is the sum of its range, and z is a pending addition that applies to every element below it but hasn't been passed down yet. An update walks down from the root. A node fully inside [a, b] simply gets z += u and the walk stops there. A partially covered node gets s += h·u, where h is the size of the overlap, and the walk continues into its children. Queries walk down the same way and add up the s values of fully covered nodes.</p>
+<p>The rule that makes it correct: <b>before working inside a node, propagate its tag to its children</b>, adding z to each child's tag and z·(child's range length) to its sum, then clearing it. Tags are pushed only when a later operation needs to look further down, so each operation still costs O(log n). Combining tags is easy for additions (z<sub>1</sub> then z<sub>2</sub> is just z<sub>1</sub> + z<sub>2</sub>). Assignment updates ("set every element to v") work too, with a different combining rule, and a single tree can support both.</p>
+
+<h2 id="c28-poly">Polynomial updates</h2>
+<p class="sub">Add 1, 2, 3, … across a range.</p>
+<p>Lazy tags can even be polynomials. Updating [a, b] with p(u) = t<sub>k</sub>u<sup>k</sup> + … + t<sub>0</sub> adds p(i − a) to position i; for example, p(u) = u + 1 adds 1, 2, 3, … from position a onwards. A node then stores its sum s plus the k + 1 coefficients of its pending polynomial. Its true sum is s + Σ<sub>u=0</sub><sup>y−x</sup> p(u), which the power-sum formulas of Chapter 1 evaluate in O(k): the constant term contributes (y−x+1)·t<sub>0</sub>, the linear term t<sub>1</sub>·(y−x)(y−x+1)/2, and so on. When pushing to the right child, which starts h positions later, shift the polynomial to p(u + h). That's another polynomial of the same degree; expanding gives the new coefficients.</p>
+
+<h2 id="c28-dyn">Dynamic and sparse segment trees</h2>
+<p class="sub">Create nodes only on demand.</p>
+<p>A <b>dynamic</b> segment tree stores nodes as structs with child pointers (value, range [x, y], left, right) and allocates a node only when an operation actually reaches it. That matters for <b>sparse</b> arrays, where the index range is enormous (say 0…10<sup>9</sup>) but only a few positions are ever non-zero. The tree starts as a single root covering everything, meaning "all zeros". Each update creates at most one path of O(log n) new nodes, so k operations use O(k log n) memory instead of O(n). If all indices are known in advance, Chapter 9's index compression on an ordinary tree is simpler. The dynamic tree is for when indices are only generated while the algorithm runs.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c28-sparse" role="img" aria-label="A sparse segment tree over positions 0 to 15 after updates at positions 3 and 10: only the nodes on the two root-to-leaf paths exist" viewBox="0 0 680 270"></svg></div>
+<figcaption><b>Figure 2.</b> The book's sparse tree for n = 16 after updates at positions 3 and 10. Only the nodes on the two root-to-leaf paths exist; every missing child stands for a range of zeros. Each update adds at most log₂ n + 1 nodes.</figcaption>
+</figure>
+
+<h2 id="c28-pers-s">Persistent segment trees: every version kept</h2>
+<p class="sub">Share untouched subtrees; copy only the changed path.</p>
+<p>A dynamic tree can also be <b>persistent</b>: it keeps every past version queryable, and can even branch new versions off old ones. An update doesn't modify nodes in place. It creates new copies of the O(log n) nodes on the changed path; each new node points to one new child and reuses the other, unchanged child from the previous version. Every version has its own root, and following pointers from that root reconstructs exactly that version. The full history costs O(log n) new nodes per update.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Version"><button class="btn" data-c28v="1" aria-pressed="false">Version 1</button><button class="btn" data-c28v="2" aria-pressed="false">Version 2</button><button class="btn" data-c28v="3" aria-pressed="true">Version 3</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c28-pers" role="img" aria-label="Three versions of a small persistent segment tree sharing nodes; choosing a version highlights the nodes reachable from its root" viewBox="0 0 700 250"></svg></div>
+<p class="log" id="c28-plog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> A small persistent tree over four leaves after two updates. Version 2 changed leaf 2 and version 3 changed leaf 4; each created just three new nodes (one per level) and reused everything else. Pick a version: the highlighted nodes, everything reachable from its root, form exactly that version's tree.</figcaption>
+</figure>
+
+<h2 id="c28-ds">Nodes that store whole data structures</h2>
+<p class="sub">O(f(n) log n) per operation.</p>
+<p>A node can hold a data structure describing its whole range instead of a single number. Then an operation costs O(f(n)·log n), where f(n) is the cost of working with one node's structure. The book's example answers "how many times does x appear in [a, b]?" Give each node a <code>map</code> from value to count for its range; a query combines the counts from the O(log n) nodes covering [a, b], each lookup O(log n), for O(log² n) in total. In the book's array [3, 1, 2, 3, 1, 1, 1, 2], for instance, the value 1 appears three times in positions 2…6. Memory is O(n log n), since each of the O(log n) levels stores n entries in total.</p>
+
+<h2 id="c28-2d">Two-dimensional segment trees</h2>
+<p class="sub">A tree over rows whose nodes are trees over columns.</p>
+<p>For sums over rectangles of an n × n array with updates, nest the idea: a big segment tree over the rows, where each node holds a small segment tree over the columns, built from the rows that node covers. A query descends O(log n) nodes of the big tree and, in each, O(log n) nodes of a small tree, so it costs O(log² n). Memory is O(n²). In the book's 4 × 4 example the top node of the big tree stores the column tree of the whole array, whose root is the grand total 86.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Top-down recursion: disjoint → 0, covered → stored value, otherwise split at the midpoint. O(log n).</li>
+<li>Lazy propagation: tag fully covered nodes (z += u), fix partial sums (s += overlap·u), push tags down before descending. Range update and range query, both O(log n).</li>
+<li>Polynomial tags work too, evaluated with power-sum formulas and shifted p(u+h) when pushed.</li>
+<li>Dynamic trees allocate nodes on demand: O(k log n) memory for sparse index ranges.</li>
+<li>Persistent trees copy one root-to-leaf path per update and share the rest; every version has its own root.</li>
+<li>Nodes can hold maps (O(log² n) queries) or whole trees (2D, O(log² n), O(n²) memory).</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../geometry/">Chapter 29: Geometry</a>: complex numbers as points, cross products, polygon areas and distances.</p>
+<footer class="chapter-source">A standalone summary of Chapter 28 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams and original code examples. Figures 1 and 3 are interactive; Figure 1 reproduces the book's lazy update.</footer>

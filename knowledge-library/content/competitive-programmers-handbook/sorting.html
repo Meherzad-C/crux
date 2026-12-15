@@ -1,0 +1,136 @@
+<header class="reading-title">
+<p class="kick">Part I · Basic techniques · Chapter 3 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 3</span>Sorting</h1>
+<p class="lead">Sorted data is easier to reason about. Equal elements end up next to each other, the smallest and largest sit at the ends, and any value can be found by halving. Laaksonen explains why simple sorts are quadratic, how merge sort reaches O(n log n), why comparison sorting can't do better, and when counting sort sidesteps that limit. Then he turns to the practical side: C++'s <code>sort</code> with custom orders, and binary search, including its most powerful form, searching for the answer itself.</p>
+<p class="meta">About 14 minutes to read · 5 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-hero" role="img" aria-label="Merge sort on 1 3 6 2 8 2 5 9: the array is split in halves down to single elements, then pairs of sorted pieces are merged back up into 1 2 2 3 5 6 8 9"></svg></div>
+<figcaption><b>Figure 1.</b> Merge sort on the book's example. The top half splits the array until every piece has one element (trivially sorted). The bottom half merges sorted neighbours back together. There are log₂ n levels of merging and each level touches every element once, hence O(n log n).</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c3-why">Why sort</a>
+<a href="#c3-quad">Quadratic sorts</a>
+<a href="#c3-merge">Merge sort</a>
+<a href="#c3-bound">Lower bound</a>
+<a href="#c3-count">Counting sort</a>
+<a href="#c3-cpp">Sorting in C++</a>
+<a href="#c3-bs-s">Binary search</a>
+<a href="#c3-answer">Searching for the answer</a>
+</nav>
+
+<h2 id="c3-why">Sorting turns hard questions into neighbour checks</h2>
+<p class="sub">Many O(n log n) solutions are "sort, then one pass".</p>
+<p>Does an array contain two equal elements? Without sorting you would compare every pair, which is O(n²). After sorting, any duplicates are adjacent, so a single pass comparing each element with the next one answers the question. The most frequent element is found the same way: after sorting, equal values form runs, and you look for the longest run. This pattern, sort in O(n log n) and then scan in O(n), is behind a huge number of contest solutions. Sorting algorithms are also a tidy showcase of design techniques: brute force, divide and conquer, and exploiting the structure of the data.</p>
+
+<h2 id="c3-quad">Swapping neighbours is doomed to be quadratic</h2>
+<p class="sub">Bubble sort, and the inversion argument that dooms every algorithm like it.</p>
+<p>The simple sorting algorithms are two nested loops and run in O(n²). The best known is <b>bubble sort</b>. It makes n rounds; in each round it walks the array comparing each pair of neighbours and swapping them if they are out of order. After the first round the largest element has "bubbled" to the end. After k rounds the k largest are in place, so n rounds sort the whole array.</p>
+<p>To see why any such algorithm is slow, count <b>inversions</b>: pairs of positions a &lt; b whose elements are in the wrong order, array[a] &gt; array[b]. The array [1, 2, 2, 6, 3, 5, 9, 8] has three: (6,3), (6,5) and (9,8). A sorted array has none. A reversed array has every pair inverted: 1 + 2 + … + (n−1) = n(n−1)/2 inversions, which is O(n²).</p>
+<p>Now the key observation: swapping two <i>adjacent</i> elements that are out of order fixes exactly that one pair and leaves every other pair's order unchanged. So it removes exactly one inversion. An algorithm that only ever swaps neighbours therefore needs at least as many swaps as there are inversions, which is O(n²) in the worst case. To go faster, elements must jump long distances.</p>
+
+<figure class="panel">
+<div class="ctl"><span class="grp-b"><button class="btn go" id="c3-bstep">Compare ▸</button><button class="btn" id="c3-bround">Finish round</button><button class="btn" id="c3-breset">Reset</button><button class="btn" id="c3-brand">Shuffle</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-bub" role="img" aria-label="Bubble sort in progress, with the pair being compared highlighted and counters for inversions remaining and swaps made"></svg></div>
+<p class="log" id="c3-blog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Bubble sort on the book's array, one comparison at a time. Watch the two counters: every swap lowers the inversion count by exactly one, so swaps made + inversions left always equals the starting inversion count. Grey cells have reached their final place.</figcaption>
+</figure>
+
+<h2 id="c3-merge">Merge sort: halve, recurse, merge</h2>
+<p class="sub">Divide and conquer gives O(n log n).</p>
+<p><b>Merge sort</b> (attributed to John von Neumann, 1945) sorts a range array[a…b] like this:</p>
+<ol>
+<li>If the range has one element (a = b), stop: it's sorted.</li>
+<li>Split at the middle, k = ⌊(a+b)/2⌋.</li>
+<li>Recursively sort array[a…k] and array[k+1…b].</li>
+<li><b>Merge</b> the two sorted halves into one sorted range.</li>
+</ol>
+<p>Merging is linear because both halves are already sorted. Keep a finger at the front of each half and repeatedly take the smaller of the two fingered elements. Each step places one element, so merging m elements takes m steps. Since the range halves at every level, there are O(log n) levels, and the merges on any one level touch each element once, O(n) per level. In total that's O(n log n), as Figure 1 shows.</p>
+
+<h2 id="c3-bound">No comparison sort can beat n log n</h2>
+<p class="sub">Each comparison is one yes/no question, and there are n! possible answers.</p>
+<p>Could a cleverer algorithm sort in, say, O(n)? Not if it learns about the input only by comparing elements. Model any such algorithm as a <b>decision tree</b>: each internal node is a comparison "is x &lt; y?", and the answer sends you left or right. Each leaf is a final verdict on the order. Since the input could be any of the n! orderings and each needs its own leaf, the tree has at least n! leaves. A binary tree with that many leaves must have height at least log₂(n!), and the height is the worst-case number of comparisons.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-dtree" role="img" aria-label="Decision tree for sorting three elements a, b, c: comparisons a less than b, b less than c, a less than c lead to six leaves abc, acb, cab, bac, bca, cba; the tree has height three" viewBox="0 0 740 318"></svg></div>
+<figcaption><b>Figure 3.</b> A decision tree that sorts three elements. Left branches mean "yes". Six possible orders need six leaves, and a binary tree of height 2 has at most four. So some input needs three comparisons: log₂ 3! ≈ 2.58, rounded up.</figcaption>
+</figure>
+<p>How big is log₂(n!)? It equals log₂ 1 + log₂ 2 + … + log₂ n. Throw away the first half of the terms and shrink each of the remaining n/2 terms down to log₂(n/2). That only lowers the sum, so log₂(n!) ≥ (n/2)·log₂(n/2), which grows like n log n. So comparison sorting needs Ω(n log n) comparisons in the worst case, and merge sort is optimal.</p>
+
+<h2 id="c3-count">Counting sort: don't compare, count</h2>
+<p class="sub">Small integer keys escape the lower bound.</p>
+<p>The bound only applies to algorithms that compare. If every element is an integer between 0 and c, where c = O(n), <b>counting sort</b> runs in O(n). It builds a <b>bookkeeping array</b> indexed by value. One pass over the input counts how often each value appears; a pass over the bookkeeping array then writes each value out as many times as it was counted.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-cnt" role="img" aria-label="Counting sort: input 1 3 6 9 9 3 5 9; counts by value 1 to 9 are 1 0 2 0 1 1 0 0 3; output 1 3 3 5 6 9 9 9"></svg></div>
+<figcaption><b>Figure 4.</b> Counting sort on the book's example. Value 3 appears twice, so cell 3 of the bookkeeping array holds 2; value 9 appears three times. Reading the counts left to right produces the sorted output. No two input elements were ever compared.</figcaption>
+</figure>
+<p>The catch is that values must be usable as array indices. Counting sort is perfect for values up to about a million and useless for arbitrary 64-bit numbers.</p>
+
+<h2 id="c3-cpp">In practice: call <code>sort</code></h2>
+<p class="sub">Library sorting is correct, fast and one line long.</p>
+<p>Laaksonen's advice is firm: don't write your own sorting routine in a contest. The library version is certainly correct, certainly efficient, and costs no typing time. <code>sort(v.begin(), v.end())</code> sorts a vector in increasing order; <code>sort(v.rbegin(), v.rend())</code> uses reverse iterators to sort it in decreasing order; <code>sort(a, a+n)</code> sorts a plain array of n elements; and sorting a <code>string</code> sorts its characters, so "garden" becomes "adegnr".</p>
+<h3>What "smaller" means</h3>
+<p><code>sort</code> needs a <b>comparison operator</b> to decide which of two elements comes first. Numbers compare by value, strings alphabetically. A <code>pair</code> compares by its <code>first</code> component and breaks ties with <code>second</code>, so (1,5), (2,3), (1,2) sorts to (1,2), (1,5), (2,3). A <code>tuple</code> compares component by component in the same way. This lexicographic rule is handy: to sort events by time and then by type, just store them as pairs.</p>
+<p>A struct you define has no ordering until you give it one. Either define <code>operator&lt;</code> inside the struct, or pass a <b>comparison function</b> as a third argument to <code>sort</code>. Both must return true exactly when the first element should come before the second:</p>
+<div class="pre"><pre tabindex="0"><code><span class="k">struct</span> Job { <span class="k">int</span> deadline, profit;
+  <span class="k">bool operator</span>&lt;(<span class="k">const</span> Job&amp; o) <span class="k">const</span> {            <span class="c">// earliest deadline first,</span>
+    <span class="k">if</span> (deadline != o.deadline) <span class="k">return</span> deadline &lt; o.deadline;
+    <span class="k">return</span> profit &gt; o.profit;                  <span class="c">// then biggest profit first</span>
+  }
+};
+<span class="c">// or, without touching the struct: sort words by length, then alphabetically</span>
+sort(w.begin(), w.end(), [](<span class="k">const</span> string&amp; a, <span class="k">const</span> string&amp; b) {
+  <span class="k">return</span> a.size() != b.size() ? a.size() &lt; b.size() : a &lt; b;
+});</code></pre></div>
+
+<h2 id="c3-bs-s">Binary search: O(log n) lookups in sorted data</h2>
+<p class="sub">Two ways to write it, and the library functions that do it for you.</p>
+<p>Searching an unsorted array means checking every element, O(n), and nothing better is possible because nothing tells you where to look. In a sorted array, each comparison tells you which side the target must be on, so you can discard half the candidates each time. That takes O(log n) steps: about 20 comparisons for a million elements.</p>
+<div class="trio">
+<div><b>Method 1: halve a region</b>Keep an active range a…b, initially the whole array. Look at the middle element k. If it's the target, stop; if it's too big, continue with a…k−1; otherwise k+1…b. This is how you look up a word in a paper dictionary.</div>
+<div><b>Method 2: jumps that shrink</b>Walk from the left with jump length n/2, then n/4, n/8… down to 1. At each length, jump forward as long as you don't land past the target. At most two jumps happen per length, so it's O(log n) too. This form generalises nicely, as we'll see.</div>
+</div>
+
+<figure class="panel">
+<div class="ctl">
+<span class="grp-b"><button class="btn" id="c3-m1" aria-pressed="true">Method 1: halve</button><button class="btn" id="c3-m2" aria-pressed="false">Method 2: jump</button></span>
+<label>Target <input type="number" id="c3-x" value="37" min="0" max="99" aria-label="Value to search for"></label>
+<span class="grp-b"><button class="btn go" id="c3-sstep">Step ▸</button><button class="btn" id="c3-sreset">Reset</button></span>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-bs" role="img" aria-label="Binary search on a sorted array of 16 numbers, showing the active region or the current position and jump length"></svg></div>
+<p class="log" id="c3-slog" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> Both binary searches on the same 16 sorted numbers. Method 1 shrinks the blue active region around the red middle element. Method 2 moves a red position to the right with jumps of 8, 4, 2, 1, never passing the target. Either way, 16 elements need at most 4–5 probes. Try a value that isn't in the array.</figcaption>
+</figure>
+
+<p>In C++ you rarely write either by hand. On a sorted range, <code>lower_bound(a, a+n, x)</code> returns a pointer to the first element ≥ x, and <code>upper_bound</code> to the first element &gt; x. Both return the past-the-end position if there is none. <code>equal_range</code> returns both pointers at once. So <code>x</code> is present if <code>lower_bound</code> lands inside the array on a value equal to x, and the number of copies of x is <code>upper_bound − lower_bound</code>.</p>
+
+<h2 id="c3-answer">Binary search on the answer</h2>
+<p class="sub">Find where a yes/no test flips from false to true.</p>
+<p>The most powerful use of binary search isn't looking things up in arrays at all. Suppose you want the <i>smallest</i> value k that works as a solution, and you can write a function <code>ok(x)</code> that checks whether x works. If the answers are <b>monotone</b> (false for every x &lt; k and true for every x ≥ k), then the jump-style search finds the flip point:</p>
+<div class="pre"><pre tabindex="0"><code><span class="k">long long</span> x = -1;                        <span class="c">// invariant: ok(x) is false</span>
+<span class="k">for</span> (<span class="k">long long</span> step = BIG; step &gt;= 1; step /= 2)
+    <span class="k">while</span> (!ok(x + step)) x += step;          <span class="c">// jump while still "false"</span>
+<span class="k">long long</span> k = x + 1;                     <span class="c">// first value where ok is true</span></code></pre></div>
+<p>The search ends on the largest x for which <code>ok</code> is false, so k = x + 1 is the smallest true value. The starting jump <code>BIG</code> must be large enough that <code>ok(BIG)</code> is already known to be true. The search calls <code>ok</code> O(log z) times, where z is the starting jump, so if <code>ok</code> itself runs in O(n) the whole thing costs O(n log z). Typical uses: the smallest time by which machines can finish all jobs, the largest minimum gap when placing items, the minimum capacity that works. Each time the "check a candidate" question is much easier than "compute the answer directly".</p>
+<p>A variation finds the peak of a function that strictly increases and then strictly decreases. Search for the last x where f(x) &lt; f(x+1); the peak is at x+1. This needs <i>strict</i> changes: if two neighbours were equal you couldn't tell which side of the peak you're on.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Sorting first often turns an O(n²) question into one O(n) scan: duplicates and runs become adjacent.</li>
+<li>Each adjacent swap removes exactly one inversion, so neighbour-swapping sorts are O(n²).</li>
+<li>Merge sort: split, sort halves, merge in linear time. log n levels × n work = O(n log n).</li>
+<li>Comparison sorts need about log₂(n!) ≈ n log n comparisons; counting sort avoids comparisons for small integer keys.</li>
+<li>Use <code>sort</code> with pairs, tuples, <code>operator&lt;</code> or a lambda; never hand-roll a sort in a contest.</li>
+<li>Binary search is O(log n); <code>lower_bound</code>/<code>upper_bound</code> count occurrences.</li>
+<li>If a yes/no test is monotone, binary search the answer: O(log z) calls to the checker.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../data-structures/">Chapter 4: Data structures</a>, the C++ library containers (vectors, sets, maps, deques, priority queues) and how to choose between them.</p>
+<footer class="chapter-source">A standalone summary of Chapter 3 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams and original code examples. Figures 2 and 5 are step-through simulations.</footer>

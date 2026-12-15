@@ -1,0 +1,89 @@
+<header class="reading-title">
+<p class="kick">Part I · Virtualization · Chapter 5 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 5</span>Interlude: process API</h1>
+<p class="lead">UNIX creates processes in a famously odd way: <code>fork()</code> clones the calling process, <code>exec()</code> replaces the running program with a different one, and <code>wait()</code> lets a parent pause until a child finishes. This practical interlude explains each call and why splitting creation into fork-then-exec is exactly right: it gives the shell a moment, between the two calls, to rewire the child's environment. That's how redirection and pipes work.</p>
+<p class="meta">About 11 minutes to read · 4 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-seq" role="img" aria-label="Sequence: the parent prints hello and calls fork; the OS creates a child that is a copy of the parent; the parent calls wait and blocks; the child calls exec to become wc, which runs and exits; wait returns the child's PID and the parent prints its message" viewBox="0 0 680 412"></svg></div>
+<figcaption><b>Figure 1.</b> The book's <code>p3</code> program in one timeline. fork() returns twice, once in each process: the child's PID in the parent and 0 in the child. The child calls exec() and becomes <code>wc</code>, never returning to the old code. The parent's wait() blocks until the child exits, which is why the parent's message always comes last.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c5-fork-s">fork()</a>
+<a href="#c5-wait-s">wait()</a>
+<a href="#c5-exec-s">exec()</a>
+<a href="#c5-why-s">Why split them</a>
+<a href="#c5-more-s">Other parts of the API</a>
+</nav>
+
+<p>The crux: what interfaces should the OS offer for creating and controlling processes, so that they are both easy to use and useful? Interludes like this one are the book's practical chapters. The authors add, drily, that employers rarely hire you for impractical skills.</p>
+
+<h2 id="c5-fork-s">fork(): the strangest call you'll ever make</h2>
+<p class="sub">One call, two returns.</p>
+<p>The book's first example, <code>p1</code>, prints "hello world" with its PID (process identifier, say 29146), then calls <code>fork()</code>. The OS creates a <b>child</b> process that is an almost exact copy of the <b>parent</b>: its own copy of the address space, its own registers and program counter. The child does <i>not</i> start at <code>main()</code> ("hello world" prints only once). It comes to life inside fork(), as if it had made the call itself. The one difference is the return value: fork() returns the child's PID to the parent and 0 to the child (or a negative number in the parent if creation failed). So code typically branches on it:</p>
+<div class="pre"><pre tabindex="0"><code><span class="k">pid_t</span> pid = fork();
+<span class="k">if</span> (pid &lt; 0)       { perror(<span class="r">"fork"</span>); exit(1); }
+<span class="k">else if</span> (pid == 0) { <span class="c">/* child: its own copy of everything */</span> }
+<span class="k">else</span>               { <span class="c">/* parent: pid names the new child */</span> }</code></pre></div>
+<p>After fork() there are two runnable processes, and which runs first is up to the <b>scheduler</b>, so the output is <b>nondeterministic</b>: sometimes the parent's line comes first, sometimes the child's. Nondeterminism like this becomes a central headache in Part II.</p>
+
+<h2 id="c5-wait-s">wait(): making the order certain</h2>
+<p class="sub">The parent sleeps until a child exits.</p>
+<p>In <code>p2</code> the parent calls <code>wait()</code> (or its fuller sibling <code>waitpid()</code>) before printing. If the child happens to run first, it prints first anyway. If the parent runs first, wait() won't return until the child has run and exited. Either way the child's message comes first: the output is now deterministic. (The authors warn about absolute statements, theirs included: wait() can return early in some cases. Read the manual page.)</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Parent calls wait"><button class="btn" data-c5w="0" aria-pressed="true">Without wait()</button><button class="btn" data-c5w="1" aria-pressed="false">With wait()</button></span><span class="grp-b" role="group" aria-label="Scheduler choice"><button class="btn" data-c5f="p" aria-pressed="true">Scheduler runs parent first</button><button class="btn" data-c5f="c" aria-pressed="false">Child first</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-order" role="img" aria-label="Which process runs after fork, when the parent is blocked in wait, and the resulting order of output lines"></svg></div>
+<p class="log" id="c5-olog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Why wait() makes the output deterministic. Without it, the scheduler's choice decides which line prints first. With it, a parent that runs first just blocks (blue) until the child exits, so the child's line is always first, whatever the scheduler does.</figcaption>
+</figure>
+
+<h2 id="c5-exec-s">exec(): become a different program</h2>
+<p class="sub">Overwrite the code; never return.</p>
+<p>fork() only runs more copies of the same program. To run a <i>different</i> one, call <code>exec()</code>; there are several variants: execl, execle, execlp, execv and execvp. In <code>p3</code>, the child builds an argument array {"wc", "p3.c", NULL} and calls <code>execvp()</code>. The OS loads the code and static data of the executable <code>wc</code> over the child's current code and data, re-initialises the heap and stack, and starts it with those arguments as its argv. No new process is created: the child process is <i>transformed</i> into wc, keeping its PID. A successful exec() never returns, so a print statement after it runs only if exec() failed. The output shows the child's greeting, then wc's line, word and byte counts for p3.c, then the parent's message after wait() returns.</p>
+
+<h2 id="c5-why-s">Why split creation into fork() and exec()?</h2>
+<p class="sub">The shell gets to adjust the child before the new program starts.</p>
+<p>Lampson's hint, quoted by the authors in short form ("Get it right"), says that neither abstraction nor simplicity substitutes for correctness, and the UNIX designers got this one right. A <b>shell</b> is an ordinary user program. It prints a prompt, reads a command, forks a child, has the child exec() the command, and waits for it; then it prompts again. The gap between fork() and exec() is where the useful work happens: code running in the child, before the new program starts, can change the environment that program inherits.</p>
+<div class="pre"><pre tabindex="0"><code><span class="k">while</span> (read_command(line)) {             <span class="c">// a toy shell loop</span>
+    <span class="k">pid_t</span> pid = fork();
+    <span class="k">if</span> (pid == 0) {
+        setup_redirections(line);         <span class="c">// runs in the child, before exec</span>
+        execvp(prog(line), args(line));
+        _exit(127);                       <span class="c">// only reached if exec failed</span>
+    }
+    waitpid(pid, NULL, 0);
+}</code></pre></div>
+<p><b>Redirection.</b> For <code>wc p3.c &gt; newfile.txt</code>, the child closes standard output and then opens newfile.txt. UNIX gives a newly opened file the <i>lowest free file descriptor</i>, which is now 1, the standard output slot. So when wc prints, its output lands in the file. The book's <code>p4</code> does exactly this; it seems to print nothing, but the counts are in <code>p4.output</code>.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-fd" role="img" aria-label="The child's file descriptor table before and after redirection: descriptor 1 first points to the terminal, then after close and open it points to the file newfile.txt"></svg></div>
+<figcaption><b>Figure 3.</b> Redirection by descriptor reuse. After <code>close(1)</code>, slot 1 is the lowest free one, so the following <code>open()</code> gets it. wc never knows: it writes to descriptor 1 as always.</figcaption>
+</figure>
+<p><b>Pipes</b> work the same way using <code>pipe()</code>. The output of one process is connected to an in-kernel queue, and the input of the next process to the other end, so long chains can be built: <code>grep -o foo file | wc -l</code> counts occurrences of a word.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-pipe" role="img" aria-label="A pipeline: grep writes to standard output connected to a kernel pipe, and wc reads from standard input connected to the other end of the pipe" viewBox="0 0 680 230"></svg></div>
+<figcaption><b>Figure 4.</b> A pipeline. The shell creates the pipe, forks two children, and in each child rewires standard output or standard input to one end of the pipe before calling exec(). Neither program knows it's talking to another program.</figcaption>
+</figure>
+
+<h2 id="c5-more-s">Other parts of the API, and the man pages</h2>
+<p class="sub">Signals, ps, top, and RTFM.</p>
+<p><code>kill()</code> sends <b>signals</b> to a process, telling it to sleep, die and more; the whole signals subsystem delivers external events to processes, which can catch and handle them. Command-line tools show what's going on: <code>ps</code> lists processes, and <code>top</code> shows them with their CPU and memory use (and, the authors note, often names itself the top resource hog). For details, read the manual pages, the original UNIX documentation. Colleagues who answer a fork() question with "RTFM" are gently urging you to Read The Man pages, and Stevens and Rago's <i>Advanced Programming in the UNIX Environment</i> goes much deeper.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>fork() creates a near-copy of the caller; it returns the child's PID in the parent and 0 in the child.</li>
+<li>After fork(), the scheduler decides who runs first: output order is nondeterministic.</li>
+<li>wait()/waitpid() block the parent until a child exits, which makes the ordering deterministic.</li>
+<li>exec() replaces the current program with a new one in the same process; on success it never returns.</li>
+<li>The gap between fork() and exec() lets a shell set up redirection (close then open reuses the lowest descriptor) and pipes.</li>
+<li>kill() sends signals; ps and top show processes; read the man pages.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../mechanism-limited-direct-execution/">Chapter 6: Limited direct execution</a>: how the OS runs programs at full speed yet keeps control.</p>
+<footer class="chapter-source">A standalone summary of Chapter 5 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams and original code examples. Figure 2 is interactive.</footer>

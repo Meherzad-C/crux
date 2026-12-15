@@ -1,0 +1,80 @@
+<header class="reading-title">
+<p class="kick">Part I · Virtualization · Chapter 14 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 14</span>Interlude: memory API</h1>
+<p class="lead">C programs use two kinds of memory. <b>Stack</b> memory is managed automatically by the compiler and vanishes when a function returns. <b>Heap</b> memory lives until you free it, and you manage it yourself with <code>malloc()</code> and <code>free()</code>. This short, practical chapter covers both calls, the classic mistakes (each of which compiles without a murmur), and the system calls underneath the allocator.</p>
+<p class="meta">About 9 minutes to read · 4 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-sh" role="img" aria-label="A pointer variable x lives in func's stack frame and holds the address of a four-byte integer allocated on the heap; when func returns, the stack frame disappears but the heap block remains"></svg></div>
+<figcaption><b>Figure 1.</b> One line, two allocations. Declaring <code>int *x</code> makes the compiler reserve room for a pointer on the stack. Calling <code>malloc()</code> reserves room for an integer on the heap and returns its address, which is stored in that pointer. When the function returns, the pointer goes; the heap block stays until someone frees it.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c14-types-s">Stack and heap</a>
+<a href="#c14-malloc-s">malloc() and free()</a>
+<a href="#c14-err-s">Common errors</a>
+<a href="#c14-os-s">Underlying OS support</a>
+</nav>
+
+<p>The crux: <b>what interfaces do UNIX/C programs use to allocate and manage memory, and which mistakes should be avoided?</b></p>
+
+<h2 id="c14-types-s">Two kinds of memory</h2>
+<p class="sub">Automatic stack memory and explicit heap memory.</p>
+<p><b>Stack</b> memory, also called <i>automatic</i> memory, is allocated and freed for you. Declare <code>int x;</code> inside a function and the compiler makes room for it on entry and reclaims it on return. So anything that must outlive the call must not live on the stack. That need for long-lived memory is what the <b>heap</b> is for, and there every allocation and deallocation is the programmer's job. That's a heavy responsibility, and a rich source of bugs.</p>
+
+<h2 id="c14-malloc-s">malloc() and free()</h2>
+<p class="sub">Ask for bytes; give them back.</p>
+<p><code>malloc()</code> takes a size in bytes (type <code>size_t</code>) and returns a pointer to fresh heap space, or NULL on failure (NULL is just a macro for zero). Including <code>stdlib.h</code> isn't strictly needed to link it, but lets the compiler check your calls. Rather than typing raw numbers, use <code>sizeof</code>, which is a <b>compile-time operator</b>, not a function: <code>malloc(sizeof(double))</code> becomes <code>malloc(8)</code> before the program runs.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-sizeof" role="img" aria-label="Two cases: for a pointer to a malloc'd block of ten integers, sizeof gives 8, the size of the pointer; for an array declared with ten integers, sizeof gives 40"></svg></div>
+<figcaption><b>Figure 2.</b> The sizeof trap. Applied to a pointer, <code>sizeof</code> reports the pointer's size (4 or 8 bytes), not the size of the block it points to. Applied to a declared array, there's enough static information to give the full 40 bytes. For strings, allocate <code>strlen(s) + 1</code>: the extra byte holds the end-of-string marker.</figcaption>
+</figure>
+<p><code>malloc()</code> returns <code>void *</code>, and C leaves the type to you. Casting it, as in <code>(double *) malloc(...)</code>, only reassures the compiler and readers; it isn't needed for correctness. The authors' tip: <b>when in doubt, try it out</b>. They wrote test code to check their own claims about sizeof.</p>
+<p>Allocating is the easy part. Knowing when, how, and even whether to free is the hard part. <code>free(ptr)</code> takes only a pointer previously returned by malloc. You don't pass the size; the library remembers it. Many newer languages remove the burden with a <b>garbage collector</b> that frees what you no longer reference.</p>
+
+<h2 id="c14-err-s">Common errors</h2>
+<p class="sub">All of them compile; most sometimes even run.</p>
+<p>The authors list the mistakes they see again and again in their undergraduate course. Compiling is necessary but nowhere near sufficient, and a program that ran correctly once may still be wrong. The tip they title "it compiled, or it ran, so it is correct" is ironic: when it breaks later, the bug is almost always in your code, not the compiler, the OS or the professor.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Error"><button class="btn" data-c14b="0" aria-pressed="true">No allocation</button><button class="btn" data-c14b="1" aria-pressed="false">Too small</button><button class="btn" data-c14b="2" aria-pressed="false">Uninitialized</button><button class="btn" data-c14b="3" aria-pressed="false">Leak</button><button class="btn" data-c14b="4" aria-pressed="false">Dangling pointer</button><button class="btn" data-c14b="5" aria-pressed="false">Double free</button><button class="btn" data-c14b="6" aria-pressed="false">Invalid free</button></span>
+<button class="btn" id="c14-back">◀ Back</button><button class="btn" id="c14-step">Step ▶</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-bug" role="img" aria-label="A small heap drawn as a row of bytes, with pointers into it, showing step by step what goes wrong in the chosen memory error"></svg></div>
+<p class="log" id="c14-log" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> The book's gallery of memory errors, step by step. Each starts from a small heap: a row of cells, with pointers as arrows. Red marks the damage. Tools such as <b>Purify</b> and <b>Valgrind</b> catch most of these automatically.</figcaption>
+</figure>
+<ul>
+<li><b>Forgetting to allocate</b>: copying a string into an uninitialized pointer usually ends in a <b>segmentation fault</b>, which the authors translate into an angry message about the programmer. Allocate <code>strlen(src) + 1</code> bytes first, or use <code>strdup()</code>.</li>
+<li><b>Not allocating enough</b> (a <b>buffer overflow</b>): leave off the "+ 1" and the copy writes one byte past the end. Depending on the allocator, that is harmless, silently corrupts another variable, crashes, or opens a security hole.</li>
+<li><b>Forgetting to initialize</b>: reading fresh heap memory before writing it is an <b>uninitialized read</b> that returns whatever happened to be there.</li>
+<li><b>Forgetting to free</b>: a <b>memory leak</b>. Fatal over time in long-running servers and in the OS itself. Garbage collection doesn't help if you still hold a reference.</li>
+<li><b>Freeing too early</b>: a <b>dangling pointer</b>. Using it can crash, or overwrite memory that malloc has since handed to someone else.</li>
+<li><b>Freeing twice</b>: a <b>double free</b>; the result is undefined, and the allocator's bookkeeping gets confused.</li>
+<li><b>Freeing something malloc didn't return</b>: an <b>invalid free</b>; equally dangerous.</li>
+</ul>
+<p>Why does a short program that never frees anything not leak memory "forever"? Because there are <b>two levels</b> of memory management. Inside the process, malloc and free manage the heap. Outside it, the OS hands pages to the process and takes <i>all</i> of them back (code, stack and heap) when it exits. Skipping free in a short-lived program "works", but it's a bad habit to build.</p>
+
+<h2 id="c14-os-s">Underlying OS support, and other calls</h2>
+<p class="sub">malloc is a library; brk, sbrk and mmap are the system calls.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-levels" role="img" aria-label="The malloc library manages space inside the heap of the process's address space; it asks the OS for more with brk or sbrk, which move the program break at the end of the heap, or with mmap, which creates an anonymous region" viewBox="0 0 680 290"></svg></div>
+<figcaption><b>Figure 4.</b> malloc and free are library routines, not system calls. The library carves up the heap and, when it needs more, asks the kernel: <code>brk</code> sets the program's <b>break</b> (the end of the heap) and <code>sbrk</code> moves it by an increment. <code>mmap</code> can create an <b>anonymous</b> region, backed by swap space rather than a file, which can be managed like a heap. Never call brk or sbrk yourself.</figcaption>
+</figure>
+<p>Two more library calls help. <code>calloc()</code> allocates <i>and zeroes</i> memory, which avoids uninitialized reads. <code>realloc()</code> makes a larger region, copies the old contents in, and returns the new pointer, which is handy when an array must grow. For depth: Kernighan and Ritchie, Stevens and Rago chapter 7, and Novark and colleagues on detecting and correcting these errors automatically.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Stack memory is automatic and dies with the function; heap memory lasts until you free() it.</li>
+<li>Size requests with sizeof (a compile-time operator), but sizeof of a pointer is the pointer's size. Strings need strlen + 1.</li>
+<li>Classic bugs: no allocation, too small (overflow), uninitialized reads, leaks, dangling pointers, double and invalid frees.</li>
+<li>Compiling, or running once, doesn't prove correctness; use tools like Valgrind.</li>
+<li>malloc/free are a library on top of brk/sbrk and mmap; the OS reclaims everything when a process exits.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../mechanism-address-translation/">Chapter 15: Address translation</a>: base and bounds registers, and the OS's part in dynamic relocation.</p>
+<footer class="chapter-source">A standalone summary of Chapter 14 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 3 is interactive.</footer>

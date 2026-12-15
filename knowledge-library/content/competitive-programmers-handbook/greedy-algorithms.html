@@ -1,0 +1,116 @@
+<header class="reading-title">
+<p class="kick">Part I · Basic techniques · Chapter 6 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 6</span>Greedy algorithms</h1>
+<p class="lead">A greedy algorithm builds its answer by always taking the choice that looks best right now, and never reconsidering. That makes greedy algorithms short and fast. The hard part is proving that the locally best choice is also globally best, because often it isn't. Laaksonen works through coins, scheduling, deadlines, minimising sums and Huffman's compression codes, showing both the arguments that justify a greedy strategy and the counterexamples that kill one.</p>
+<p class="meta">About 13 minutes to read · 5 figures, 4 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl">
+<span class="grp-b" role="group" aria-label="Coin set"><button class="btn" data-c6s="euro" aria-pressed="true">Euro coins</button><button class="btn" data-c6s="134" aria-pressed="false">{1, 3, 4}</button><button class="btn" data-c6s="1569" aria-pressed="false">{1, 5, 6, 9}</button></span>
+<label>Sum n = <input type="range" id="c6-n" min="1" max="600" value="520" aria-label="Target sum n"><output id="c6-nv"></output></label>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-coins" role="img" aria-label="Coins chosen by the greedy algorithm and by an optimal solution for the chosen coin set and sum"></svg></div>
+<p class="log" id="c6-clog" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> Greedy versus optimal for the coin problem. "Always take the largest coin that fits" is provably optimal for euro coins (try any sum), but with coins {1, 3, 4} it fails at n = 6: greedy pays 4 + 1 + 1, the optimum is 3 + 3. The optimal row is computed by the dynamic programming method of Chapter 7.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c6-coin">Coin problem</a>
+<a href="#c6-sched">Scheduling</a>
+<a href="#c6-dead">Tasks and deadlines</a>
+<a href="#c6-sums">Minimizing sums</a>
+<a href="#c6-huff">Huffman coding</a>
+</nav>
+
+<h2 id="c6-coin">The coin problem: simple to state, subtle to prove</h2>
+<p class="sub">Greedy works for euro coins; one counterexample shows it fails in general.</p>
+<p>Given coin values c<sub>1</sub>, …, c<sub>k</sub>, each usable any number of times, form the sum n with as few coins as possible. With euro coins in cents, {1, 2, 5, 10, 20, 50, 100, 200}, and n = 520, the best is four coins: 200 + 200 + 100 + 20. The obvious greedy algorithm, repeatedly take the largest coin that still fits, finds exactly that.</p>
+<p>For euro coins greedy is always optimal, but the proof takes some care. First, in an optimal solution each of 1, 5, 10, 50 and 100 appears at most once: two of them could be swapped for one bigger coin (5 + 5 → 10). The coins 2 and 20 appear at most twice, because 2 + 2 + 2 could become 5 + 1 and 20 + 20 + 20 could become 50 + 10, and the combinations 2 + 2 + 1 and 20 + 20 + 10 are banned too (they equal 5 and 50). With those limits, the most you can optimally make from coins smaller than any coin x is less than x. Below 100, for instance, the best you can do is 50 + 20 + 20 + 5 + 2 + 2 = 99. So any optimal solution for a sum ≥ x must use a coin of size at least x, which is exactly what greedy does.</p>
+<p>That's a lot of argument for a two-line algorithm, and the point of the example. For arbitrary coins, all it takes to refute greedy is one <b>counterexample</b>: coins {1, 3, 4} and n = 6. Nobody knows a greedy algorithm that solves the general coin problem (though you can test in polynomial time whether the simple greedy works for a given coin set). Chapter 7 solves it correctly with dynamic programming.</p>
+
+<h2 id="c6-sched">Scheduling: finish early, keep options open</h2>
+<p class="sub">Three plausible greedy rules, two counterexamples, one proof.</p>
+<p>Given n events with start and end times, choose as many as possible so that none overlap (an event can't be taken partially). With A = 1–3, B = 2–5, C = 3–9 and D = 6–8, the maximum is two, for example B and D. Three greedy ideas suggest themselves:</p>
+<ol>
+<li><b>Shortest event first.</b> Fails: one short event can overlap two long ones that fit together.</li>
+<li><b>Earliest start first.</b> Fails: one long event that starts first can block two that fit after each other.</li>
+<li><b>Earliest end first.</b> Always optimal.</li>
+</ol>
+
+<figure class="panel">
+<div class="ctl">
+<span class="grp-b" role="group" aria-label="Greedy rule"><button class="btn" data-c6r="short" aria-pressed="false">Shortest first</button><button class="btn" data-c6r="start" aria-pressed="false">Earliest start</button><button class="btn" data-c6r="end" aria-pressed="true">Earliest end</button></span>
+<span class="grp-b" role="group" aria-label="Input"><button class="btn" data-c6c="book" aria-pressed="true">Book's events</button><button class="btn" data-c6c="c1" aria-pressed="false">Trap 1</button><button class="btn" data-c6c="c2" aria-pressed="false">Trap 2</button></span>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-sch" role="img" aria-label="Timeline of events with the ones chosen by the selected greedy rule highlighted, compared with the maximum possible"></svg></div>
+<p class="log" id="c6-slog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Try each rule on each input. Trap 1 defeats "shortest first", Trap 2 defeats "earliest start", and "earliest end" reaches the maximum on all three. Red bars are the events the rule picks; numbers show the order it considers them.</figcaption>
+</figure>
+
+<p>Why does "earliest end" work? Suppose some optimal schedule starts with an event that ends later than the earliest-ending event e. Swap that first event for e. Nothing else conflicts, because e ends even earlier, so the schedule stays valid and just as large. Choosing e first therefore never hurts, and it leaves the most room afterwards. Repeat the argument on the remaining events and the greedy schedule is optimal. Laaksonen phrases it as: picking a later-ending event first can only leave you the same or fewer choices for the rest. Sorting by end time makes the whole algorithm O(n log n).</p>
+
+<h2 id="c6-dead">Tasks and deadlines: the deadlines don't matter</h2>
+<p class="sub">An exchange argument shows short tasks should go first.</p>
+<p>n tasks have durations and deadlines; you choose the order. Finishing a task at time x with deadline d earns d − x points (negative if late). Maximise the total. For A (duration 4, deadline 2), B (3, 5), C (2, 7) and D (4, 5), the best order is C, B, A, D, scoring 5 + 0 − 7 − 8 = −10.</p>
+<p>The surprise: the best order ignores the deadlines entirely. Just do the tasks in increasing order of duration. Here is the <b>exchange argument</b>: if a longer task X (duration a) immediately precedes a shorter task Y (duration b, with a &gt; b), swap them. X now finishes b later, losing b points; Y finishes a earlier, gaining a points. The net change is a − b &gt; 0, so the swap always helps. An optimal order can therefore have no "long before short" pair, which means it is sorted by duration. Each deadline adds the same constant to the total whatever the order, which is why deadlines drop out.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-tasks" role="img" aria-label="Timeline of tasks C, B, A, D in order of duration with their points 5, 0, minus 7 and minus 8; below, swapping a long task X before a short task Y gains a minus b points"></svg></div>
+<figcaption><b>Figure 3.</b> Top: the optimal schedule, shortest first, with each task's points (deadline minus finish time). Bottom: the exchange argument. Putting the shorter Y before the longer X makes X finish b later but Y finish a earlier, a net gain of a − b.</figcaption>
+</figure>
+
+<h2 id="c6-sums">Minimizing sums: median versus mean</h2>
+<p class="sub">Where to stand so the total distance is smallest.</p>
+<p>Given numbers a<sub>1</sub>, …, a<sub>n</sub>, choose x to minimise |a<sub>1</sub>−x|<sup>c</sup> + … + |a<sub>n</sub>−x|<sup>c</sup>. Two cases matter:</p>
+<ul>
+<li><b>c = 1 (sum of distances):</b> the best x is the <b>median</b>, the middle value after sorting. For [1, 2, 9, 2, 6], sorted to [1, 2, 2, 6, 9], x = 2 gives 1 + 0 + 7 + 0 + 4 = 12. The reason: if x is below the median, more numbers lie above x than below, so nudging x up shrinks more distances than it grows. Above the median the reverse holds. With an even count, any x between the two middle values is optimal.</li>
+<li><b>c = 2 (sum of squares):</b> the best x is the <b>mean</b>, here (1+2+9+2+6)/5 = 4, giving 9 + 4 + 25 + 4 + 4 = 46. Expand the sum: nx² − 2x·s + (sum of squares), where s is the sum of the numbers. The last term doesn't depend on x, and nx² − 2xs is an upward parabola with roots 0 and 2s/n, so its minimum lies halfway between them, at s/n.</li>
+</ul>
+
+<figure class="panel">
+<div class="ctl"><label>x = <input type="range" id="c6-x" min="0" max="20" value="6" aria-label="Value of x, from 0 to 10 in halves"><output id="c6-xv"></output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-ms" role="img" aria-label="Two curves for the numbers 1 2 9 2 6: the sum of absolute differences, lowest at the median 2, and the sum of squared differences, lowest at the mean 4; the current x is marked on both"></svg></div>
+<p class="log" id="c6-mlog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Slide x along the number line. The sum of distances (left) is a polyline whose slope changes at each data point and bottoms out at the median, 2. The sum of squares (right) is a smooth parabola with its minimum at the mean, 4. The outlier 9 drags the mean but not the median.</figcaption>
+</figure>
+
+<h2 id="c6-huff">Huffman coding: merge the two rarest</h2>
+<p class="sub">A greedy tree builds an optimal prefix-free code.</p>
+<p>A <b>binary code</b> maps each character to a <b>codeword</b> of bits. With the fixed-length code A = 00, B = 01, C = 10, D = 11, the string AABACDACA becomes 18 bits. A <b>variable-length</b> code can do better by giving frequent characters short codewords. For this string the optimal code is A = 0, B = 110, C = 10, D = 111, which needs only 15 bits.</p>
+<p>Variable lengths raise a decoding problem, so codes must be <b>prefix-free</b>: no codeword may be the beginning of another. If A = 10, B = 11, C = 1011, then 1011 could mean AB or C, and the code would be useless.</p>
+<p><b>Huffman coding</b> (David Huffman, 1952, discovered while working on a course assignment) builds an optimal prefix-free code greedily:</p>
+<ol>
+<li>Make one node per character, weighted by how often it occurs.</li>
+<li>Repeatedly take the two nodes of smallest weight and join them under a new parent whose weight is their sum.</li>
+<li>When one tree remains, read each character's codeword off the path from the root: left is 0, right is 1.</li>
+</ol>
+<p>Characters only ever sit at leaves, so no codeword is a prefix of another. Rare characters get merged early and end up deep in the tree with long codes; frequent ones join late and stay near the root.</p>
+
+<figure class="panel">
+<div class="ctl">
+<label>Text <input type="text" id="c6-txt" value="AABACDACA" maxlength="40" aria-label="Text to compress" data-appearance="input-12"></label>
+<span class="grp-b"><button class="btn go" id="c6-hstep">Merge two smallest ▸</button><button class="btn" id="c6-hall">Finish</button><button class="btn" id="c6-hreset">Reset</button></span>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-huf" role="img" aria-label="The Huffman forest at the current step, with node weights, characters at the leaves and 0 and 1 on the edges"></svg></div>
+<p class="log" id="c6-hlog" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> Huffman's algorithm on the book's string. Each press merges the two lightest trees (red); ties go to the tree further left. When one tree remains, the codewords appear and the bit count is compared with a fixed-length code. Type your own text (up to 8 distinct characters) to try others.</figcaption>
+</figure>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Greedy = take the best-looking choice now, never undo it. Fast, but it needs a proof.</li>
+<li>One counterexample kills a greedy idea: coins {1, 3, 4} with n = 6.</li>
+<li>Interval scheduling: sort by end time, take every event that fits.</li>
+<li>Exchange arguments ("swapping two neighbours that are out of order improves things") prove sorted orders optimal: shortest task first.</li>
+<li>Minimise the sum of |a − x| at the median and the sum of (a − x)² at the mean.</li>
+<li>Huffman: merge the two lightest nodes repeatedly; left = 0, right = 1 gives an optimal prefix-free code.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../dynamic-programming/">Chapter 7: Dynamic programming</a>, which keeps the correctness of complete search with the speed of greedy by solving each subproblem once.</p>
+<footer class="chapter-source">A standalone summary of Chapter 6 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams. Figures 1, 2, 4 and 5 are interactive.</footer>

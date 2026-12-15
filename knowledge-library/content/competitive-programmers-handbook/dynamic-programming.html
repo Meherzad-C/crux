@@ -1,0 +1,147 @@
+<header class="reading-title">
+<p class="kick">Part I · Basic techniques · Chapter 7 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 7</span>Dynamic programming</h1>
+<p class="lead">Dynamic programming gets the correctness of complete search and the speed of a greedy algorithm. Express the answer recursively in terms of smaller subproblems, then make sure each subproblem is solved only once by storing its result. Laaksonen calls mastering it a milestone in every competitive programmer's career. The basic idea is simple; the skill is in spotting the right subproblem. He builds it up from the coin problem and then runs through six classics: increasing subsequences, grid paths, knapsacks, edit distance and tilings.</p>
+<p class="meta">About 18 minutes to read · 6 figures, 4 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl">
+<span class="grp-b" role="group" aria-label="Question"><button class="btn" data-c7m="min" aria-pressed="true">Fewest coins</button><button class="btn" data-c7m="count" aria-pressed="false">Number of ways</button></span>
+<span class="grp-b"><button class="btn" id="c7-back">◂ Back</button><button class="btn go" id="c7-step">Fill next ▸</button><button class="btn" id="c7-all">Fill all</button></span>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-coin" role="img" aria-label="Dynamic programming table for coins 1, 3 and 4: each cell x is computed from cells x minus 1, x minus 3 and x minus 4"></svg></div>
+<p class="log" id="c7-clog" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> The whole idea of dynamic programming in one table, for coins {1, 3, 4}. Cell x is built from the three cells a coin's width to its left (blue), taking the minimum plus one, or the sum when counting. Every cell is computed once, so the table costs O(n·k). The counter shows how many calls the same recursion would make without storing results.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c7-rec">Recursive formulation</a>
+<a href="#c7-memo">Memoization</a>
+<a href="#c7-count">Counting solutions</a>
+<a href="#c7-lis-s">Increasing subsequence</a>
+<a href="#c7-grid-s">Paths in a grid</a>
+<a href="#c7-knap-s">Knapsack</a>
+<a href="#c7-edit">Edit distance</a>
+<a href="#c7-tile">Counting tilings</a>
+</nav>
+
+<p>DP applies when a problem splits into <b>overlapping subproblems</b>, smaller instances whose answers get reused many times. It answers two kinds of question: finding an <b>optimal</b> solution (largest or smallest), and <b>counting</b> solutions.</p>
+
+<h2 id="c7-rec">Step 1: say the answer recursively</h2>
+<p class="sub">The coin problem again, this time solved for any coin set.</p>
+<p>Chapter 6 showed that greedy coin-picking fails for coins like {1, 3, 4}. To solve it for any coin set, define a function: let <b>solve(x)</b> be the fewest coins that make the sum x. For {1, 3, 4}: solve(0) = 0, solve(1) = 1, solve(2) = 2, solve(3) = 1, solve(4) = 1, solve(5) = 2, solve(6) = 2, …, solve(10) = 3 (3 + 3 + 4).</p>
+<p>The key is to think about the <i>first</i> coin. Whatever it is, the rest must form the remaining sum as cheaply as possible, and that's the same problem, only smaller. So solve(x) = min(solve(x−1), solve(x−3), solve(x−4)) + 1. In general:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<tbody>
+<tr><td>x &lt; 0</td><td>solve(x) = ∞</td><td>a negative sum is impossible</td></tr>
+<tr><td>x = 0</td><td>solve(x) = 0</td><td>the empty sum needs no coins</td></tr>
+<tr><td>x &gt; 0</td><td>solve(x) = min over coins c of solve(x − c) + 1</td><td>try every first coin</td></tr>
+</tbody></table></div>
+<p>Unrolling it for 10 gives solve(10) = solve(7) + 1 = solve(4) + 2 = solve(0) + 3 = 3. Translated directly into a recursive function, though, this is hopeless: the same smaller sums get recomputed again and again, and the number of calls grows exponentially (watch the counter in Figure 1).</p>
+
+<h2 id="c7-memo">Step 2: remember every answer</h2>
+<p class="sub">Memoization, then the same thing as a simple loop.</p>
+<p><b>Memoization</b> stores each value the first time it's computed. Keep a <code>ready[x]</code> flag and a <code>value[x]</code> array. On entry, if <code>ready[x]</code> is set, return <code>value[x]</code> immediately; otherwise compute it recursively, store it, and mark it ready. Each x is now computed once, at a cost of one look per coin, so the whole thing is O(n·k) for target n and k coins.</p>
+<p>Because solve(x) only depends on smaller x, you can also skip recursion entirely and fill the array from 0 upwards. Most competitive programmers prefer this <b>iterative</b> (bottom-up) form, since it's shorter and has lower overhead. The recursive form is often easier to <i>think</i> in.</p>
+<div class="pre"><pre tabindex="0"><code>best[0] = 0;
+<span class="k">for</span> (<span class="k">int</span> s = 1; s &lt;= n; s++) {
+    best[s] = INF;
+    <span class="k">for</span> (<span class="k">int</span> c : coins)
+        <span class="k">if</span> (c &lt;= s &amp;&amp; best[s-c] + 1 &lt; best[s]) {
+            best[s] = best[s-c] + 1;
+            firstCoin[s] = c;              <span class="c">// remember the choice</span>
+        }
+}
+<span class="k">for</span> (<span class="k">int</span> s = n; s &gt; 0; s -= firstCoin[s]) cout &lt;&lt; firstCoin[s] &lt;&lt; " ";</code></pre></div>
+<p><b>Constructing a solution.</b> When you also need the coins themselves, store which coin achieved the minimum for each sum (<code>firstCoin</code> above). Then walk back from n: print <code>firstCoin[n]</code>, subtract it, repeat.</p>
+
+<h2 id="c7-count">Counting solutions: replace min with sum</h2>
+<p class="sub">Same subproblems, different combination.</p>
+<p>How many ways are there to form x, where order matters? For {1, 3, 4} and x = 5 there are six: 1+1+1+1+1, 1+1+3, 1+3+1, 3+1+1, 1+4 and 4+1. The recursion is the same shape: solve(x) = solve(x−1) + solve(x−3) + solve(x−4), with solve(x) = 0 for negative x and solve(0) = 1 (exactly one way to form nothing). In code, <code>count[x] += count[x−c]</code> for each coin. Switch Figure 1 to "Number of ways" to see it.</p>
+<p>Counts explode quickly, so problems usually ask for the answer modulo m (such as 10<sup>9</sup>+7). Add <code>count[x] %= m</code> after each addition; Chapter 1's rules guarantee the result is right.</p>
+
+<h2 id="c7-lis-s">Longest increasing subsequence</h2>
+<p class="sub">Best length ending at each position.</p>
+<p>A <b>subsequence</b> keeps some elements of an array in their original order, not necessarily adjacent. Find the longest one where each element is larger than the one before. In [6, 2, 5, 1, 7, 4, 8, 3] the answer is 4: 2, 5, 7, 8.</p>
+<p>Let length(k) be the longest increasing subsequence <i>ending at position k</i>. To extend into position k you append array[k] to the best subsequence ending at some earlier i with array[i] &lt; array[k], so length(k) = 1 + max length(i) over such i (or 1 if there is none). Two nested loops make it O(n²); the answer is the largest length(k). The book leaves an O(n log n) version as a puzzle for the reader.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-lis" role="img" aria-label="The array 6 2 5 1 7 4 8 3 with length values 1 1 2 1 3 2 4 2 beneath; arcs link 2, 5, 7 and 8, a longest increasing subsequence of length 4"></svg></div>
+<figcaption><b>Figure 2.</b> The book's example with length(k) written under each element. Each value is one more than the best value to its left among smaller elements. The maximum, 4 at the element 8, is the answer; following the arcs back recovers 2, 5, 7, 8.</figcaption>
+</figure>
+
+<h2 id="c7-grid-s">Paths in a grid</h2>
+<p class="sub">A two-dimensional table filled row by row.</p>
+<p>Walk from the top-left to the bottom-right corner of an n×n grid of positive numbers, moving only right or down, and collect as large a total as possible. A path reaching square (y, x) came either from the left or from above, so with sum(y, x) as the best total of a path ending there:</p>
+<p data-appearance="center-label">sum(y, x) = max( sum(y, x−1), sum(y−1, x) ) + value[y][x]</p>
+<p>Treat sums outside the grid (row or column 0) as 0, so the first row and column work without special cases. Fill a 2D array row by row in O(n²).</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Show"><button class="btn" data-c7g="val" aria-pressed="false">Square values</button><button class="btn" data-c7g="sum" aria-pressed="true">Best sums</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-grid" role="img" aria-label="A 5 by 5 grid of numbers with the best path from top-left to bottom-right highlighted; its total is 67"></svg></div>
+<figcaption><b>Figure 3.</b> The book's grid. "Best sums" shows sum(y, x) for every square; each is its own value plus the larger of the neighbours to the left and above. The bottom-right corner holds the answer, 67, and the highlighted path is recovered by stepping back towards the larger neighbour.</figcaption>
+</figure>
+
+<h2 id="c7-knap-s">Knapsack: which totals are reachable?</h2>
+<p class="sub">Add weights one at a time; each is used or not.</p>
+<p><b>Knapsack</b> problems choose subsets of objects with some property. The book's version: given weights [w<sub>1</sub>, …, w<sub>n</sub>], which totals can be formed? With [1, 3, 3, 5], every total from 0 to 12 is possible except 2 and 10 (7 = 1 + 3 + 3, for instance).</p>
+<p>Let possible(x, k) say whether the total x can be made from the first k weights. Weight k is either used, leaving x − w<sub>k</sub> to be made from the first k−1, or not used, leaving x:</p>
+<p data-appearance="center-label">possible(x, k) = possible(x − w<sub>k</sub>, k−1) ∨ possible(x, k−1)</p>
+<p>With no weights, only 0 is possible. If W is the sum of all weights, the table has n·W cells, each filled in O(1), so the algorithm is O(nW).</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-knap" role="img" aria-label="Table of reachable totals for weights 1, 3, 3, 5: row k shows which totals from 0 to 12 can be made with the first k weights; the last row has every total except 2 and 10"></svg></div>
+<figcaption><b>Figure 4.</b> Each row adds one weight. A total becomes reachable if it was reachable before, or if it's the new weight plus something reachable before (red shows the cells new in each row). The final row answers the question.</figcaption>
+</figure>
+<p>A neater implementation keeps a single 1D array and, for each new weight, sweeps x from <i>high to low</i>, setting <code>possible[x + w]</code> whenever <code>possible[x]</code> is true. Sweeping downwards matters: going upwards would let the same weight be used twice in one pass. The same pattern handles the classic value-maximising knapsack: for each total weight, store the best total value instead of true/false.</p>
+
+<h2 id="c7-edit">Edit distance</h2>
+<p class="sub">Compare prefixes; the last characters decide the move.</p>
+<p>The <b>edit distance</b> (or Levenshtein distance) between two strings is the fewest single-character edits that turn one into the other, where an edit inserts, removes or modifies a character. LOVE → MOVIE takes 2: modify L to M, then insert I.</p>
+<p>Let distance(a, b) be the edit distance between the prefix of x ending at a and the prefix of y ending at b. Look at what happens to the last characters:</p>
+<ul>
+<li>distance(a, b−1) + 1: <b>insert</b> y's last character at the end of x.</li>
+<li>distance(a−1, b) + 1: <b>remove</b> x's last character.</li>
+<li>distance(a−1, b−1) + cost: <b>match</b> the last characters (cost 0 if equal) or <b>modify</b> one into the other (cost 1).</li>
+</ul>
+<p>Take the minimum of the three. The table has one cell per pair of prefixes, so it's O(nm). Following the choices back from the corner spells out the actual edits.</p>
+<figure class="panel">
+<div class="ctl"><label>From <input type="text" id="c7-ea" value="LOVE" maxlength="10" aria-label="First string" data-appearance="input-8"></label><label>to <input type="text" id="c7-eb" value="MOVIE" maxlength="10" aria-label="Second string" data-appearance="input-8"></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-ed" role="img" aria-label="Edit distance table between the two strings, with the cheapest sequence of edits traced from the bottom-right corner"></svg></div>
+<p class="log" id="c7-elog" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> The edit distance table for the book's LOVE → MOVIE, which is 2. Row 0 and column 0 are the cost of building a prefix from nothing. The red path traces one cheapest edit sequence from the corner back to the start: diagonal steps match or modify, horizontal steps insert, vertical steps remove. Type other words to compare.</figcaption>
+</figure>
+
+<h2 id="c7-tile">Counting tilings: rows as states</h2>
+<p class="sub">When a DP state is a whole pattern, not just a number.</p>
+<p>Sometimes the state is richer than a couple of integers. How many ways can an n×m grid be filled with 1×2 and 2×1 dominoes? For 4×7 the answer is 781. Go row by row: describe each row as a string of m symbols saying, for each square, which part of a domino it holds (left half, right half, top half or bottom half of one). Then let count(k, x) be the number of ways to fill rows 1…k with row k equal to pattern x. This works because a row is constrained only by the row directly above it. The first row can contain no "bottom halves", the last row no "top halves", and consecutive rows must match up.</p>
+<p>With four symbols there are up to 4<sup>m</sup> row patterns, and checking every pair of consecutive patterns makes it O(n·4<sup>2m</sup>). So rotate the grid to make m the shorter side. A leaner encoding notices that the only thing a row passes to the next is <i>which columns have a vertical domino sticking down</i>. That's one bit per column, 2<sup>m</sup> states, and O(n·2<sup>2m</sup>) time.</p>
+<figure class="panel">
+<div class="ctl">
+<label>Rows <input type="number" id="c7-tn" value="4" min="1" max="8" aria-label="Number of rows"></label><label>Columns <input type="number" id="c7-tm" value="7" min="1" max="10" aria-label="Number of columns"></label>
+<button class="btn go" id="c7-tnew">Another tiling</button>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-til" role="img" aria-label="One random domino tiling of the grid, and the number of tilings computed with a bitmask dynamic program"></svg></div>
+<p class="log" id="c7-tlog" aria-live="polite"></p>
+<figcaption><b>Figure 6.</b> A random domino tiling and the total count, computed live with the 2<sup>m</sup>-state row DP. Horizontal dominoes are blue, vertical ones grey. 4×7 gives the book's 781. A grid with an odd number of squares has no tiling at all.</figcaption>
+</figure>
+<p>As a finale, the book mentions that a closed formula for the tiling count exists, discovered independently by two research teams in 1961. It is a double product of terms of the form 4(cos²(πa/(n+1)) + cos²(πb/(m+1))), computable in O(nm), but its intermediate values are real numbers, so storing them accurately enough is the practical difficulty.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>DP = a recursive formula over overlapping subproblems + storing each answer once.</li>
+<li>Find the subproblem by asking "what's the first (or last) choice?": first coin, last element, last move.</li>
+<li>For counting, replace min/max with a sum (modulo m if large); base case "one way to do nothing".</li>
+<li>Iterative tables are shorter and faster; record each choice to reconstruct the solution.</li>
+<li>LIS: best length ending at k, O(n²). Grid path: max of left and above. Knapsack: use the item or don't, O(nW), sweep 1D arrays downwards.</li>
+<li>Edit distance: min of insert, remove, match/modify over prefix pairs, O(nm).</li>
+<li>States can be patterns: tilings use a row bitmask, O(n·2<sup>2m</sup>); keep m the short side.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../amortized-analysis/">Chapter 8: Amortized analysis</a>, where an inner loop that looks quadratic turns out to be linear when you count its total work.</p>
+<footer class="chapter-source">A standalone summary of Chapter 7 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams and original code examples. Figures 1, 3, 5 and 6 are interactive; Figure 6's count is computed live and reproduces the book's 781.</footer>

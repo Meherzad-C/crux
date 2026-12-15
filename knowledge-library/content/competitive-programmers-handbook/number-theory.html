@@ -1,0 +1,120 @@
+<header class="reading-title">
+<p class="kick">Part III · Advanced topics · Chapter 21 of 30</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 21</span>Number theory</h1>
+<p class="lead">Number theory studies the integers, and its questions are easy to ask and sometimes fiendishly hard to answer. For contest purposes it is a compact toolkit: primes and factorisation, the sieve of Eratosthenes, Euclid's algorithm, Euler's totient function, fast modular powers and inverses, and solving equations in integers. Most of these run in O(log n) or O(√n) and come up constantly whenever an answer is asked for "modulo 10<sup>9</sup>+7".</p>
+<p class="meta">About 16 minutes to read · 4 figures, 3 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl"><label>n = <input type="range" id="c21-n" min="20" max="100" step="10" value="20" aria-label="Sieve size n"><output id="c21-nv"></output></label><span class="grp-b"><button class="btn" id="c21-back">◂ Back</button><button class="btn go" id="c21-step">Next prime ▸</button><button class="btn" id="c21-all">Finish</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c21-sieve" role="img" aria-label="The sieve of Eratosthenes on the numbers 2 to n: each prime marks its multiples, recording a prime factor in each crossed-out cell"></svg></div>
+<p class="log" id="c21-slog" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> The sieve of Eratosthenes. Each time the scan meets an unmarked number x, x is prime (blue), and it writes x into every multiple 2x, 3x, …, overwriting earlier marks. A cell's number is therefore its largest prime factor; 0 means prime. With n = 20 this reproduces the book's array exactly. Total work is about n·(1/2 + 1/3 + 1/5 + …) = O(n log log n).</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c21-primes">Primes and factors</a>
+<a href="#c21-alg">Basic algorithms</a>
+<a href="#c21-euclid">Euclid's algorithm</a>
+<a href="#c21-phi">Totient</a>
+<a href="#c21-mod">Modular arithmetic</a>
+<a href="#c21-eq">Solving equations</a>
+<a href="#c21-other">Other results</a>
+</nav>
+
+<p><b>About Part III.</b> The last ten chapters are a tour of advanced topics: number theory, combinatorics, matrices, probability, game theory, string algorithms, square-root techniques, advanced segment trees, geometry and sweep lines. Each builds on the toolbox of Parts I and II. Laaksonen opens with an example of how deep integer questions can be: finding real x, y, z with x³ + y³ + z³ = 33 is trivial, but whether integers exist was an open problem when the book was written. Throughout the chapter, all numbers are integers.</p>
+
+<h2 id="c21-primes">Primes, factors and what the factorisation tells you</h2>
+<p class="sub">Count, add and multiply divisors straight from the prime powers.</p>
+<p>a is a <b>factor</b> (or divisor) of b, written a | b, if a divides b exactly; 24 has factors 1, 2, 3, 4, 6, 8, 12 and 24. A number n &gt; 1 is <b>prime</b> if its only positive factors are 1 and n (7, 19, 41, but not 35 = 5·7). Every n &gt; 1 has a unique <b>prime factorisation</b> n = p<sub>1</sub><sup>α<sub>1</sub></sup> p<sub>2</sub><sup>α<sub>2</sub></sup> ⋯ p<sub>k</sub><sup>α<sub>k</sub></sup>; for instance 84 = 2²·3·7. From it:</p>
+<ul>
+<li><b>Number of factors</b> τ(n) = (α<sub>1</sub>+1)(α<sub>2</sub>+1)⋯, because each prime can appear 0…α<sub>i</sub> times in a factor. τ(84) = 3·2·2 = 12.</li>
+<li><b>Sum of factors</b> σ(n) = ∏(1 + p<sub>i</sub> + … + p<sub>i</sub><sup>α<sub>i</sub></sup>) = ∏(p<sub>i</sub><sup>α<sub>i</sub>+1</sup> − 1)/(p<sub>i</sub> − 1), by the geometric-sum formula from Chapter 1. σ(84) = 7·4·8 = 224.</li>
+<li><b>Product of factors</b> μ(n) = n<sup>τ(n)/2</sup>: the factors pair up (1·84, 2·42, 3·28, …), each pair multiplying to n.</li>
+<li>A <b>perfect number</b> equals the sum of its factors other than itself: 28 = 1 + 2 + 4 + 7 + 14.</li>
+</ul>
+<figure class="panel">
+<div class="ctl"><label>n = <input type="number" id="c21-f" value="84" min="2" max="1000000" aria-label="Number to factorise" data-appearance="input-9"></label><span class="grp-b"><button class="btn" data-c21x="84">84</button><button class="btn" data-c21x="28">28</button><button class="btn" data-c21x="360">360</button><button class="btn" data-c21x="997">997</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c21-fac" role="img" aria-label="The prime factorisation of n by trial division up to the square root, with the number of factors, their sum, Euler's totient and the list of divisors"></svg></div>
+<p class="log" id="c21-flog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Everything follows from the factorisation. Trial division only tries divisors up to √n (the dashed limit); whatever remains above 1 afterwards is itself prime. Try 84 for the book's numbers (τ = 12, σ = 224, φ = 24), 28 to see a perfect number, or a prime such as 997.</figcaption>
+</figure>
+<p><b>Infinitely many primes.</b> Suppose there were finitely many, p<sub>1</sub>, …, p<sub>n</sub>. Then p<sub>1</sub>p<sub>2</sub>⋯p<sub>n</sub> + 1 leaves remainder 1 when divided by each of them, so it has a prime factor missing from the list, a contradiction. (Euclid's classic argument.)</p>
+<p><b>Density.</b> If π(n) counts the primes up to n, then π(n) ≈ n / ln n, so primes are quite common: π(10<sup>6</sup>) = 78,498, against an estimate of about 72,382. Famous open conjectures remain: <b>Goldbach</b> (every even n &gt; 2 is a sum of two primes), <b>twin primes</b> (infinitely many pairs p, p + 2) and <b>Legendre</b> (a prime between every n² and (n+1)²).</p>
+
+<h2 id="c21-alg">Testing, factorising and sieving</h2>
+<p class="sub">√n trial division for one number; a sieve for many.</p>
+<p>If n = a·b is composite, one of a and b is at most √n. So to test primality, try dividing by 2, 3, …, ⌊√n⌋; if none divides, n is prime. Factorising works the same way: divide out each x as many times as it goes (24 gives 2, 2, 2, 3), and whatever remains above 1 at the end is a final prime factor. Both are O(√n).</p>
+<div class="pre"><pre tabindex="0"><code>vector&lt;<span class="k">long long</span>&gt; factorize(<span class="k">long long</span> n) {
+    vector&lt;<span class="k">long long</span>&gt; f;
+    <span class="k">for</span> (<span class="k">long long</span> x = 2; x * x &lt;= n; x++)
+        <span class="k">while</span> (n % x == 0) { f.push_back(x); n /= x; }
+    <span class="k">if</span> (n &gt; 1) f.push_back(n);                  <span class="c">// leftover is prime</span>
+    <span class="k">return</span> f;
+}</code></pre></div>
+<p>For many numbers at once, the <b>sieve of Eratosthenes</b> precomputes an array over 2…n where entry k is 0 if k is prime and otherwise one of its prime factors (Figure 1). Scan x upwards; whenever entry x is still 0, x is prime, and you write x into every multiple of x. The inner loop runs n/x times, so a crude bound is the harmonic sum n/2 + n/3 + … = O(n log n). Since it only runs for prime x, the true cost is O(n log log n), nearly linear. Repeatedly dividing by a stored prime factor then factorises any k ≤ n in O(log k).</p>
+
+<h2 id="c21-euclid">Euclid's algorithm, and its extended form</h2>
+<p class="sub">gcd(a, b) = gcd(b, a mod b): perhaps the oldest algorithm there is.</p>
+<p>The <b>greatest common divisor</b> gcd(a, b) is the largest number dividing both; the <b>least common multiple</b> lcm(a, b) is the smallest number both divide. gcd(24, 36) = 12, lcm(24, 36) = 72, and in general lcm(a, b) = ab / gcd(a, b). <b>Euclid's algorithm</b> (about 300 BC) uses gcd(a, b) = gcd(b, a mod b), with gcd(a, 0) = a: gcd(24, 36) = gcd(36, 24) = gcd(24, 12) = gcd(12, 0) = 12. It runs in O(log min(a, b)). The worst case is consecutive Fibonacci numbers, where every step reduces by the least possible amount: gcd(13, 8) → (8, 5) → (5, 3) → (3, 2) → (2, 1) → (1, 0).</p>
+<p>The <b>extended</b> version also finds integers x, y with ax + by = gcd(a, b), by running the steps backwards. That is exactly what solving equations needs (below).</p>
+<figure class="panel">
+<div class="ctl"><label>a <input type="number" id="c21-a" value="39" aria-label="a"></label><label>b <input type="number" id="c21-b" value="15" aria-label="b"></label><label>c <input type="number" id="c21-c" value="12" aria-label="c"></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c21-eu" role="img" aria-label="Euclid's algorithm on a and b, each division step written as an equation, followed by the back-substitution that solves a x plus b y equals c"></svg></div>
+<p class="log" id="c21-elog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Euclid forwards, then backwards. Each row is one step a = q·b + r. Substituting the remainders back up the table expresses gcd(a, b) as a·x + b·y. With the book's 39x + 15y = 12: gcd = 3 = 39·2 + 15·(−5), and multiplying by 4 gives x = 8, y = −20.</figcaption>
+</figure>
+
+<h2 id="c21-phi">Euler's totient function</h2>
+<p class="sub">How many numbers up to n share no factor with it.</p>
+<p>a and b are <b>coprime</b> if gcd(a, b) = 1. <b>Euler's totient</b> φ(n) counts the numbers in 1…n coprime to n; φ(12) = 4 (namely 1, 5, 7, 11). From the factorisation, φ(n) = ∏ p<sub>i</sub><sup>α<sub>i</sub>−1</sup>(p<sub>i</sub> − 1). For example φ(12) = 2¹·1 · 3⁰·2 = 4, and φ(p) = p − 1 for a prime p.</p>
+
+<h2 id="c21-mod">Modular arithmetic: powers, Fermat and inverses</h2>
+<p class="sub">Exponentiation by squaring, and division by multiplying with an inverse.</p>
+<p>Working <b>modulo m</b> means keeping only remainders 0…m−1 (75 mod 17 = 7). As Chapter 1 showed, you may reduce before +, − and ×, and likewise x<sup>n</sup> mod m = (x mod m)<sup>n</sup> mod m.</p>
+<p><b>Fast powers.</b> Compute x<sup>n</sup> in O(log n) with x<sup>n</sup> = (x<sup>n/2</sup>)² when n is even and x<sup>n−1</sup>·x when n is odd, with x⁰ = 1. The essential point is computing x<sup>n/2</sup> once and squaring it, so n halves at every other step.</p>
+<div class="pre"><pre tabindex="0"><code><span class="k">long long</span> modpow(<span class="k">long long</span> x, <span class="k">long long</span> n, <span class="k">long long</span> m) {
+    <span class="k">long long</span> r = 1 % m; x %= m;
+    <span class="k">for</span> (; n &gt; 0; n &gt;&gt;= 1, x = x * x % m)   <span class="c">// walk the bits of n</span>
+        <span class="k">if</span> (n &amp; 1) r = r * x % m;
+    <span class="k">return</span> r;
+}</code></pre></div>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c21-pow" role="img" aria-label="Computing 3 to the power 13 modulo 17 by repeated squaring: 13 is 1101 in binary, so the result multiplies 3 to the 1, 3 to the 4 and 3 to the 8, giving 12" viewBox="0 0 720 200"></svg></div>
+<figcaption><b>Figure 4.</b> Exponentiation by squaring for 3¹³ mod 17. Squaring gives 3, 3², 3⁴, 3⁸ (mod 17) in three multiplications. Since 13 = 8 + 4 + 1 (binary 1101), multiply the red ones together: 3·13·16 mod 17 = 12. Five multiplications instead of twelve; for n ≈ 10<sup>18</sup>, about 120 instead of 10<sup>18</sup>.</figcaption>
+</figure>
+<p><b>Fermat and Euler.</b> <b>Fermat's theorem</b>: if m is prime and x is not a multiple of m, x<sup>m−1</sup> mod m = 1, so exponents can be reduced mod m − 1. <b>Euler's theorem</b> generalises it: x<sup>φ(m)</sup> mod m = 1 whenever x and m are coprime.</p>
+<p><b>Modular inverses.</b> The inverse x<sup>−1</sup> satisfies x·x<sup>−1</sup> mod m = 1; for example 6<sup>−1</sup> mod 17 = 3, since 6·3 = 18. Inverses make division possible: 36/6 mod 17 = 2·3 = 6 (because 36 mod 17 = 2). An inverse exists exactly when x and m are coprime; 2 has none modulo 4, because every multiple of 2 is even. By Euler's theorem, x<sup>−1</sup> = x<sup>φ(m)−1</sup>, and for prime m simply x<sup>m−2</sup>, one modpow call. This is how contest solutions divide modulo 10<sup>9</sup>+7.</p>
+<p><b>Computer arithmetic</b> is modular too: <code>unsigned int</code> works modulo 2<sup>32</sup>, so 123456789² wraps to 2,537,071,545.</p>
+
+<h2 id="c21-eq">Solving equations in integers</h2>
+<p class="sub">Diophantine equations and the Chinese remainder theorem.</p>
+<p><b>Diophantine equations</b> ax + by = c ask for integer x and y (5x + 2y = 11 has x = 3, y = −2). A solution exists exactly when gcd(a, b) divides c. The extended Euclidean algorithm gives ax + by = gcd(a, b), and multiplying by c/gcd(a, b) gives a solution (Figure 3). Solutions come in an infinite family: if (x, y) works, so does (x + kb/g, y − ka/g) for every integer k, where g = gcd(a, b).</p>
+<p>The <b>Chinese remainder theorem</b> solves a system x ≡ a<sub>1</sub> (mod m<sub>1</sub>), …, x ≡ a<sub>n</sub> (mod m<sub>n</sub>) with pairwise coprime moduli. Let X<sub>k</sub> = m<sub>1</sub>m<sub>2</sub>⋯m<sub>n</sub> / m<sub>k</sub>; then x = Σ a<sub>k</sub>·X<sub>k</sub>·(X<sub>k</sub><sup>−1</sup> mod m<sub>k</sub>). Each term is divisible by every modulus except its own, where it leaves exactly a<sub>k</sub>. The book's example, x ≡ 3 (mod 5), x ≡ 4 (mod 7), x ≡ 2 (mod 3), gives 3·21·1 + 4·15·1 + 2·35·2 = 263. Adding any multiple of 5·7·3 = 105 gives another solution, so the smallest is 263 − 2·105 = 53.</p>
+
+<h2 id="c21-other">A few more results worth knowing</h2>
+<p class="sub">Occasionally the key to a problem.</p>
+<div class="trio">
+<div><b>Lagrange's theorem</b>Every positive integer is a sum of four squares: 123 = 8² + 5² + 5² + 3².</div>
+<div><b>Zeckendorf's theorem</b>Every positive integer is a unique sum of distinct, non-consecutive Fibonacci numbers: 74 = 55 + 13 + 5 + 1.</div>
+<div><b>Pythagorean triples</b>a² + b² = c². Euclid's formula (n² − m², 2nm, n² + m²), with 0 &lt; m &lt; n coprime and not both odd, produces every primitive triple; m = 1, n = 2 gives (3, 4, 5). Multiples give the rest.</div>
+<div><b>Wilson's theorem</b>n is prime exactly when (n − 1)! mod n = n − 1 (10! mod 11 = 10, but 11! mod 12 = 0). Elegant, but useless for large n.</div>
+</div>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>From n = ∏p<sup>α</sup>: τ = ∏(α+1), σ = ∏(p<sup>α+1</sup>−1)/(p−1), φ = ∏p<sup>α−1</sup>(p−1).</li>
+<li>Primality and factorisation by trial division up to √n; a sieve for all numbers up to n in O(n log log n).</li>
+<li>gcd(a, b) = gcd(b, a mod b) in O(log n); lcm = ab/gcd; the extended version solves ax + by = gcd.</li>
+<li>x<sup>n</sup> mod m by squaring in O(log n).</li>
+<li>Fermat: x<sup>p−1</sup> ≡ 1; the inverse modulo a prime is x<sup>p−2</sup>, existing only when gcd(x, m) = 1.</li>
+<li>ax + by = c is solvable iff gcd(a, b) | c; the Chinese remainder theorem combines congruences with coprime moduli.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../combinatorics/">Chapter 22: Combinatorics</a>, counting without listing: binomial coefficients, Catalan numbers, inclusion–exclusion and Burnside's lemma.</p>
+<footer class="chapter-source">A standalone summary of Chapter 21 of <i>Competitive Programmer’s Handbook</i> by Antti Laaksonen (draft of July 3, 2018), written in new words with redrawn diagrams and original code examples. Figures 1–3 are interactive; Figure 1 reproduces the book's sieve and Figure 3 its Diophantine example.</footer>

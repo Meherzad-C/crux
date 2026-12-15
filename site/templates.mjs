@@ -78,6 +78,8 @@ export function catalogue(books) {
 }
 
 export function overview(book) {
+  const edition = [book.edition, book.year].filter(Boolean).join(', ');
+  const credit = [book.author, book.publisher, edition].filter(Boolean).map(escapeHtml).join(' · ');
   const chapters = book.chapters.map((chapter, index) => `
         ${chapter.part !== book.chapters[index - 1]?.part ? `<li class="part">${escapeHtml(chapter.part)}</li>` : ''}
         <li class="chapter-list-item">
@@ -92,7 +94,7 @@ export function overview(book) {
     <header class="book-hero">
       <p class="eyebrow">${escapeHtml(book.subject)}</p>
       <h1>${escapeHtml(book.title)}</h1>
-      <p class="book-credit">${escapeHtml(book.author)} · ${escapeHtml(book.publisher)} · ${escapeHtml(book.edition)}, ${book.year}</p>
+      <p class="book-credit">${credit}</p>
       <p class="book-description">${escapeHtml(book.description)}</p>
     </header>
     <section class="contents" aria-labelledby="contents-heading">

@@ -1,0 +1,86 @@
+<header class="reading-title">
+<p class="kick">Part I · Virtualization · Chapter 16 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 16</span>Segmentation</h1>
+<p class="lead">Base and bounds puts the whole address space in memory, including the empty gap between heap and stack. <b>Segmentation</b> gives each logical piece (code, heap, stack) its own base and bounds pair, so each can be placed independently and the gap costs nothing. That supports large, <i>sparse</i> address spaces, enables code sharing, and needs only simple hardware. Its price is <b>external fragmentation</b>: physical memory breaks up into odd-sized holes.</p>
+<p class="meta">About 11 minutes to read · 4 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c16-place" role="img" aria-label="A 16 KB address space with code at 0, heap at 4 KB and stack ending at 16 KB is mapped segment by segment into a 64 KB physical memory: code to 32 KB, heap to 34 KB, stack to 26 to 28 KB, with the OS in the first 16 KB; the unused middle of the address space takes no physical memory"></svg></div>
+<figcaption><b>Figure 1.</b> One base and bounds pair per segment, after the book's example. Each segment lands wherever the OS likes, and the big unused region between heap and stack is never given physical memory.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c16-idea-s">Generalized base and bounds</a>
+<a href="#c16-which-s">Which segment?</a>
+<a href="#c16-stack-s">The stack, sharing and protection</a>
+<a href="#c16-fine-s">Fine-grained segments</a>
+<a href="#c16-os-s">OS support and fragmentation</a>
+</nav>
+
+<h2 id="c16-idea-s">Generalized base and bounds</h2>
+<p class="sub">A pair of registers for each logical segment.</p>
+<p>The gap between stack and heap wastes physical memory under base and bounds. Worse, a program whose address space doesn't fit in memory can't run at all. With a 32-bit address space (4 GB), a typical program uses only megabytes yet would need all of it resident. The crux: <b>how can the OS support a large address space with potentially a lot of free space between stack and heap?</b></p>
+<p><b>Segmentation</b>, an idea from the early 1960s, gives the MMU a base and bounds pair per <b>segment</b>. A segment is a contiguous portion of the address space of some length. The canonical address space has three: code, heap and stack. In the book's example, the code segment sits at physical 32 KB (size 2 KB), the heap at 34 KB (2 KB), and the stack's base at 28 KB (2 KB, growing down). Only memory that's used takes physical space, so <b>sparse address spaces</b> become practical.</p>
+<p>Translation adds the base to the <b>offset</b> within the segment, not to the raw virtual address. Virtual 100 is in code, which starts at virtual 0, so the result is 32 KB + 100 = 32,868. Virtual 4200 is in the heap, which starts at virtual 4 KB (4096). Adding 4200 straight to 34 KB would give the wrong 39,016. The offset is 4200 − 4096 = 104, so the result is 34 KB + 104 = 34,920. Virtual 7 KB lies past the heap's end, so the hardware traps and the OS likely kills the process. That's the origin of the dreaded <b>segmentation fault</b>, a name that survives on machines with no segments at all.</p>
+
+<h2 id="c16-which-s">Which segment does an address belong to?</h2>
+<p class="sub">The top bits, or how the address was formed.</p>
+<p>In the <b>explicit</b> approach, used by VAX/VMS, the top bits of the virtual address select the segment. With three segments in a 14-bit address space, the top two bits pick the segment (00 code, 01 heap, 11 stack) and the remaining 12 bits are the offset. For 4200 (binary 01 0000 0110 1000), the segment is 01, the heap, and the offset is 0x068 = 104. The bounds check is just "offset &lt; size". In code, the hardware masks with 0x3000 and shifts right by 12 to get the segment, and masks with 0xFFF to get the offset. With only three segments, one of the four two-bit values is unused, so some systems put code in the heap's segment and use one selector bit.</p>
+<p>In the <b>implicit</b> approach, the hardware infers the segment from how the address was formed. An address from the program counter is code; one based on the stack or base pointer is stack; anything else is heap.</p>
+<figure class="panel">
+<div class="ctl">
+<span class="grp-b" role="group" aria-label="Virtual address"><button class="btn" data-c16v="100" aria-pressed="true">100</button><button class="btn" data-c16v="4200" aria-pressed="false">4200</button><button class="btn" data-c16v="7168" aria-pressed="false">7 KB</button><button class="btn" data-c16v="15360" aria-pressed="false">15 KB</button><button class="btn" data-c16v="12288" aria-pressed="false">12 KB</button></span>
+<span class="grp-b" role="group" aria-label="Access type"><button class="btn" data-c16a="r" aria-pressed="true">Read</button><button class="btn" data-c16a="w" aria-pressed="false">Write</button><button class="btn" data-c16a="x" aria-pressed="false">Execute</button></span>
+<label>or slide <input type="range" id="c16-va" min="0" max="16383" step="64" value="100"></label>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c16-tx" role="img" aria-label="The chosen 14-bit virtual address in binary with the two segment bits highlighted, the selected segment register, the offset and bounds check, and the resulting physical address or fault"></svg></div>
+<p class="log" id="c16-log" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Segmented translation with the book's register values, including the negative-growth stack and protection bits. 100 maps to 32,868, 4200 to 34,920, 7 KB faults, and 15 KB maps to 27 KB. Try writing to code: it is read-execute only.</figcaption>
+</figure>
+
+<h2 id="c16-stack-s">The stack, sharing and protection</h2>
+<p class="sub">Negative growth, and read-only segments shared among processes.</p>
+<p>The stack grows <i>backwards</i>. It starts at physical 28 KB and grows down to 26 KB, corresponding to virtual 16 KB down to 14 KB. So the hardware keeps a bit per segment saying which way it grows. For a negative-growth segment, take virtual 15 KB (binary 11 1100 0000 0000): segment 11, offset 3 KB. Subtract the maximum segment size, 4 KB, to get a negative offset of −1 KB. Add it to the base, 28 KB, and the answer is 27 KB. The bounds check is that the absolute value of the negative offset is no larger than the segment's size.</p>
+<p>A little more hardware enables <b>sharing</b>. <b>Protection bits</b> per segment say whether it may be read, written or executed. A code segment marked read-execute can be mapped into many processes at once: each believes it has private memory, the OS secretly shares one copy, and since nobody can modify it, isolation holds. The hardware now also checks permission on each access and raises an exception on, say, a write to read-only memory.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Segment</th><th>Base</th><th>Size (max 4 KB)</th><th>Grows positive?</th><th>Protection</th></tr></thead>
+<tbody><tr><td>Code (00)</td><td>32 KB</td><td>2 KB</td><td>yes</td><td>read, execute</td></tr>
+<tr><td>Heap (01)</td><td>34 KB</td><td>2 KB</td><td>yes</td><td>read, write</td></tr>
+<tr><td>Stack (11)</td><td>28 KB</td><td>2 KB</td><td>no</td><td>read, write</td></tr></tbody></table></div>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c16-share" role="img" aria-label="Two processes each have a code segment that maps to the same read-execute block of physical memory, while each has its own private heap and stack"></svg></div>
+<figcaption><b>Figure 3.</b> Code sharing. Two processes, one physical copy of the read-execute code, separate private heaps and stacks.</figcaption>
+</figure>
+
+<h2 id="c16-fine-s">Coarse and fine-grained segmentation</h2>
+<p class="sub">From three segments to thousands.</p>
+<p>A few large segments is <b>coarse-grained</b> segmentation. Some early systems, Multics among them, allowed many small segments: <b>fine-grained</b> segmentation. That needs a <b>segment table</b> in memory. The Burroughs B5000 supported thousands of segments and expected compilers to split code and data into them. The idea was that the OS could then learn which segments were in use and manage memory better.</p>
+
+<h2 id="c16-os-s">OS support, and external fragmentation</h2>
+<p class="sub">Context switches, growing segments, and managing odd-sized holes.</p>
+<p>The OS must save and restore all the segment registers on a context switch. When a heap grows (malloc calls sbrk, say), the OS may extend the segment if there's room, or refuse. The big new problem is managing free space. Segments come in different sizes, so physical memory fills with little holes. A request can fail even when enough memory is free in total, because no single hole is big enough. This is <b>external fragmentation</b>.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c16-frag" role="img" aria-label="Left: a 64 KB memory with segments scattered among three free holes totalling 24 KB, so a 20 KB request cannot be satisfied. Right: after compaction the segments are packed together and the free space forms one 24 KB region"></svg></div>
+<figcaption><b>Figure 4.</b> External fragmentation and compaction. With 24 KB free in three pieces, a 20 KB segment can't be placed. <b>Compaction</b> stops processes, copies their segments together and updates their bases, producing one large free region. But copying is expensive in memory traffic and CPU time.</figcaption>
+</figure>
+<p>The alternative is a smarter <b>free-list</b> algorithm (best fit, worst fit, first fit, the buddy algorithm) that tries to keep large regions available. Wilson and colleagues survey hundreds of them. The authors' tip: <b>if a thousand solutions exist, no great one does</b>. Fragmentation can be reduced but never eliminated; the real fix is never to allocate in variable-sized chunks at all.</p>
+<p>In sum, segmentation supports sparse address spaces, translates quickly with simple arithmetic, and enables code sharing. But variable-sized segments cause external fragmentation. And it still isn't flexible enough: a large, sparsely used heap in one segment must be entirely resident. The address space must match the segmentation model, and often it doesn't. Hence the next ideas.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Segmentation: a base and bounds pair per segment (code, heap, stack), so unused gaps take no physical memory.</li>
+<li>Translate the offset within the segment: physical = base + (virtual − segment start).</li>
+<li>Select the segment with the top address bits (explicit) or by how the address was formed (implicit).</li>
+<li>Extra hardware bits: growth direction (for the stack) and protection (enabling shared, read-only code).</li>
+<li>Variable-sized segments cause external fragmentation; compaction and free-list algorithms only mitigate it.</li>
+<li>A sparse heap still needs its whole segment resident: segmentation isn't flexible enough on its own.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../free-space-management/">Chapter 17: Free-space management</a>: how allocators track and split free memory.</p>
+<footer class="chapter-source">A standalone summary of Chapter 16 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 2 is interactive.</footer>

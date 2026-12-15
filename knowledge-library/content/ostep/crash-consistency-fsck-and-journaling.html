@@ -1,0 +1,106 @@
+<header class="reading-title">
+<p class="kick">Part III · Persistence · Chapter 42 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 42</span>Crash consistency: FSCK and journaling</h1>
+<p class="lead">One file operation updates several on-disk structures, but the disk commits one write at a time, and power can fail between any two. This is the <b>crash-consistency problem</b>. Old systems let inconsistencies happen and repaired them at boot with <b>fsck</b>, a scan of the whole disk. Modern ones use <b>journaling</b> (write-ahead logging): write a note describing the update to a log, commit it, then apply it, so recovery replays only the log. <b>Ordered metadata journaling</b> avoids writing data twice by writing data before committing the metadata that points to it.</p>
+<p class="meta">About 16 minutes to read · 5 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c42-before" role="img" aria-label="A tiny file system with an 8-bit inode bitmap, an 8-bit data bitmap, eight inodes and eight data blocks. Before the append: inode 2 (version 1) points to data block 4 holding Da. After: the inode (version 2) also points to block 5 holding Db, and the data bitmap marks block 5 used"></svg></div>
+<figcaption><b>Figure 1.</b> The running example: append one 4 KB block to a file. Three blocks must change on disk: the inode I[v2] (new pointer, bigger size), the data bitmap B[v2] (00001100) and the new data block Db. Any of them can be the last thing written before a crash.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c42-prob-s">The problem</a>
+<a href="#c42-fsck-s">fsck</a>
+<a href="#c42-jnl-s">Journaling</a>
+<a href="#c42-meta-s">Metadata journaling</a>
+<a href="#c42-tricky-s">Block reuse</a>
+<a href="#c42-other-s">Other approaches</a>
+</nav>
+
+<h2 id="c42-prob-s">A detailed example</h2>
+<p class="sub">Three writes, any subset of which may land.</p>
+<p>The crux: <b>the system may crash between any two writes, so how do we keep the on-disk image in a reasonable state?</b> The dirty inode, bitmap and data usually sit in the page cache for 5 to 30 seconds before the file system writes them, and a crash can interrupt that at any point. With three writes, there are six ways to end up with just one or two of them on disk, and they differ a lot. What we want is to move the file system from one consistent state to the next <b>atomically</b>, which the disk alone can't do.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Writes that reached disk"><button class="btn" data-c42w="D" aria-pressed="false">Db written</button><button class="btn" data-c42w="I" aria-pressed="true">I[v2] written</button><button class="btn" data-c42w="B" aria-pressed="false">B[v2] written</button></span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c42-sub" role="img" aria-label="The on-disk state after a crash given which of the three writes completed: data bitmap, inode and block 5, with a verdict on consistency, garbage and leaks"></svg></div>
+<p class="log" id="c42-slog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Toggle which writes completed before the crash. The worst cases are the quiet ones: inode and bitmap without data leaves metadata perfectly consistent while the file points at garbage.</figcaption>
+</figure>
+
+<h2 id="c42-fsck-s">Solution 1: the file system checker</h2>
+<p class="sub">Let it happen, fix it at boot.</p>
+<p>Early systems were lazy: let inconsistencies happen and repair them when rebooting. The classic tool is <b>fsck</b> (pronounced several ways, one of them rude). It runs before mounting and checks, in phases:</p>
+<ul>
+<li><b>Superblock</b>: sanity checks, such as the file system size exceeding the blocks allocated; use a backup copy if the superblock looks corrupt.</li>
+<li><b>Free blocks</b>: scan all inodes and indirect blocks to rebuild the bitmaps, trusting the inodes over the bitmaps.</li>
+<li><b>Inode state</b>: valid type fields; clear suspect inodes.</li>
+<li><b>Inode links</b>: walk the whole directory tree, recount links, fix mismatches; allocated inodes no directory refers to go to lost+found.</li>
+<li><b>Duplicates</b> (two inodes pointing to one block) and <b>bad blocks</b> (pointers out of range, which are cleared).</li>
+<li><b>Directory checks</b>: "." and ".." first, entries refer to allocated inodes, no directory linked twice.</li>
+</ul>
+<p>Even so, fsck can't catch a consistent-looking inode pointing at garbage. It requires intricate knowledge of the file system. And it's <b>too slow</b>: scanning a big volume or RAID can take minutes or hours to fix a three-block update. The authors compare it to searching the whole house, starting in the basement, for keys you dropped in the bedroom.</p>
+
+<h2 id="c42-jnl-s">Solution 2: journaling (write-ahead logging)</h2>
+<p class="sub">Write a note first; replay it after a crash.</p>
+<p>From databases comes <b>write-ahead logging</b>, called <b>journaling</b> in file systems. Cedar was the first; ext3, ext4, ReiserFS, JFS, XFS and NTFS use it. Before overwriting structures in place, write a note describing the update to a well-known location, the <b>journal</b>. After a crash, read the note and redo the update instead of scanning the disk. ext3 is ext2 plus a journal, either inside the partition or on another device.</p>
+<p>In <b>data journaling</b>, a transaction is a begin block <b>TxB</b> (with the final addresses and a transaction ID), the exact new contents of I[v2], B[v2] and Db (<b>physical logging</b>; <b>logical logging</b> records a compact description instead), and an end block <b>TxE</b>. Once it's in the log, <b>checkpoint</b>: write the blocks to their real locations.</p>
+<p>Writing all five blocks in one big request is fast but unsafe: the disk may complete TxB, I[v2], B[v2] and TxE before Db. A crash then leaves a transaction that looks valid but contains garbage, which recovery would copy into place, possibly over the superblock. So the commit is split. Write everything except TxE and wait; then write TxE, as one 512-byte sector, which the disk writes atomically. Modern disks' write caches complicate waiting: file systems use <b>write barriers</b>, though some disks reportedly ignore them to look faster. A Wisconsin student, Vijayan Prabhakaran, showed that a <b>checksum</b> of the transaction in the begin and end blocks allows writing it all at once safely; that trick ships in ext4.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Protocol"><button class="btn" data-c42m="data" aria-pressed="true">Data journaling</button><button class="btn" data-c42m="unsafe" aria-pressed="false">All five at once (unsafe)</button><button class="btn" data-c42m="ordered" aria-pressed="false">Ordered (metadata)</button></span>
+<label>Crash after step <input type="range" id="c42-k" min="0" max="9" value="5"> <output id="c42-kv">5</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c42-jnl" role="img" aria-label="Timeline of the chosen journaling protocol's writes with the crash point marked, the journal and file-system blocks that reached disk, and the state after recovery"></svg></div>
+<p class="log" id="c42-jlog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Crash anywhere and recover. Before TxE is on disk, recovery skips the transaction; after it, recovery replays the logged blocks, perhaps rewriting some twice, which is harmless (<b>redo logging</b>). In the unsafe mode the disk finished TxE before Db, so a crash in between replays garbage.</figcaption>
+</figure>
+<p>The protocol so far: <b>journal write</b>, <b>journal commit</b>, <b>checkpoint</b>. Two more refinements. File systems like ext3 don't commit every update separately: creating two files in one directory would log the same inode block and directory block twice. Instead, updates are batched into a global transaction committed every 5 seconds or so. And the journal is finite: a full log takes longer to replay and blocks new transactions. So it's a <b>circular log</b>. A <b>journal superblock</b> records the oldest and newest transactions not yet checkpointed, and a fourth step, <b>free</b>, advances it after checkpointing.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c42-circ" role="img" aria-label="A circular journal: a journal superblock followed by slots holding transactions 1 to 5; transactions 1 and 2 are checkpointed and freed, 3 to 5 are live, with the superblock marking the oldest and newest live transactions and the write position wrapping around to reuse freed space"></svg></div>
+<figcaption><b>Figure 4.</b> The journal as a circular buffer. Recovery reads only the live transactions the journal superblock names, so its cost is proportional to the log, not the disk.</figcaption>
+</figure>
+
+<h2 id="c42-meta-s">Metadata journaling</h2>
+<p class="sub">Don't write data twice; write it first.</p>
+<p>Data journaling doubles write traffic, halving sequential write bandwidth, and adds seeks between the journal and the main area. The more common <b>ordered journaling</b> (metadata journaling) logs only I[v2] and B[v2]; Db goes straight to its final location. Order matters. If Db were written after the commit and a crash hit first, replay would produce a consistent file system whose inode points at garbage. So ext3's ordered mode writes data first: <b>data write</b>, <b>journal metadata write</b>, <b>journal commit</b>, <b>checkpoint metadata</b>, <b>free</b>. Strictly, the data and journal writes may be issued together; both just must finish before TxE is issued. The rule at the heart of crash consistency: <b>write the pointed-to object before the object that points to it</b>. NTFS and XFS use unordered metadata journaling; ext3 offers data, ordered and unordered modes. All keep metadata consistent and differ only in what they promise about data.</p>
+
+<h2 id="c42-tricky-s">Tricky case: block reuse</h2>
+<p class="sub">Deletes are the hard part.</p>
+<p>Stephen Tweedie, a main developer of ext3, said of deletion: "Everything to do with delete is hairy." His example, under metadata journaling: directory foo's data (block 1000) is logged, since directories are metadata. Then foo is deleted and block 1000 is reused for a new file foobar, whose data isn't journaled. After a crash, replay copies the old directory contents over foobar's data. One fix is never to reuse a block until its deletion has been checkpointed. ext3 instead writes a <b>revoke record</b> on delete, and recovery never replays revoked blocks.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c42-rev" role="img" aria-label="Journal contents: transaction 1 logs directory foo's inode and its data at block 1000; foo is deleted and a revoke record for block 1000 is logged; transaction 2 logs foobar's inode, whose data block 1000 was written in place. Without the revoke, replay would overwrite foobar's block 1000 with the old directory data"></svg></div>
+<figcaption><b>Figure 5.</b> Why ext3 needs revoke records. Replay scans for revokes first and skips any logged copy of a revoked block.</figcaption>
+</figure>
+
+<h2 id="c42-other-s">Other approaches</h2>
+<p class="sub">Order everything, never overwrite, or check backwards.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable comparison table"><table class="cmp">
+<thead><tr><th>Approach</th><th>Idea</th><th>Cost or catch</th></tr></thead>
+<tbody>
+<tr><td>fsck</td><td>Repair after the fact</td><td>Recovery time grows with disk size</td></tr>
+<tr><td>Journaling</td><td>Log, commit, checkpoint</td><td>Extra writes; recovery grows with log size</td></tr>
+<tr><td>Soft Updates (Ganger and Patt)</td><td>Order every write so disk is never inconsistent</td><td>Needs detailed knowledge of every structure</td></tr>
+<tr><td>Copy-on-write (ZFS)</td><td>Never overwrite; flip the root pointer to new versions</td><td>Covered with LFS in Chapter 43</td></tr>
+<tr><td>Backpointer-based consistency</td><td>Each block points back to its owner; check on access</td><td>No write ordering at all</td></tr>
+<tr><td>Optimistic crash consistency</td><td>Issue writes freely, use checksums to detect problems</td><td>Up to 10× faster; wants a new disk interface</td></tr>
+</tbody></table></div>
+<p>Journaling cuts recovery from O(size of the disk) to O(size of the log), which is why most modern file systems use it, usually in the ordered metadata form.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>An update touches several blocks; a crash can leave any subset on disk: inconsistencies, space leaks or garbage data.</li>
+<li>fsck rebuilds consistency by scanning everything at boot; it works but is far too slow for big disks and can't detect garbage behind consistent metadata.</li>
+<li>Journaling: write TxB plus contents, wait, write TxE (one atomic sector) to commit, checkpoint to final locations, then free the log space. Recovery replays committed transactions only.</li>
+<li>Batch updates into global transactions, and treat the journal as a circular log tracked by a journal superblock.</li>
+<li>Ordered metadata journaling writes data first and logs only metadata; write the pointed-to object before the pointer.</li>
+<li>Deletes and block reuse need revoke records. Alternatives include Soft Updates, copy-on-write and backpointers.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../log-structured-file-systems/">Chapter 43: Log-structured file systems</a>: what if everything were written as a log?</p>
+<footer class="chapter-source">A standalone summary of Chapter 42 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figures 2 and 3 are interactive.</footer>

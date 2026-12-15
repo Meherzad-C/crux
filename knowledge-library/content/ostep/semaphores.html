@@ -1,0 +1,94 @@
+<header class="reading-title">
+<p class="kick">Part II · Concurrency · Chapter 31 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 31</span>Semaphores</h1>
+<p class="lead">Dijkstra's <b>semaphore</b> is one primitive that can serve as both a lock and a condition variable: an integer with two atomic operations. <code>sem_wait</code> decrements it and sleeps if the result is negative; <code>sem_post</code> increments it and wakes one sleeper. Everything depends on the <b>initial value</b>: 1 makes a lock, 0 makes an ordering signal, N counts resources. This chapter uses semaphores to solve the bounded buffer (dodging a deadlock along the way), reader-writer locks and the dining philosophers, and builds semaphores from locks and condition variables.</p>
+<p class="meta">About 15 minutes to read · 5 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c31-def" role="img" aria-label="A semaphore is an integer value plus a queue of waiting threads. sem_wait decrements the value and, if it is now negative, puts the caller to sleep in the queue. sem_post increments the value and, if threads are waiting, wakes one. The initial value sets the role: 1 for a lock, 0 for waiting on an event, N for N available resources"></svg></div>
+<figcaption><b>Figure 1.</b> The definition, and three roles set by the initial value. In Dijkstra's version a negative value equals the number of waiting threads. Users never see the value, but the invariant helps you reason. Dijkstra named the operations P and V, from Dutch words for "try and decrease" and "increase"; others say down and up.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c31-def-s">Definition</a>
+<a href="#c31-lock-s">Binary semaphores (locks)</a>
+<a href="#c31-order-s">Semaphores for ordering</a>
+<a href="#c31-pc-s">Producer/consumer</a>
+<a href="#c31-rw-s">Reader-writer locks</a>
+<a href="#c31-dine-s">Dining philosophers</a>
+<a href="#c31-zem-s">Building semaphores</a>
+</nav>
+
+<h2 id="c31-def-s">A definition</h2>
+<p class="sub">Initialise, wait, post.</p>
+<p>Dijkstra, of the shortest-path algorithm and the "Goto statement considered harmful" letter, introduced the semaphore along with colleagues, as a single primitive for all synchronization. The crux: <b>how can semaphores be used instead of locks and condition variables, and how do they relate to them?</b> In POSIX, <code>sem_init(&amp;s, 0, value)</code> sets the starting value (the 0 means shared among threads of one process). <code>sem_wait</code> returns immediately if the value was 1 or more; otherwise the caller sleeps until a later post. <code>sem_post</code> never waits: it increments and, if anyone sleeps, wakes one. For now, assume each operation is atomic.</p>
+
+<h2 id="c31-lock-s">Binary semaphores (locks)</h2>
+<p class="sub">Initial value 1.</p>
+<p>Wrap the critical section in <code>sem_wait(&amp;m)</code> and <code>sem_post(&amp;m)</code>. The initial value must be <b>1</b>. Thread 0 decrements it to 0 and proceeds. If thread 1 arrives meanwhile, it decrements to −1 and sleeps. Thread 0's post raises the value to 0 and wakes thread 1, which then enters. Locks have two states, so a semaphore used this way is a <b>binary semaphore</b>, which could be implemented more simply than the general kind.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Scenario"><button class="btn" data-c31s="0" aria-pressed="true">Lock, 2 threads</button><button class="btn" data-c31s="1" aria-pressed="false">Lock, 3 threads</button><button class="btn" data-c31s="2" aria-pressed="false">Join: parent first</button><button class="btn" data-c31s="3" aria-pressed="false">Join: child first</button></span>
+<button class="btn" id="c31-back">◀ Back</button><button class="btn" id="c31-step">Step ▶</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c31-trace" role="img" aria-label="Step-by-step trace of semaphore operations for the chosen scenario: the semaphore's value, each thread's state (running, ready or sleeping), and the action just taken"></svg></div>
+<p class="log" id="c31-log" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Semaphore traces in the style of the book's. Watch the value: with three threads it reaches −2, one per sleeper. For join it starts at 0, so whichever runs first, the parent can't get past its wait until the child has posted.</figcaption>
+</figure>
+
+<h2 id="c31-order-s">Semaphores for ordering</h2>
+<p class="sub">Initial value 0: wait for something to happen.</p>
+<p>A semaphore can also act as a condition variable: one thread waits for something, another makes it happen and posts. To have a parent wait for its child, the parent calls <code>sem_wait</code> and the child calls <code>sem_post</code> when done, with initial value <b>0</b>. If the parent runs first, it decrements to −1 and sleeps until the child's post. If the child runs first, its post raises the value to 1 with no one to wake. The parent's later wait decrements to 0 and returns at once. Either way, the parent proceeds only after the child is done.</p>
+
+<h2 id="c31-pc-s">The producer/consumer (bounded buffer) problem</h2>
+<p class="sub">empty and full semaphores, plus a narrowly scoped mutex.</p>
+<p>Use two semaphores: <code>empty</code>, initialised to MAX, counts free slots; <code>full</code>, initialised to 0, counts filled slots. The producer waits on empty, puts, and posts full; the consumer waits on full, gets, and posts empty. With MAX = 1 this works, even with several threads. With MAX &gt; 1 and several producers there's a race: two producers can both write slot <code>fill</code> before either increments it, so one item is overwritten. Filling and advancing the index is a critical section.</p>
+<p>Adding a binary semaphore <code>mutex</code> around the whole of put and get, wait included, <b>deadlocks</b>. A consumer takes the mutex, then sleeps on <code>full</code> still holding it. The producer, who would post <code>full</code>, blocks on the mutex. Each waits for the other forever. The fix is to <b>narrow the lock's scope</b>: wait on empty or full first, then take the mutex only around the actual put or get. That gives a simple, working bounded buffer, a pattern the authors suggest you'll be grateful for later, at least at exam time.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c31-dead" role="img" aria-label="Deadlock in the bounded buffer: the consumer holds the mutex and waits on full; the producer waits on the mutex and is the only thread that would post full; the two waits form a cycle. Moving the mutex inside the full and empty waits breaks the cycle" viewBox="0 0 700 230"></svg></div>
+<figcaption><b>Figure 3.</b> The cycle. The consumer sleeps on <code>full</code> while holding <code>mutex</code>; the producer needs <code>mutex</code> to ever post <code>full</code>. Take the mutex <i>after</i> waiting on full or empty and the cycle can't form.</figcaption>
+</figure>
+
+<h2 id="c31-rw-s">Reader-writer locks</h2>
+<p class="sub">Many readers or one writer.</p>
+<p>Lookups only read, so many can run together as long as no insert is under way. A <b>reader-writer lock</b> allows exactly that. Writers acquire a <code>writelock</code> semaphore. Readers take an internal lock and increment a readers count; the <i>first</i> reader also acquires writelock, and the <i>last</i> reader to leave releases it. So once one reader is in, more readers can enter, while a writer waits until all readers have left. It works, but it isn't fair: readers can easily starve writers. Better designs stop new readers from entering once a writer is waiting.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c31-rw" role="img" aria-label="Reader-writer lock: three readers are inside the data structure together; the first reader acquired the writelock on behalf of all readers, and the last one out will release it; a writer waits on writelock until then, and more arriving readers can still enter"></svg></div>
+<figcaption><b>Figure 4.</b> Readers share; a writer waits for the last reader to leave. Because new readers keep entering past the waiting writer, the writer can starve.</figcaption>
+</figure>
+<p>Use them with caution. The authors' tip, <b>Hill's Law</b>: simple and dumb can be better. Reader-writer locks sound clever, but they're complex, and complex can mean slow, often no faster than a plain fast lock. Mark Hill found simple direct-mapped caches beat fancier set-associative designs, and summed it up as "big and dumb is better".</p>
+
+<h2 id="c31-dine-s">The dining philosophers</h2>
+<p class="sub">Famous, fun, of little practical use.</p>
+<p>Dijkstra's famous problem: five philosophers around a table, with one fork between each pair. Each philosopher alternates between thinking and eating, and eating needs both adjacent forks. Write <code>getforks()</code> and <code>putforks()</code> so there's no deadlock, no one starves, and as many as possible eat at once. It may come up in an interview. If it helps you get the job, the authors suggest a thank-you note to your OS professor, or stock options.</p>
+<p>With a semaphore per fork (initial value 1), each philosopher grabbing the left fork then the right <b>deadlocks</b> if all five pick up their left fork at once: everyone holds one fork and waits for another. Dijkstra's fix: let <b>philosopher 4 take the right fork first</b>. That breaks the cycle of waiting.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Fork order"><button class="btn" data-c31d="naive" aria-pressed="true">Everyone: left, then right</button><button class="btn" data-c31d="fix" aria-pressed="false">Philosopher 4: right first</button></span>
+<button class="btn" id="c31-worst">Worst-case schedule</button><button class="btn" id="c31-rand">Random schedule</button><button class="btn" id="c31-dreset">Reset</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c31-dine" role="img" aria-label="Five philosophers around a table with five forks between them, showing which forks each holds and whether each is thinking, waiting or eating, plus counts of meals eaten and whether the table is deadlocked"></svg></div>
+<p class="log" id="c31-dlog" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> The worst-case schedule has every philosopher take one fork before anyone takes a second. With everyone left-first, the table freezes. With philosopher 4 reversed, someone always gets two forks. The random schedule runs 200 seeded steps and counts meals.</figcaption>
+</figure>
+<p>Other puzzles, such as the cigarette smokers and the sleeping barber, are mostly excuses to practise concurrent thinking. Downey's free <i>Little Book of Semaphores</i> collects many of them.</p>
+
+<h2 id="c31-zem-s">How to implement semaphores</h2>
+<p class="sub">Zemaphores from one lock, one condition variable and a value.</p>
+<p>The book builds "Zemaphores" from a lock, a condition variable and an integer. Wait locks, loops waiting on the CV while the value is 0 or less, decrements, and unlocks. Post locks, increments, signals and unlocks. Unlike Dijkstra's semaphores, the value never goes negative, so it doesn't count waiters; Linux behaves the same way, and this is easier to implement. The reverse, building condition variables from semaphores, is much trickier: experienced programmers attempting it on Windows produced many bugs. The authors' tip, quoting Lampson: be careful with generalization. Semaphores generalize locks and condition variables, but given how hard it is to build a condition variable from them, the generalization may be less general than it seems. Still, some programmers use semaphores exclusively for their simplicity and power.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>A semaphore is an integer: sem_wait decrements and sleeps if negative; sem_post increments and wakes one waiter.</li>
+<li>The initial value decides the role: 1 for a lock (binary semaphore), 0 for ordering and joins, N to count resources.</li>
+<li>Bounded buffer: empty = MAX, full = 0, plus a mutex taken inside the empty and full waits. Taking it outside deadlocks.</li>
+<li>Reader-writer locks: the first reader takes the write lock and the last releases it; readers can starve writers, and simple locks are often faster (Hill's Law).</li>
+<li>Dining philosophers: all-left-first deadlocks; reversing one philosopher's order breaks the cycle.</li>
+<li>Semaphores are easy to build from a lock and a CV; CVs from semaphores are surprisingly hard.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../common-concurrency-problems/">Chapter 32: Common concurrency problems</a>: atomicity and order violations, and deadlock.</p>
+<footer class="chapter-source">A standalone summary of Chapter 31 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figures 2 and 5 are interactive.</footer>

@@ -1,0 +1,92 @@
+<header class="reading-title">
+<p class="kick">Part II · Concurrency · Chapter 30 of 50</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 30</span>Condition variables</h1>
+<p class="lead">Locks aren't enough. Threads often need to <b>wait until some condition is true</b>: a parent waiting for a child to finish, a consumer waiting for data. Spinning on a shared flag wastes CPU and can be wrong. A <b>condition variable</b> is an explicit queue that threads sleep on, woken when another thread changes the state. Through the classic <b>producer/consumer</b> (bounded-buffer) problem, this chapter derives the rules for using one: keep a state variable, hold the lock, re-check in a while loop, use separate condition variables for different conditions, and broadcast when you can't tell whom to wake.</p>
+<p class="meta">About 15 minutes to read · 6 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c30-cv" role="img" aria-label="A condition variable is a queue of sleeping threads: a thread holding the lock finds the condition false and calls wait, which atomically releases the lock and puts it on the queue; another thread changes the state under the lock and calls signal, which moves one sleeper to the ready state; the woken thread reacquires the lock before wait returns" viewBox="0 0 700 250"></svg></div>
+<figcaption><b>Figure 1.</b> What wait and signal do. Wait releases the mutex and sleeps <i>atomically</i>, so no wake-up can slip in between, and it reacquires the mutex before returning. Signal just moves one sleeper back to ready. It's a hint that the state changed, not a promise about what the state will be when the sleeper runs.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c30-def-s">Definition and routines</a>
+<a href="#c30-pc-s">Producer/consumer</a>
+<a href="#c30-try-s">Getting it right</a>
+<a href="#c30-final-s">The final solution</a>
+<a href="#c30-cover-s">Covering conditions</a>
+</nav>
+
+<h2 id="c30-def-s">Definition and routines</h2>
+<p class="sub">An explicit queue to wait on, and the join example.</p>
+<p>A parent creating a child and then waiting for it to finish could spin on a shared <code>done</code> flag, but that wastes CPU. The crux: <b>how should a thread wait for a condition?</b> Use a <b>condition variable</b>, an explicit queue of waiting threads. The idea goes back to Dijkstra's "private semaphores", and Hoare named it in his work on monitors. Its two operations are <code>wait(c, m)</code>, called with mutex m held, and <code>signal(c)</code>.</p>
+<p>The book's join: the child, on exit, locks, sets <code>done = 1</code>, signals and unlocks. The parent, in join, locks, waits <i>while</i> <code>done == 0</code>, then unlocks. If the parent runs first, it sleeps and is woken by the child. If the child runs first, it signals no one, and the parent sees <code>done == 1</code> and never sleeps. Two broken variants show why each piece matters:</p>
+<ul>
+<li><b>No state variable</b>: if the child runs first, its signal finds no sleeper and is lost; the parent then waits forever. The <code>done</code> variable records what the threads care about, and sleeping, waking and locking are all built around it.</li>
+<li><b>No lock</b>: the parent sees <code>done == 0</code>, is interrupted before it sleeps, and the child sets done and signals no one. The parent then sleeps forever.</li>
+</ul>
+<p>The authors' tip: <b>hold the lock while signalling</b>. It's not always strictly necessary, but it's always safe. Holding it while waiting isn't a tip at all; wait's semantics require it. Generalised: hold the lock for both and you'll be fine.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c30-join" role="img" aria-label="Join with a condition variable when the parent runs first: the parent locks, sees done is 0, and waits, releasing the lock; the child locks, sets done to 1, signals and unlocks; the parent wakes holding the lock, sees done is 1, unlocks and continues" viewBox="0 0 680 330"></svg></div>
+<figcaption><b>Figure 2.</b> Join, parent-first case. The lock and the <code>done</code> variable together make sure the child's signal can't fall into the gap between the parent's check and its sleep.</figcaption>
+</figure>
+
+<h2 id="c30-pc-s">The producer/consumer (bounded buffer) problem</h2>
+<p class="sub">Dijkstra's problem, which led to semaphores.</p>
+<p>Producers put items in a buffer; consumers take them out. A multithreaded web server's request queue works this way, as does a UNIX pipe: in <code>grep foo file.txt | wc -l</code>, grep produces lines into an in-kernel bounded buffer and wc consumes them. Dijkstra posed the problem, and it led him to invent the generalised semaphore. Start with a one-slot buffer. <code>put()</code> asserts the buffer is empty and fills it (count = 1); <code>get()</code> asserts it's full and empties it. Producers should only put when count is 0, consumers only get when it's 1. A lock alone can't enforce that, so add condition variables.</p>
+
+<h2 id="c30-try-s">Getting it right: two broken attempts</h2>
+<p class="sub">If becomes while; one condition variable becomes two.</p>
+<p>First attempt: one condition variable, one lock, and <code>if</code> checks. Each side locks, waits <i>if</i> the buffer isn't as it needs, does its put or get, signals, and unlocks. It works with one producer and one consumer. With two consumers it breaks. Consumer 1 sleeps on an empty buffer. The producer fills it and signals, making consumer 1 <i>ready</i>. But before consumer 1 runs, consumer 2 sneaks in and takes the item. Consumer 1 then returns from wait, doesn't re-check, and calls get on an empty buffer.</p>
+<p>The root cause: signalling only makes a thread runnable; by the time it runs, the state may have changed again. That's <b>Mesa semantics</b>, after the first system to build condition variables this way, and practically every system uses it. <b>Hoare semantics</b> runs the woken thread immediately, which gives a stronger guarantee but is harder to build. Under Mesa semantics the fix is simple: <b>change if to while</b>, so a woken thread re-checks with the lock held and sleeps again if needed.</p>
+<p>Second attempt: one condition variable with while loops. Still broken. Two consumers sleep, and the producer fills the buffer, wakes consumer 1, then sleeps itself because the buffer is full. Consumer 1 takes the item and signals, but the one condition variable has both consumer 2 and the producer on it, and it wakes <b>consumer 2</b>. Consumer 2 finds the buffer empty and sleeps. Now everyone is asleep. Signals must be directed: a consumer should wake producers, not other consumers.</p>
+<figure class="panel">
+<div class="ctl"><span class="grp-b" role="group" aria-label="Version"><button class="btn" data-c30v="1" aria-pressed="true">1 CV + if</button><button class="btn" data-c30v="2" aria-pressed="false">1 CV + while</button><button class="btn" data-c30v="3" aria-pressed="false">2 CVs + while</button></span>
+<button class="btn" id="c30-step">Step ▶</button><button class="btn" id="c30-all">Run to end</button><button class="btn" id="c30-reset">Reset</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c30-pc" role="img" aria-label="Two consumers and one producer stepping through their code under the chosen version: each thread's current line and state, the one-slot buffer, the lock holder, the queues of sleepers on each condition variable, and a log of events"></svg></div>
+<p class="log" id="c30-log" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> The book's two failure schedules, replayed on a simulator of the real code (Tc1, Tc2 = consumers, Tp = producer; lines c1–c6 and p1–p6). Version 1 reaches get on an empty buffer. Version 2 ends with all three threads asleep. Version 3 runs the same schedule and keeps going, because consumers only ever wake producers and vice versa.</figcaption>
+</figure>
+
+<h2 id="c30-final-s">The single-buffer solution, then the general one</h2>
+<p class="sub">Two condition variables, while loops, more slots.</p>
+<p>Use <b>two condition variables</b>: producers wait on <code>empty</code> and signal <code>fill</code>; consumers wait on <code>fill</code> and signal <code>empty</code>. A consumer can now never wake a consumer, nor a producer a producer. Finally, generalise the buffer to many slots, with fill and use indices and a count. A producer sleeps only when every slot is full, a consumer only when every slot is empty. One producer and one consumer then switch context less often, and several of each can work concurrently. That solves producer/consumer.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c30-ring" role="img" aria-label="A bounded buffer of eight slots used as a ring: three slots hold items between the use index and the fill index; producers put at fill and advance it, consumers take at use and advance it, both wrapping around"></svg></div>
+<figcaption><b>Figure 4.</b> The multi-slot bounded buffer. Producers wait on <code>empty</code> only when count equals the number of slots; consumers wait on <code>fill</code> only when count is 0.</figcaption>
+</figure>
+<p>The authors' tip: <b>use while, not if, for conditions</b>. A while loop is always correct; an if only might be, depending on signalling semantics. While loops also handle <b>spurious wake-ups</b>, where some implementations wake two threads for one signal.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c30-mesa" role="img" aria-label="Mesa versus Hoare semantics: under Mesa, signal makes the waiter ready, and another thread may run and change the state before the waiter runs, so it must re-check; under Hoare, the signaller hands the CPU straight to the waiter, which sees exactly the state that was signalled"></svg></div>
+<figcaption><b>Figure 5.</b> Mesa against Hoare semantics. Under Mesa, other threads can run between the signal and the waiter's return from wait, which is why the waiter must loop.</figcaption>
+</figure>
+
+<h2 id="c30-cover-s">Covering conditions</h2>
+<p class="sub">When you can't tell whom to wake, wake everyone.</p>
+<p>Lampson and Redell, the Mesa designers, hit this in a multithreaded memory allocator. Allocate waits until enough memory is free; free signals. With 0 bytes free, Ta asks for 100 bytes and Tb for 10, and both sleep. Then Tc frees 50 and signals, but which waiter wakes? If it's Ta, Ta still can't proceed and goes back to sleep, while Tb, who could have run, keeps sleeping. Their fix: <code>pthread_cond_broadcast()</code> wakes <i>all</i> waiters, and each re-checks. That's a <b>covering condition</b>: conservative, sure to wake whoever should be woken, at the cost of needless wake-ups. The producer/consumer problem could have been "fixed" this way too, but a better solution existed. The authors' warning: if your program only works when signals become broadcasts and you don't think it should need that, you probably have a bug.</p>
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c30-cover" role="img" aria-label="Covering condition: Ta waits for 100 bytes and Tb waits for 10 bytes; Tc frees 50; with signal, Ta may be woken, cannot proceed and sleeps again while Tb stays asleep; with broadcast, both wake, Tb proceeds and Ta goes back to sleep"></svg></div>
+<figcaption><b>Figure 6.</b> Signal against broadcast in the book's allocator example. With broadcast, Tb gets its 10 bytes; Ta wakes needlessly, re-checks and sleeps again.</figcaption>
+</figure>
+<p>Condition variables let threads sleep until program state is as they need it. They solve join, producer/consumer and covering-condition problems neatly. The authors joke that a more dramatic closing line would quote Orwell's <i>1984</i>.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>A condition variable is a queue to sleep on: wait(c, m) atomically releases m and sleeps, then reacquires m before returning; signal(c) wakes one sleeper.</li>
+<li>Always pair it with a state variable, and hold the lock when waiting and signalling.</li>
+<li>Mesa semantics: a woken thread must re-check, so always wait in a while loop (which also handles spurious wake-ups).</li>
+<li>Use separate condition variables for different conditions (empty and fill) so signals reach the right kind of thread.</li>
+<li>A multi-slot bounded buffer with two CVs and while loops solves producer/consumer.</li>
+<li>When the signaller can't know whom to wake, broadcast (a covering condition), accepting extra wake-ups.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../semaphores/">Chapter 31: Semaphores</a>: one primitive for both locking and waiting.</p>
+<footer class="chapter-source">A standalone summary of Chapter 30 of <i>Operating Systems: Three Easy Pieces</i> by Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau (version 0.90), written in new words with redrawn diagrams. Figure 3 simulates the book's code and replays its traces.</footer>
