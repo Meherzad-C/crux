@@ -1,0 +1,257 @@
+<header class="reading-title">
+<p class="kick">Down the stack · Chapter 3 of 8</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 3</span>The transport layer</h1>
+<p class="lead">The network layer moves datagrams between <b>hosts</b>, on a best-effort basis. The transport layer turns that into delivery between <b>processes</b>. <b>UDP</b> adds almost nothing beyond port numbers and a checksum. <b>TCP</b> builds a reliable, ordered byte stream on an unreliable network, using a toolkit this chapter assembles piece by piece: checksums, acknowledgments, sequence numbers, timers and sliding windows. It then tackles a second fundamental problem: <b>congestion control</b>, where each sender slows down for the common good without being told to.</p>
+<p class="meta">About 25 minutes to read · 8 figures, 6 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-mux" role="img" aria-label="Demultiplexing at a web server. Host C opens two connections to server B's port 80 from source ports 26145 and 7532; host A opens one from source port 26145. Server B keeps a separate socket for each, told apart by the full four-tuple of source address, source port, destination address and destination port"></svg></div>
+<figcaption><b>Figure 1.</b> One server port, many sockets. Every segment to the web server has destination port 80, so TCP tells connections apart by the full four-tuple. Hosts A and C may both pick source port 26145, but their IP addresses differ, so the server can still separate them.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c3-svc-s">Services</a>
+<a href="#c3-mux-s">Multiplexing</a>
+<a href="#c3-udp-s">UDP</a>
+<a href="#c3-rdt-s">Reliable transfer</a>
+<a href="#c3-pipe-s">Pipelining</a>
+<a href="#c3-tcp-s">TCP basics</a>
+<a href="#c3-rto-s">Timeouts</a>
+<a href="#c3-trel-s">TCP reliability</a>
+<a href="#c3-conn-s">Connections</a>
+<a href="#c3-cong-s">Congestion</a>
+<a href="#c3-tcpcc-s">TCP congestion control</a>
+<a href="#c3-fair-s">Fairness</a>
+<a href="#c3-quic-s">QUIC</a>
+</nav>
+
+<h2 id="c3-svc-s">Transport services: from hosts to processes</h2>
+<p class="sub">Logical communication between processes, implemented only at the edges.</p>
+<p>The transport layer gives processes <b>logical communication</b>: as far as applications can tell, their hosts are directly connected. Transport protocols run only in end systems. The sender splits application messages into chunks and adds a transport header to each, making a <b>segment</b>. The network layer wraps each segment in a <b>datagram</b>, and routers look only at the datagram's fields, never at the segment inside.</p>
+<p>The authors' analogy is two houses of cousins, a dozen kids each, one on each coast, who all write to each other weekly. Ann and Bill collect and hand out their households' letters; the postal service carries them between houses. So <b>processes</b> are the cousins, <b>hosts</b> are the houses, the <b>transport protocol</b> is Ann and Bill, and the <b>network protocol</b> is the postal service. Ann and Bill work only inside their homes. Their substitutes, Susan and Harvey, are sloppier and sometimes let the dog chew a letter: a different service model. Ann and Bill can't promise three-day delivery if the post doesn't. In the same way, transport can't add delay or bandwidth guarantees the network lacks. But it <b>can</b> add reliability, and encryption, on top of a network that offers neither.</p>
+<p>The Internet's network layer, <b>IP</b>, offers <b>best-effort</b> delivery with no guarantees of delivery, order or integrity. UDP extends it to process-to-process delivery (<b>multiplexing and demultiplexing</b>) and adds error checking, and that's all. TCP adds <b>reliable data transfer</b> and <b>congestion control</b>, which stops any one connection swamping the network and aims to give each connection an equal share of a congested link. UDP traffic is unregulated. (The book calls both TCP and UDP packets segments, keeping "datagram" for the network layer.)</p>
+
+<h2 id="c3-mux-s">Multiplexing and demultiplexing</h2>
+<p class="sub">Port numbers pick the socket; TCP needs all four addresses.</p>
+<p>A host might run a browser, a file transfer and two remote logins at once. Arriving data has to reach the right <b>socket</b>, the door into each process. <b>Demultiplexing</b> is delivering a segment's data to the correct socket. <b>Multiplexing</b> is gathering data from many sockets, adding headers and handing the segments down. In the house analogy, Bill demultiplexes by reading names on envelopes and Ann multiplexes by collecting letters. Every segment carries a 16-bit <b>source port</b> and <b>destination port</b> (0–65535). Ports 0–1023 are <b>well-known</b> and reserved: HTTP is 80, FTP 21. Clients usually let the OS pick a free port from 1024 to 65535; servers bind a specific one.</p>
+<ul>
+<li><b>UDP</b> sockets are identified by a two-tuple: destination IP address and destination port. Segments from different senders to the same port land in the <b>same socket</b>. The source port serves as a return address: a UDP server replies to it.</li>
+<li><b>TCP</b> sockets are identified by a four-tuple: source IP, source port, destination IP, destination port. A server listens on a welcoming socket, say port 12000. Each connection request, a segment with a special bit set, creates a new connection socket keyed by all four values. So segments with different sources go to <b>different sockets</b>, even though they share destination port 80 (Figure 1).</li>
+</ul>
+<p>A web server may spawn a process or a thread per connection. With non-persistent HTTP, it creates and destroys a socket for every request, which can hurt a busy server. Open ports also reveal which applications are running. Port scanners such as <b>nmap</b> probe them, which is useful to administrators and to attackers looking for a known flaw. The Slammer worm, for instance, exploited a database server listening on UDP port 1434.</p>
+
+<h2 id="c3-udp-s">UDP: connectionless transport</h2>
+<p class="sub">Ports, length, checksum: as little as a transport protocol can do.</p>
+<p>UDP (RFC 768) attaches port numbers and two small fields, then hands the segment to IP. There is no handshake, so it is <b>connectionless</b>. DNS is the classic user: send a query, and if no reply comes, retry or ask another server. Why choose UDP over reliable TCP?</p>
+<ul>
+<li><b>Finer control over what is sent and when.</b> UDP sends immediately. TCP may throttle under congestion and keeps resending until acknowledged, which suits real-time applications badly.</li>
+<li><b>No connection setup</b>, the main reason DNS uses UDP. Google's <b>QUIC</b> runs over UDP partly for this reason.</li>
+<li><b>No connection state</b>, so a server can handle more clients.</li>
+<li><b>Smaller headers</b>: 8 bytes against TCP's 20.</li>
+</ul>
+<p>So network management (SNMP) and DNS use UDP, HTTP/3 runs over QUIC over UDP, and multimedia often uses UDP. The danger is that UDP has no congestion control. If everyone streamed high-rate video over UDP, routers would overflow and the losses would make TCP senders back off and be crowded out. Applications can build reliability on top of UDP themselves, as QUIC does, but it's a lot of debugging.</p>
+<p>The UDP header has four 2-byte fields: source port, destination port, <b>length</b> (header plus data, since data sizes vary) and <b>checksum</b>. The checksum is the <b>1s complement of the sum</b> of all 16-bit words, with any carry out of the top bit wrapped around to the bottom. The receiver adds all the words including the checksum. Without errors, the result is all 1s.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Word 1 <input type="text" id="c3-w1" value="0110011001100000" maxlength="16" size="18" spellcheck="false"></label>
+<label>Word 2 <input type="text" id="c3-w2" value="0101010101010101" maxlength="16" size="18" spellcheck="false"></label>
+<label>Word 3 <input type="text" id="c3-w3" value="1000111100001100" maxlength="16" size="18" spellcheck="false"></label>
+<div class="grp-b"><button class="btn" id="c3-flip" aria-pressed="false">Flip a bit in transit</button><button class="btn" id="c3-book">Book's words</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-csum" role="img" aria-label="The UDP checksum worked bit by bit: the three 16-bit words, their running sum with the wrapped-around carry, the ones complement that becomes the checksum, and the receiver's check, which is all ones if nothing changed"></svg></div>
+<p class="log" id="c3-clog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> The Internet checksum, live. The book's three words sum (with wraparound) to 0100101011000010, so the checksum is its complement, 1011010100111101. Flip a bit in transit and the receiver's sum is no longer all 1s.</figcaption>
+</figure>
+
+<p>Why check at all when many links (Ethernet, for one) already do? Not every link checks, and bits can be corrupted inside a router's memory. That's the <b>end-to-end principle</b>: a function that must be done end to end anyway may be redundant or of little value lower down. UDP detects errors but doesn't fix them. It drops the damaged segment or passes it up with a warning.</p>
+
+<h2 id="c3-rdt-s">Principles of reliable data transfer</h2>
+<p class="sub">Build it up one failure at a time: rdt1.0 to rdt3.0.</p>
+<p>Reliable transfer is a contender for the top problem in networking, and it recurs at the link, transport and application layers. The goal is to give the layer above a <b>reliable channel</b>, one where no bits flip, nothing is lost and everything arrives in order, on top of an unreliable one. The authors build a protocol, named <b>rdt</b> because "the first step in developing any protocol is to choose a good name", against ever-worse channels. Each version is described as a pair of <b>finite-state machines</b> (FSMs), one for the sender and one for the receiver. Data flows one way, but control packets flow back, and the channel is assumed not to reorder.</p>
+<ul>
+<li><b>rdt1.0, a perfect channel.</b> The sender just sends and the receiver just delivers. No feedback is needed.</li>
+<li><b>rdt2.0, bit errors.</b> Think of dictating a message by phone: the listener says "OK" or "please repeat that". Protocols that retransmit on request are called <b>ARQ</b> (Automatic Repeat reQuest). They need <b>error detection</b> (a checksum), <b>receiver feedback</b> (positive <b>ACKs</b> and negative <b>NAKs</b>) and <b>retransmission</b>. The sender waits for an ACK or NAK before sending anything new, so it is <b>stop-and-wait</b>.</li>
+<li><b>The fatal flaw: garbled ACKs.</b> If an ACK or NAK is corrupted, the sender can't tell what happened. Asking "what did you say?" leads to endless regress. Strong error-correcting codes work only if nothing is ever lost. Simply resending creates duplicates the receiver can't recognise. The fix, used almost everywhere including TCP: a <b>sequence number</b> on each data packet. For stop-and-wait, one bit (0 or 1) is enough. That's <b>rdt2.1</b>.</li>
+<li><b>rdt2.2, no NAKs.</b> Instead of a NAK, the receiver re-ACKs the last good packet, naming its sequence number. A <b>duplicate ACK</b> tells the sender that the next packet failed.</li>
+<li><b>rdt3.0, loss as well as errors.</b> Put the burden on the sender. If no ACK comes within a chosen time, retransmit. The sender can't know whether the data was lost, the ACK was lost, or either was just slow, but the action is the same in every case. Premature timeouts create duplicates, which sequence numbers already handle. A <b>countdown timer</b> must be started on each send, handled on expiry, and stopped. Because sequence numbers alternate 0, 1, 0, rdt3.0 is the <b>alternating-bit protocol</b>.</li>
+</ul>
+<p>Those are the essential tools: checksums, sequence numbers, timers, positive and negative acknowledgments, and windows (next). If a channel can reorder packets, old copies can resurface carrying reused sequence numbers. TCP avoids that by assuming packets live at most about three minutes in the network.</p>
+
+<h2 id="c3-pipe-s">Pipelining: Go-Back-N and selective repeat</h2>
+<p class="sub">Stop-and-wait wastes almost the whole pipe; keep many packets in flight.</p>
+<p>rdt3.0 works, but it is slow. Put two hosts on opposite coasts, with RTT = 30 ms, a 1 Gbps link and 1,000-byte packets. Transmitting a packet takes L/R = 8 µs, and then the sender idles until the ACK returns at 30.008 ms. Sender utilisation is 0.008 / 30.008 = <b>0.00027</b>, an effective 267 kbps on a gigabit link. The authors picture the network manager who paid a fortune for the link. The cure is <b>pipelining</b>: let several unacknowledged packets be in flight. Three in flight triple utilisation. Pipelining needs more sequence numbers and buffering, and a strategy for recovering from errors.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Packets in flight <input type="range" id="c3-un" min="0" max="13" value="0"> <output id="c3-unv">1</output></label>
+<label>RTT <input type="range" id="c3-ur" min="1" max="200" value="30"> <output id="c3-urv">30 ms</output></label>
+<div class="grp-b"><button class="btn" id="c3-ubook" aria-pressed="true">Book's example</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-util" role="img" aria-label="One round-trip cycle drawn to scale: the time the sender spends transmitting packets as a red bar against the whole cycle from first bit sent to first acknowledgment back, with the resulting utilisation and throughput on a 1 gigabit per second link"></svg></div>
+<p class="log" id="c3-ulog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Utilisation = N·(L/R) ÷ (RTT + L/R) on a 1 Gbps link with 1,000-byte packets. Stop-and-wait (N = 1) keeps the sender busy 0.027% of the time. It takes about 3,750 packets in flight to fill this coast-to-coast pipe.</figcaption>
+</figure>
+
+<p><b>Go-Back-N (GBN).</b> The sender may have at most N unacknowledged packets. Picture the sequence numbers as a line cut into four zones: acknowledged; sent but not yet acknowledged (from <span class="mono">base</span>); usable if data arrives (up to base + N − 1); and not yet usable. As ACKs arrive, the window of size N slides forward, so this is a <b>sliding-window protocol</b>. (Flow and congestion control are reasons to cap N.) Sequence numbers live in a k-bit field, so they run modulo 2<sup>k</sup>. TCP's field is 32 bits and counts bytes. GBN's rules:</p>
+<ul>
+<li>ACKs are <b>cumulative</b>: "ACK n" means everything up to n arrived.</li>
+<li>There is <b>one timer</b>, for the oldest unacknowledged packet. On timeout, resend <b>every</b> sent but unacknowledged packet. That's where the name comes from.</li>
+<li>The receiver accepts only the next in-order packet. It <b>discards</b> anything out of order and re-ACKs the last in-order one. This wastes good packets, but the receiver needs to remember only one number, the next sequence number it expects.</li>
+</ul>
+<p><b>Selective repeat (SR).</b> With large windows and bandwidth-delay products, one error makes GBN resend a whole window, like repeating 1,000 words because one was garbled. SR resends only the packets it suspects were lost. The receiver ACKs each correct packet <b>individually</b>, <b>buffers</b> out-of-order ones, and delivers a run once the gap fills. Each packet needs its own logical timer. The receiver must also re-ACK packets just below its window, or the sender's window could stall forever. Sender and receiver windows don't always line up. With too few sequence numbers that becomes fatal. Take sequence numbers 0–3 and a window of 3: the receiver can't tell a retransmitted old packet 0 from a brand-new packet 0. The window must be at most <b>half the sequence-number space</b>.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Protocol"><button class="btn" data-pr="gbn" aria-pressed="true">Go-Back-N</button><button class="btn" data-pr="sr" aria-pressed="false">Selective repeat</button></div>
+<label>Lost on first try <select id="c3-gl" class="btn"><option value="-1">nothing</option><option value="1">packet 1</option><option value="2" selected>packet 2</option><option value="3">packet 3</option><option value="5">packet 5</option></select></label>
+<div class="grp-b"><button class="btn" id="c3-gstep">Next tick</button><button class="btn" id="c3-gend">Run to end</button><button class="btn" id="c3-greset">Reset</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-gbn" role="img" aria-label="Sliding-window simulator with ten packets and a window of four. Top row: the sender's sequence numbers coloured as acknowledged, in flight or not yet sent, with the window outlined. Bottom row: the receiver's view, delivered, buffered or expected. Below, the latest events"></svg></div>
+<p class="log" id="c3-glog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> The book's scenario: window of 4, packet 2 lost. Packets take 2 ticks each way and the timeout is 6 ticks. Go-Back-N discards packets 3–5 at the receiver and resends 2–5 on timeout. Selective repeat buffers 3–5 and resends only 2. Compare the transmission counts at the end.</figcaption>
+</figure>
+
+<h2 id="c3-tcp-s">TCP: the connection and the segment</h2>
+<p class="sub">Point-to-point, full-duplex, with state only at the two ends.</p>
+<p>TCP (RFCs 793, 1122, 2018, 5681, 7323) is <b>connection-oriented</b>. The two ends first exchange three segments, the <b>three-way handshake</b>, and set up state. The "connection" isn't a circuit: routers are oblivious to it and see only datagrams. It is <b>full-duplex</b> and strictly <b>point-to-point</b>. There is no multicast: two's company, three's a crowd. (Cerf and Kahn designed TCP/IP in 1974, before PCs, Ethernet or the Web. They won the 2004 Turing Award for it.)</p>
+<p>The application writes a byte stream into the <b>send buffer</b>. TCP grabs chunks at its own convenience, up to the <b>maximum segment size</b> (MSS). The MSS is set so that a segment plus 40 bytes of TCP/IP headers fits the link's largest frame, the <b>MTU</b>. Ethernet's MTU is 1,500 bytes, so an MSS of 1,460 is typical. Received data goes into a <b>receive buffer</b>, from which the application reads.</p>
+<p>The <b>segment header</b> is usually 20 bytes:</p>
+<ul>
+<li>Source and destination ports, and a checksum.</li>
+<li>A 32-bit <b>sequence number</b> and a 32-bit <b>acknowledgment number</b>.</li>
+<li>A 16-bit <b>receive window</b>, for flow control.</li>
+<li>A header length, and options such as MSS negotiation, window scaling and timestamps.</li>
+<li>Flag bits: ACK, SYN, FIN and RST for setup and teardown; CWR and ECE for congestion notification; PSH and URG, which are rarely used.</li>
+</ul>
+<p>TCP numbers <b>bytes, not segments</b>. A 500,000-byte file sent in 1,000-byte segments gets sequence numbers 0, 1,000, 2,000 and so on, each the number of the segment's first byte. The <b>acknowledgment number</b> is the number of the <b>next byte expected</b>. If A has bytes 0–535 and 900–1,000 from B, it still acknowledges 536. TCP's ACKs are <b>cumulative</b>. What to do with out-of-order bytes is left to implementers, and in practice they are kept. Both sides pick <b>random initial sequence numbers</b>, so stray segments from an old connection aren't mistaken for new ones.</p>
+<p>The book's Telnet example: the client starts at sequence 42 and the server at 79. The user types "C". The client sends Seq=42, ACK=79 carrying "C". The server echoes with Seq=79, ACK=43: its ACK rides <b>piggybacked</b> on its own data. The client replies with Seq=43, ACK=80 and no data.</p>
+
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-hs" role="img" aria-label="Sequence diagram of a TCP connection's life between client and server: the SYN, SYNACK, ACK handshake; the Telnet exchange of the letter C with sequence numbers 42 and 79; and the FIN, ACK, FIN, ACK teardown. Each side's TCP states are written beside its lane"></svg></div>
+<figcaption><b>Figure 5.</b> A connection's whole life. Each side's initial sequence number is acknowledged as ISN + 1. The Telnet data shows that the ACK number is always the next byte expected. After the last ACK, the client waits in TIME_WAIT in case that ACK is lost.</figcaption>
+</figure>
+
+<h2 id="c3-rto-s">Estimating the round-trip time and the timeout</h2>
+<p class="sub">Smooth the samples, measure their spread, add a safety margin.</p>
+<p>The timeout must exceed the RTT, or TCP retransmits needlessly, but not by too much, or recovery is slow. TCP measures <b>SampleRTT</b> for one unacknowledged segment at a time, roughly once per RTT, and never for a retransmitted segment. Samples jump around with congestion and host load, so TCP keeps two <b>exponentially weighted moving averages</b> (EWMA), which favour recent samples:</p>
+<ul>
+<li><b>EstimatedRTT</b> = (1 − α)·EstimatedRTT + α·SampleRTT, with α = 1/8.</li>
+<li><b>DevRTT</b> = (1 − β)·DevRTT + β·|SampleRTT − EstimatedRTT|, with β = 1/4. It is small when samples are steady and large when they swing.</li>
+<li><b>TimeoutInterval</b> = EstimatedRTT + 4·DevRTT. It starts at 1 second and doubles after each timeout.</li>
+</ul>
+
+<figure class="panel">
+<div class="ctl"><label>α (weight of each new sample) <input type="range" id="c3-ra" min="1" max="50" value="12"> <output id="c3-rav">0.125</output></label>
+<label>β <input type="range" id="c3-rb" min="5" max="75" value="25"> <output id="c3-rbv">0.25</output></label>
+<div class="grp-b"><button class="btn" id="c3-rjump" aria-pressed="false">Add a congestion spike</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-rtt" role="img" aria-label="Line chart over 60 segments of noisy sample RTTs as dots, the smoother EstimatedRTT line, and the TimeoutInterval line above it, which widens when samples vary more"></svg></div>
+<p class="log" id="c3-rlog" aria-live="polite"></p>
+<figcaption><b>Figure 6.</b> How TCP smooths noisy RTT samples (a synthetic trace shaped like the book's UMass-to-France measurement). A larger α tracks changes faster but jitters more. The timeout stays above nearly every sample because it adds four times the measured deviation.</figcaption>
+</figure>
+
+<h2 id="c3-trel-s">TCP's reliable data transfer and flow control</h2>
+<p class="sub">One timer, cumulative ACKs, fast retransmit on three duplicate ACKs.</p>
+<p>TCP's sender handles three events. When <b>data arrives from above</b>, it sends a segment and starts the single timer if it isn't running. On a <b>timeout</b>, it resends the oldest unacknowledged segment and restarts the timer. When an <b>ACK y arrives</b> with y &gt; SendBase, it advances SendBase and restarts the timer if anything is still outstanding. Three scenarios show the subtleties:</p>
+<ul>
+<li><b>Lost ACK.</b> The ACK is lost and the segment is resent. The receiver sees a duplicate sequence number and discards the bytes.</li>
+<li><b>Two segments, both ACKs late.</b> Two segments go out (Seq=92 with 8 bytes, Seq=100 with 20) and both ACKs are delayed. Only the first is resent, and if ACK 120 arrives before the new timeout, the second never is.</li>
+<li><b>ACK 100 lost, ACK 120 arrives.</b> The cumulative ACK covers both segments, so nothing is resent.</li>
+</ul>
+<p>After a timeout, TCP <b>doubles</b> the interval rather than recomputing it, a mild form of congestion control: timeouts usually mean congestion, so persistent retransmitting would make it worse.</p>
+<p>Timeouts are slow, so TCP also uses <b>duplicate ACKs</b>. Its receiver policy (RFC 5681):</p>
+<ul>
+<li>For an in-order arrival, delay the ACK up to 500 ms in case another segment follows.</li>
+<li>For two in-order segments, send one cumulative ACK.</li>
+<li>For an out-of-order arrival, immediately re-ACK the next byte expected, a duplicate ACK.</li>
+<li>For a segment that fills a gap, ACK immediately.</li>
+</ul>
+<p>Three duplicate ACKs strongly suggest that the following segment was lost, so the sender does a <b>fast retransmit</b> before its timer expires.</p>
+<p>Is TCP Go-Back-N or selective repeat? It is a <b>hybrid</b>. Like GBN, it keeps only SendBase and NextSeqNum and uses cumulative ACKs. But it buffers out-of-order segments and resends at most the one missing segment. With the <b>selective acknowledgment</b> (SACK) option it looks a lot like SR.</p>
+<p><b>Flow control</b> is speed-matching: it stops a fast sender overflowing a slow reader's receive buffer. This is different from congestion control, which throttles the sender for the network's sake. The receiver advertises <b>rwnd</b> = RcvBuffer − (LastByteRcvd − LastByteRead), the free buffer space, in every segment. The sender keeps LastByteSent − LastByteAcked ≤ rwnd. If rwnd falls to 0 and the receiver has nothing to send, the sender would never hear that space had opened. So it keeps sending one-byte probe segments, whose ACKs eventually carry a non-zero window. UDP has no flow control: a slow reader's socket buffer simply overflows.</p>
+
+<h2 id="c3-conn-s">Connection management</h2>
+<p class="sub">SYN, SYNACK, ACK to open; FIN and ACK in each direction to close.</p>
+<p>Opening a connection (Figure 5):</p>
+<ol>
+<li>The client sends a <b>SYN</b> segment with no data, carrying a random <b>client_isn</b>.</li>
+<li>The server allocates buffers and variables and replies with a <b>SYNACK</b>: the SYN bit set, ACK = client_isn + 1, and its own server_isn.</li>
+<li>The client allocates its resources and sends an ACK of server_isn + 1, which may already carry data.</li>
+</ol>
+<p>The authors note that rock climbers and belayers use the same three-way exchange before a climb. Either side may close. A segment with the <b>FIN</b> bit is acknowledged, then the other side sends its own FIN, which is acknowledged too. The client passes through SYN_SENT, ESTABLISHED, FIN_WAIT_1, FIN_WAIT_2 and <b>TIME_WAIT</b>, typically 30 s to 2 minutes, so it can resend a lost final ACK, before releasing its port. A SYN to a port with no listener gets an <b>RST</b> (reset) segment. A UDP packet to a closed port gets an ICMP message.</p>
+<p><b>SYN floods</b> exploit the handshake. Attackers send many SYNs and never complete step 3, tying up the server's half-open connections until legitimate clients are refused. The defence is <b>SYN cookies</b>. The server allocates nothing. Its initial sequence number is a secret hash of the SYN's addresses and ports. A genuine client's ACK carries that number plus one, which the server can recompute and check, and only then does it create the connection. Port scanners use the same machinery. nmap sends a SYN: a SYNACK means the port is open, an RST means it is closed but not firewalled, and silence suggests a firewall.</p>
+
+<h2 id="c3-cong-s">Principles of congestion control</h2>
+<p class="sub">Retransmission treats the symptom; throttling treats the cause.</p>
+<p>Loss usually comes from overflowing router buffers. Retransmission repairs the loss but not the cause, which is too many sources sending too fast. Three scenarios show what congestion costs:</p>
+<ol>
+<li><b>Two senders, one router, infinite buffers.</b> Each connection's throughput caps at R/2, but delay grows without bound as the sending rate approaches R/2. <b>Cost: huge queuing delays</b> near capacity.</li>
+<li><b>Finite buffers, reliable senders.</b> Now the <b>offered load</b> λ′<sub>in</sub> (original data plus retransmissions) exceeds the original rate λ<sub>in</sub>. If the sender retransmits only truly lost packets, an offered load of R/2 delivers just R/3 of useful data. If timeouts are premature and each packet is forwarded twice, throughput tends to R/4. <b>Costs: retransmissions, and unneeded duplicates</b> that use link capacity.</li>
+<li><b>Four senders on overlapping two-hop paths.</b> As load grows, traffic arriving from one hop crowds out traffic arriving from another at the second router. A–C throughput eventually falls to <b>zero</b>, a <b>congestion collapse</b>. <b>Cost: wasted upstream work</b>. Every link that carried a packet that is later dropped did useless work.</li>
+</ol>
+<p>There are two broad approaches. In <b>end-to-end</b> congestion control, the network gives no explicit help, and hosts infer congestion from loss and delay. Classic TCP works this way. In <b>network-assisted</b> congestion control, routers give feedback: a single congestion bit (IBM SNA, DECnet, ATM), or an explicit rate (ATM ABR). Feedback can come straight back as a <b>choke packet</b>, or more commonly as a mark on a passing packet that the receiver reports to the sender, which takes a full round trip.</p>
+
+<h2 id="c3-tcpcc-s">TCP congestion control</h2>
+<p class="sub">Probe for bandwidth with ACKs as the clock; back off on loss.</p>
+<p>Each TCP sender keeps a <b>congestion window</b>, <b>cwnd</b>. Unacknowledged data must stay at or below min(cwnd, rwnd), so the rate is roughly <b>cwnd/RTT</b>. A <b>loss event</b>, either a timeout or three duplicate ACKs, signals congestion. Arriving ACKs signal that all is well and trigger increases, so TCP is <b>self-clocking</b>: slow ACKs mean slow growth. The guiding idea is <b>bandwidth probing</b>, like a child who asks for more and more treats until told "No!", backs off a little, then starts asking again. No coordination is needed; each sender acts on local signals. Van Jacobson's algorithm (1988), written after real Internet congestion collapses, has three parts:</p>
+<ul>
+<li><b>Slow start.</b> cwnd starts at 1 MSS (with MSS = 500 bytes and RTT = 200 ms, that's only about 20 kbps) and grows by 1 MSS per ACK, which <b>doubles</b> it every RTT. Despite the name, this is fast growth. A timeout resets cwnd to 1 and sets <b>ssthresh</b> = cwnd/2. When cwnd reaches ssthresh, TCP switches to congestion avoidance. Three duplicate ACKs trigger fast retransmit and fast recovery.</li>
+<li><b>Congestion avoidance.</b> Grow cwnd by just <b>1 MSS per RTT</b>, for example by MSS·(MSS/cwnd) per ACK. A timeout does the same as in slow start. Three duplicate ACKs are less alarming, since data is still getting through, so ssthresh = cwnd/2, cwnd = ssthresh + 3 MSS, and TCP enters fast recovery.</li>
+<li><b>Fast recovery</b> (recommended, not required): add 1 MSS for each further duplicate ACK. When the missing segment is finally ACKed, deflate cwnd and resume congestion avoidance.</li>
+</ul>
+<p><b>TCP Tahoe</b>, the early version, dropped to 1 MSS on <i>any</i> loss. <b>TCP Reno</b> added fast recovery. Ignoring slow start, Reno is <b>additive-increase, multiplicative-decrease</b> (AIMD): +1 MSS per RTT, halve on loss. The result is the familiar <b>sawtooth</b>. Theory later showed that AIMD amounts to a distributed optimisation of network performance.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Loss signal"><button class="btn" data-lt="dup" aria-pressed="true">Loss by 3 duplicate ACKs</button><button class="btn" data-lt="to" aria-pressed="false">Loss by timeout</button></div>
+<label>Loss in round <input type="range" id="c3-cl" min="5" max="12" value="8"> <output id="c3-clv">8</output></label>
+<div class="grp-b"><button class="btn" id="c3-cbook" aria-pressed="true">Book's example</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-cwnd" role="img" aria-label="Congestion window in segments over 16 transmission rounds for TCP Tahoe and TCP Reno, starting with slow start up to a threshold of 8, then linear growth, then a loss: Tahoe falls to 1 and slow-starts again, while Reno with three duplicate ACKs halves and continues linearly"></svg></div>
+<p class="log" id="c3-cwlog" aria-live="polite"></p>
+<figcaption><b>Figure 7.</b> The book's cwnd trace. Slow start doubles cwnd each round up to ssthresh = 8, then it grows by one per round. A triple duplicate ACK at cwnd = 12 sets ssthresh to 6. Reno continues from 9 (6 + 3); Tahoe restarts from 1. On a timeout both restart from 1.</figcaption>
+</figure>
+
+<p><b>Average throughput.</b> If loss strikes whenever the window reaches W and the RTT is steady, Reno's rate swings linearly between W/(2·RTT) and W/RTT, so it averages <b>0.75·W/RTT</b>.</p>
+<p><b>TCP CUBIC</b> asks whether halving and then crawling back is too cautious. Let W<sub>max</sub> be the window at the last loss and K the time at which CUBIC expects to regain it. CUBIC grows the window as a <b>cubic function</b> of the time to K: fast when far below W<sub>max</sub>, gentle near it, then fast again beyond it if the bottleneck has freed up. It changes only congestion avoidance, so slow start and fast recovery stay the same. It keeps the flow just below the congestion point for longer and gets more throughput. CUBIC is the Linux default, and about half of the top 5,000 web servers ran it in 2014.</p>
+<p><b>Explicit Congestion Notification</b> (ECN, RFC 3168) is the Internet's network-assisted option. Two bits in the IP header let a congested router mark a datagram, ideally <i>before</i> loss. The receiver echoes the mark by setting the <b>ECE</b> bit in its ACK. The sender halves cwnd as if a loss had been detected by fast retransmit, and sets <b>CWR</b> in its next segment. DCCP, DCTCP and DCQCN use ECN too. <b>Delay-based</b> control detects congestion from rising RTTs. <b>TCP Vegas</b> compares actual throughput with cwnd/RTT<sub>min</sub> and backs off when it falls short, aiming to keep the bottleneck busy without letting queues build. Google's <b>BBR</b> builds on that idea and replaced CUBIC on its private B4 network in 2016.</p>
+
+<h2 id="c3-fair-s">Fairness</h2>
+<p class="sub">AIMD pulls competing connections towards equal shares.</p>
+<p>Congestion control is <b>fair</b> if K connections through a bottleneck of rate R each average R/K. Chiu and Jain's argument uses two connections with equal MSS and RTT. Plot their throughputs as a point. Additive increase moves it along a 45° line; multiplicative decrease pulls it halfway towards the origin. Each cycle shrinks the gap between the two, so the point converges on the <b>equal-share line</b> wherever it starts.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Connection 1 starts at <input type="range" id="c3-f1" min="0" max="90" value="70"> <output id="c3-f1v">70% of R</output></label>
+<label>Connection 2 starts at <input type="range" id="c3-f2" min="0" max="90" value="10"> <output id="c3-f2v">10% of R</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-fair" role="img" aria-label="Phase plot of connection 1's throughput against connection 2's, both from 0 to R, with the full-utilisation line and the equal-share diagonal. The AIMD path climbs at 45 degrees until the sum exceeds R, halves towards the origin, and repeats, closing in on the equal-share line"></svg></div>
+<p class="log" id="c3-flog" aria-live="polite"></p>
+<figcaption><b>Figure 8.</b> Why AIMD is fair. Additive increase keeps the gap between the two connections constant; multiplicative decrease halves it. After a few losses, both oscillate along the equal-share line.</figcaption>
+</figure>
+
+<p>Reality is less tidy. Connections with <b>shorter RTTs</b> open their windows faster and grab more bandwidth. <b>UDP</b> applications don't back off at all and can crowd TCP out. And nothing stops an application opening <b>parallel connections</b>. On a link shared by nine single-connection applications, a newcomer with one connection gets R/10, but with 11 connections it gets more than R/2.</p>
+
+<h2 id="c3-quic-s">Evolving transport: QUIC</h2>
+<p class="sub">When neither TCP nor UDP fits, build a transport in the application.</p>
+<p>There are now many TCPs: CUBIC, DCTCP, CTCP, BBR, and variants for wireless links, long fat pipes and data centres. Perhaps all they share is the segment format and a duty to compete fairly. Applications that want something different can build their own protocol at the application layer. <b>QUIC</b> (over 7% of Internet traffic, in Chrome, YouTube and Google Search) runs over UDP beneath a slimmed HTTP/2, which becomes HTTP/3:</p>
+<ul>
+<li><b>Connection-oriented and secure.</b> It combines the connection and encryption handshakes, so setup takes fewer RTTs than TCP followed by TLS. Every packet is encrypted.</li>
+<li><b>Streams.</b> Many reliable, ordered streams share one connection, for example one per web object. The idea comes from the earlier SCTP.</li>
+<li><b>Per-stream reliability with TCP-friendly congestion control</b>, based on NewReno. A lost UDP segment stalls only the streams it carried, which ends the head-of-line blocking of HTTP/1.1 over one TCP connection.</li>
+</ul>
+<p>Because QUIC lives in the application, it can change on application-update timescales rather than waiting for operating systems.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Transport extends host-to-host delivery to processes. UDP demultiplexes on (destination IP, port); TCP on the full four-tuple.</li>
+<li>UDP is ports, length and a ones-complement checksum: no handshake, no state, an 8-byte header, no congestion control.</li>
+<li>Reliability comes from checksums, sequence numbers, ACKs, timers and windows. Stop-and-wait wastes the pipe (0.00027 utilisation coast to coast at 1 Gbps), so pipeline with Go-Back-N or selective repeat (window ≤ half the sequence space).</li>
+<li>TCP numbers bytes, ACKs the next byte expected (cumulatively), uses one timer with TimeoutInterval = EstimatedRTT + 4·DevRTT, and fast-retransmits on three duplicate ACKs.</li>
+<li>Flow control (rwnd) protects the receiver; congestion control (cwnd) protects the network. Rate ≈ cwnd/RTT.</li>
+<li>Classic TCP: slow start doubles cwnd per RTT up to ssthresh, then +1 MSS per RTT, halving on triple duplicate ACKs (Reno) or resetting to 1 on timeouts. AIMD's sawtooth converges to fair shares.</li>
+<li>Newer variants: CUBIC, ECN, delay-based Vegas and BBR, and QUIC's encrypted, multi-stream transport over UDP.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../the-network-layer-data-plane/">Chapter 4: The network layer, data plane</a>: what happens inside a router, and how IP addresses and forwarding tables move datagrams hop by hop.</p>
+<footer class="chapter-source">A standalone summary of Chapter 3 of <i>Computer Networking: A Top-Down Approach</i> by James F. Kurose and Keith W. Ross (Pearson, 8th edition, 2021), written in new words with redrawn diagrams. Figures 2, 3, 4, 6, 7 and 8 are interactive. Figure 4 is a simplified discrete-time simulation, and Figure 6 uses a synthetic RTT trace.</footer>

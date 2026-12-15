@@ -1,0 +1,221 @@
+<header class="reading-title">
+<p class="kick">The big picture · Chapter 1 of 8</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 1</span>Computer networks and the Internet</h1>
+<p class="lead">The Internet may be the largest system people have ever engineered, yet it can be understood. Look at it two ways. One is the hardware: billions of <b>end systems</b> joined by <b>links</b> and <b>packet switches</b>, organised as a <b>network of networks</b>. The other is a <b>service platform</b> that delivers data between programs. Two mechanisms explain most of its behaviour. <b>Packet switching</b> shares links on demand, which costs <b>delay</b> and sometimes <b>loss</b>. <b>Layering</b> splits the job into five stacked services. This chapter is a mini-course; every idea in it returns later in more depth.</p>
+<p class="meta">About 25 minutes to read · 7 figures, 4 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-net" role="img" aria-label="Today's Internet as a network of networks: access ISPs at the bottom connect to regional ISPs, which connect to tier-1 ISPs at the top. Tier-1 ISPs peer with each other. An Internet exchange point lets regional ISPs peer. A content provider's private network connects directly to access ISPs and the IXP, bypassing the upper tiers, and also to a tier-1 ISP"></svg></div>
+<figcaption><b>Figure 1.</b> The Internet is no single network. Customers pay providers up the hierarchy. Peers at the same level swap traffic for free, often at an exchange point. Content giants build private networks that reach down to access ISPs to skip the upper tiers.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c1-what-s">What the Internet is</a>
+<a href="#c1-edge-s">The edge</a>
+<a href="#c1-core-s">Packet switching</a>
+<a href="#c1-circ-s">Circuit switching</a>
+<a href="#c1-isp-s">Network of networks</a>
+<a href="#c1-delay-s">Delay</a>
+<a href="#c1-queue-s">Queues and loss</a>
+<a href="#c1-tput-s">Throughput</a>
+<a href="#c1-layer-s">Layers</a>
+<a href="#c1-sec-s">Attacks</a>
+<a href="#c1-hist-s">History</a>
+</nav>
+
+<h2 id="c1-what-s">What the Internet is: parts, services and protocols</h2>
+<p class="sub">Two descriptions of the same thing, plus the word that binds them.</p>
+<p>Kurose and Ross admit the Internet is huge (about 18 billion devices in 2017, heading for 28.5 billion by 2022) and promise it still has a structure you can learn. They describe it twice.</p>
+<p><b>The nuts-and-bolts view.</b> Every connected device, from laptop and phone to thermostat and server, is a <b>host</b> or <b>end system</b>. Hosts are joined by <b>communication links</b> (coax, copper, fibre, radio) whose <b>transmission rate</b> is measured in bits per second. A sender chops its data into pieces and adds a <b>header</b> to each, making <b>packets</b>. <b>Packet switches</b> take a packet arriving on one link and forward it out another. The two common kinds are <b>routers</b>, mostly in the core, and <b>link-layer switches</b>, mostly in access networks. The links and switches a packet crosses form its <b>route</b> or <b>path</b>. The authors' analogy is freight: a shipment split across a fleet of trucks, each finding its own way to the warehouse. Packets are trucks, links are roads, switches are intersections.</p>
+<p>Hosts reach the Internet through <b>Internet Service Providers</b> (ISPs): cable and phone companies, universities, cafés, mobile carriers. Each ISP is itself a network, independently managed but running the <b>Internet Protocol</b> (IP). Everything runs <b>protocols</b>; the most important are <b>TCP</b> and IP, together called <b>TCP/IP</b>. Interoperation needs agreed standards: the IETF publishes Internet protocols as <b>RFCs</b> (nearly 9,000 so far), and the IEEE 802 committee standardises Ethernet and WiFi.</p>
+<p><b>The services view.</b> The Internet is also infrastructure for <b>distributed applications</b>, which run only on end systems, never inside the switches. A program asks the Internet to deliver data to another program through the <b>socket interface</b>, a set of rules like the postal service's: envelope, address, stamp, official mailbox. As the post offers several services, the Internet offers a choice of services to applications (Chapter 2).</p>
+<p><b>What a protocol is.</b> To ask a stranger the time, you say hi and wait for a hi back; a rude reply, or none, changes what you do next. Fetching a web page works the same way: connection request, reply, a GET naming the page, then the file. So a protocol defines the <b>format and order of messages</b> exchanged between communicating entities, and the <b>actions</b> taken when a message is sent or received or some other event happens, such as a timeout. Much of networking comes down to the what, why and how of protocols.</p>
+
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-proto" role="img" aria-label="Two message sequence diagrams side by side. Left, a human protocol: hi, hi, got the time?, 2:00. Right, a network protocol: TCP connection request, TCP connection reply, GET for a web page, then the page itself"></svg></div>
+<figcaption><b>Figure 2.</b> A human protocol and a network protocol have the same shape: agreed messages in an agreed order, and actions that depend on the reply. Time runs downward.</figcaption>
+</figure>
+
+<h2 id="c1-edge-s">The network edge: hosts, access networks and physical media</h2>
+<p class="sub">How your device reaches the first router.</p>
+<p>Hosts split loosely into <b>clients</b> (laptops, phones) and <b>servers</b>, which mostly live in huge <b>data centres</b> (Google had 19 in 2020). Data centres serve pages, run big parallel computations and rent capacity as <b>cloud</b> services; their pizza-box servers, called <b>blades</b>, sit 20 to 40 to a rack.</p>
+<p>The <b>access network</b> physically connects an end system to the first router on its path, the <b>edge router</b>:</p>
+<div class="scroll"><table class="cmp">
+<thead><tr><th>Access</th><th>How it works</th><th>Rates in the book</th></tr></thead>
+<tbody>
+<tr><td><b>DSL</b></td><td>The phone company is the ISP. A DSL modem sends tones over the phone line to a <b>DSLAM</b> in the central office (CO), splitting the line by frequency: 0–4 kHz phone, 4–50 kHz up, 50 kHz–1 MHz down. Only within 5–10 miles of the CO.</td><td>24 or 52 Mbps down, 3.5 or 16 up: <b>asymmetric</b>.</td></tr>
+<tr><td><b>Cable</b></td><td>Fibre to neighbourhood junctions, then coax to 500–5,000 homes (<b>hybrid fibre coax</b>). A <b>shared broadcast medium</b>: neighbours share capacity, and upstream needs a multiple-access protocol.</td><td>DOCSIS 3.0: 1.2 Gbps down, 100 Mbps up.</td></tr>
+<tr><td><b>FTTH</b></td><td>Fibre to the home, usually split near the homes. In a <b>passive optical network</b>, one splitter serves under 100 homes.</td><td>Gigabits per second.</td></tr>
+<tr><td><b>LAN / WiFi</b></td><td>Twisted pair to an Ethernet switch, or 802.11 radio to an <b>access point</b> a few tens of metres away.</td><td>100 Mbps to tens of Gbps wired; over 100 Mbps shared WiFi.</td></tr>
+<tr><td><b>Cellular, 5G fixed</b></td><td>Carrier base stations, tens of kilometres away; 5G can also replace the home's cable.</td><td>4G up to about 60 Mbps; 5G higher.</td></tr>
+</tbody></table></div>
+<p><b>Physical media.</b> A bit is retransmitted at every hop, as waves or light. <b>Guided media</b> carry them along something solid; <b>unguided media</b> let them spread through air or space. Installation labour costs far more than cable, so builders often lay every kind at once.</p>
+<ul>
+<li><b>Twisted-pair copper</b>: cheap, everywhere, twisted to cut interference; category 6a reaches 10 Gbps over 100 m. Expected to die when fibre arrived, it became the dominant LAN medium instead.</li>
+<li><b>Coaxial cable</b>: concentric conductors, used by cable TV, can be shared by many hosts.</li>
+<li><b>Optical fibre</b>: tens to hundreds of Gbps, immune to interference, low loss over 100 km, hard to tap; the long-haul choice, but its optics are costly for short runs.</li>
+<li><b>Radio</b>: no wires and supports mobility, but suffers path loss, fading and interference. <b>Geostationary satellites</b> sit 36,000 km up and add about 280 ms of propagation delay; <b>low-earth-orbit</b> satellites fly lower but need many craft for coverage.</li>
+</ul>
+
+<h2 id="c1-core-s">The network core: packet switching</h2>
+<p class="sub">Store a whole packet, then forward it; queue when the link is busy.</p>
+<p>The <b>network core</b> is the mesh of switches and links that joins the edges. Applications exchange <b>messages</b> (a control message like "hi", an e-mail, a photo). The source breaks long messages into packets, and each packet is sent across each link at the link's <b>full rate</b>. A packet of <i>L</i> bits on a link of rate <i>R</i> bits/s takes <b>L/R seconds</b> to transmit.</p>
+<p>Most switches use <b>store-and-forward transmission</b>: a switch must receive the <i>entire</i> packet before it starts sending its first bit onward. Take one source, one router and one destination, joined by two links of rate <i>R</i>. The first packet's bits start reaching the router, but the router has to buffer them. Only at time <i>L/R</i>, with the whole packet in hand, can it start forwarding. Meanwhile the source starts on packet 2. At 2<i>L/R</i> the destination has packet 1 and the router has packet 2. At 4<i>L/R</i> all three packets have arrived. In general, one packet over <i>N</i> links of rate <i>R</i> (so N − 1 routers) takes <b>d = N·L/R</b>. Try P packets below: the pipeline adds one <i>L/R</i> for each extra packet.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Links <input type="range" id="c1-sfn" min="1" max="5" value="2"> <output id="c1-sfnv">2</output></label>
+<label>Packets <input type="range" id="c1-sfp" min="1" max="5" value="3"> <output id="c1-sfpv">3</output></label>
+<div class="grp-b"><button class="btn" id="c1-sfbook" aria-pressed="true">Book's example</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-sf" role="img" aria-label="Time-slot diagram of store-and-forward transmission: one row per link, one column per transmission time L/R. Each packet occupies one slot on each link, moving one link per slot, so the transfers form a staircase and the last packet arrives after links plus packets minus one slots"></svg></div>
+<p class="log" id="c1-sflog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Store-and-forward as a pipeline. Each cell is one packet being transmitted on one link for <i>L/R</i> seconds. The last packet arrives after (N + P − 1)·<i>L/R</i>. The book's case of 2 links and 3 packets takes 4<i>L/R</i>.</figcaption>
+</figure>
+
+<p><b>Queuing and loss.</b> Each switch keeps an <b>output buffer</b> (output queue) for each attached link. A packet that finds its outgoing link busy waits there, adding <b>queuing delay</b> that depends on congestion. The buffer is finite, so a packet that arrives to a full buffer is dropped, which is <b>packet loss</b> (either the newcomer or a queued packet goes). In the book's example, hosts A and B each send on 100 Mbps links into a router whose outgoing link runs at 15 Mbps. If the arrival rate briefly exceeds 15 Mbps, a queue builds, just like a line at a bank teller or a tollbooth.</p>
+<p><b>Forwarding.</b> How does a router pick the outgoing link? Every host has an <b>IP address</b>, and the source writes the destination's address in each packet's header. Like a postal address, it is hierarchical. Each router has a <b>forwarding table</b> that maps destination addresses, or parts of them, to outgoing links. The authors picture Joe driving from Philadelphia to 156 Lakeside Drive in Orlando with no map. A gas-station attendant reads "Florida" and sends him down I-95. In Jacksonville someone reads "Orlando". Near Orlando someone reads "Lakeside Drive", and finally a kid on a bike reads "156" and points to the house. Each helper uses only part of the address. Forwarding tables are filled in automatically by <b>routing protocols</b>, for example by computing shortest paths (Chapter 5).</p>
+
+<h2 id="c1-circ-s">Circuit switching, and why packets won</h2>
+<p class="sub">Reserve or share: the restaurant with bookings against the one without.</p>
+<p>In <b>circuit switching</b>, the resources along a path (link capacity, buffers) are reserved for the whole session. The traditional telephone network works this way: before you talk, the network sets up a <b>circuit</b>, and every switch on the path keeps connection state for it. In the book's four-switch example, each link carries four circuits, so a connection gets a quarter of each 1 Mbps link: a guaranteed 250 kbps. Packet switching reserves nothing; the Internet makes a <b>best effort</b> with no guarantees. The authors compare a restaurant that requires bookings (a hassle in advance, but a table on arrival) with one that takes none (no hassle, but maybe a wait).</p>
+<p>A link carries circuits in one of two ways. <b>Frequency-division multiplexing</b> (FDM) gives each circuit its own frequency band; phone circuits get 4 kHz each, and FM radio stations share 88–108 MHz this way. The width of a band is its <b>bandwidth</b>. <b>Time-division multiplexing</b> (TDM) divides time into frames of fixed length and gives each circuit one <b>slot</b> per frame. A circuit's rate is the frame rate times the bits per slot. For example, 8,000 frames/s × 8 bits = 64 kbps.</p>
+<p>Worked example: 640,000 bits over TDM links with 24 slots at 1.536 Mbps, with 500 ms of circuit setup. Each circuit gets 64 kbps, so transmission takes 10 s, 10.5 s in all, however many links the circuit crosses.</p>
+<p>Critics say packet switching suits real-time calls badly, because queuing makes delay unpredictable. Its defenders say it shares capacity better and is simpler and cheaper. The book's two examples settle the efficiency question:</p>
+<ul>
+<li><b>Many bursty users.</b> A 1 Mbps link. Each user sends at 100 kbps while active but is active only 10% of the time, idly drinking coffee otherwise. Circuit switching must reserve 100 kbps per user, so it fits <b>10 users</b>. With packet switching and <b>35 users</b>, the chance that more than 10 are active at once is about <b>0.0004</b>. The rest of the time, packets flow through essentially without delay. So packet switching serves over three times as many users with almost the same performance.</li>
+<li><b>One busy user.</b> Ten users share the link, but one suddenly sends 1,000 packets of 1,000 bits while the others are silent. Under TDM with 10 slots of 1,000 bits per frame, the user gets only its own slot, so a million bits take 10 s while 9 slots per frame sit empty. With packet switching it gets the full 1 Mbps and finishes in 1 s.</li>
+</ul>
+
+<figure class="panel">
+<div class="ctl"><label>Users sharing the link <input type="range" id="c1-csn" min="10" max="60" value="35"> <output id="c1-csnv">35</output></label>
+<label>Share of time each is active <input type="range" id="c1-csp" min="2" max="30" value="10"> <output id="c1-cspv">10%</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-cs" role="img" aria-label="Bar chart of the probability that k users are active at the same moment, for k from 0 up. Bars for more than 10 active users, which overload a 1 Mbps link at 100 kbps each, are drawn in red, and their total probability is printed"></svg></div>
+<p class="log" id="c1-cslog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Why statistical sharing wins. Circuit switching can admit only 10 users at 100 kbps on a 1 Mbps link. Packet switching admits far more, and overload (red) happens only when more than 10 happen to be active together. With 35 users each active 10% of the time, that's about 0.04% of the time.</figcaption>
+</figure>
+
+<p>The underlying difference: circuit switching <b>pre-allocates</b> the link whether or not anyone uses it; packet switching allocates it <b>on demand</b>, packet by packet. The trend is firmly towards packets. Even phone networks often use packet switching for the expensive overseas leg of a call.</p>
+
+<h2 id="c1-isp-s">A network of networks</h2>
+<p class="sub">Built up in five steps, driven by economics more than engineering.</p>
+<p>Joining billions of hosts means joining the access ISPs themselves. A full mesh, with a link from every access ISP to every other, would be absurdly costly. So the authors build today's structure in steps:</p>
+<ol>
+<li><b>Structure 1</b>: one imaginary global <b>transit ISP</b> connects every access ISP. Each access ISP is a <b>customer</b> and pays the transit ISP, its <b>provider</b>.</li>
+<li><b>Structure 2</b>: a profitable global ISP attracts competitors, so there are several, and they must interconnect with each other.</li>
+<li><b>Structure 3</b>: no ISP is in every city, so <b>regional ISPs</b> gather the access ISPs of a region and connect up to <b>tier-1 ISPs</b>. There are about a dozen tier-1s, such as Level 3, AT&amp;T, Sprint and NTT. No body grants tier-1 status. Each level pays the one above; tier-1s pay no one. China's chain runs from city to provincial to national to tier-1.</li>
+<li><b>Structure 4</b> adds four things:
+<ul>
+<li><b>Points of presence</b> (PoPs): groups of routers where customers plug into a provider.</li>
+<li><b>Multi-homing</b>: connecting to two or more providers, so one failure doesn't cut you off.</li>
+<li><b>Peering</b>: two nearby ISPs at the same level link directly, usually <b>settlement-free</b> (no money changes hands), to avoid paying upstream for traffic between them.</li>
+<li><b>Internet exchange points</b> (IXPs): buildings where many ISPs peer together. There are over 600 of them.</li>
+</ul></li>
+<li><b>Structure 5</b>, today's Internet, adds <b>content-provider networks</b>. Google's private network links its data centres worldwide and peers directly with lower-tier ISPs, at IXPs or by direct connection. It still buys transit from tier-1s to reach the rest. Owning the network cuts transit bills and gives control over how services reach users.</li>
+</ol>
+
+<h2 id="c1-delay-s">Delay: four components at every node</h2>
+<p class="sub">Processing, queuing, transmission and propagation.</p>
+<p>Ideally the Internet would move any amount of data instantly and without loss. Physics says no: networks limit <b>throughput</b>, add <b>delay</b> and <b>lose</b> packets. The authors see a bright side, since those problems fill a course and thousands of PhD theses. At each node (host or router) on a path, a packet suffers four delays, which add up to the <b>nodal delay</b>:</p>
+<div class="trio">
+<div><b>Processing, d<sub>proc</sub></b>Examining the header to choose the output link, and checking for bit errors. Microseconds or less in fast routers, but it caps a router's forwarding rate.</div>
+<div><b>Queuing, d<sub>queue</sub></b>Waiting behind earlier packets for the link. Zero if the queue is empty; microseconds to milliseconds in practice. It varies from packet to packet.</div>
+<div><b>Transmission, d<sub>trans</sub> = L/R</b>Pushing all the packet's bits onto the link. It depends on packet length and link rate, <i>not</i> on distance.</div>
+<div><b>Propagation, d<sub>prop</sub> = d/s</b>A bit's travel time across the link, at a speed s of 2×10<sup>8</sup> to 3×10<sup>8</sup> m/s. It depends on distance, <i>not</i> on packet size or rate.</div>
+</div>
+<p>Newcomers often confuse the last two. The authors' <b>caravan</b> analogy separates them. Tollbooths stand 100 km apart, and cars drive at 100 km/h. A caravan of 10 cars (the bits of one packet) waits at each booth until all ten have lined up (store-and-forward). The booth serves one car every 12 seconds. Pushing the caravan through takes 2 minutes (transmission). Driving to the next booth takes an hour (propagation). So booth to booth takes 62 minutes. Now speed the cars to 1,000 km/h and slow the booth to one car per minute: the drive takes 6 minutes but serving the caravan takes 10. The first cars reach the next booth before the last ones have left this one. On fast, long links, too, the front of a packet arrives downstream while its tail is still being sent.</p>
+<p>Any of the four can dominate. Propagation is a few microseconds across a campus but hundreds of milliseconds over a geostationary satellite. Transmission is negligible at 10 Mbps and up, but hundreds of milliseconds for a large packet on a dial-up modem. Try the presets below.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Link presets">
+<button class="btn" data-p="lan" aria-pressed="true">Campus LAN</button><button class="btn" data-p="atl" aria-pressed="false">Transatlantic fibre</button><button class="btn" data-p="dial" aria-pressed="false">Dial-up modem</button><button class="btn" data-p="sat" aria-pressed="false">Satellite hop</button></div>
+<label>Traffic intensity La/R <input type="range" id="c1-dli" min="0" max="98" value="30"> <output id="c1-dliv">0.30</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-delay" role="img" aria-label="Left: the four delay components for the chosen link, drawn as a stacked bar of shares of the total with their values. Right: average queuing delay against traffic intensity, rising slowly at first and then steeply as intensity approaches 1, with the current intensity marked"></svg></div>
+<p class="log" id="c1-dlog" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> Which delay dominates depends on the link. Distance makes propagation dominate; slow links make transmission dominate. Queuing explodes as traffic intensity nears 1. The queuing curve uses a simple textbook queue model (average wait ≈ I ÷ (1 − I) × L/R) to show the shape. Kurose and Ross draw the shape without a formula.</figcaption>
+</figure>
+
+<h2 id="c1-queue-s">Queuing delay, loss and the end-to-end view</h2>
+<p class="sub">Keep the traffic intensity below 1, and expect trouble well before it.</p>
+<p>Queuing delay is the most interesting component, because it changes from packet to packet. If ten packets arrive together at an empty queue, the first waits for nothing and the tenth waits for nine transmissions. So queuing is described statistically: average, variance, probability of exceeding a bound. The key quantity is the <b>traffic intensity</b> <b>La/R</b>, where <i>a</i> is the average arrival rate in packets per second. If La/R &gt; 1, bits arrive faster than the link can send them. The queue grows without limit and delay heads to infinity. Hence the golden rule of traffic engineering: <b>design so that traffic intensity is no greater than 1</b>.</p>
+<p>Below 1, the pattern of arrivals matters. If a packet arrives every <i>L/R</i> seconds, no one ever waits. If N packets arrive together every N·<i>L/R</i> seconds, the n-th waits (n − 1)·<i>L/R</i>. Real arrivals are random. Then, as intensity approaches 1, bursts outrun the link more and more often, and average delay rises steeply. A small rise in load near 1 causes a large rise in delay. Commuters know this: on a road that's usually near capacity, a slightly busier day brings enormous jams.</p>
+<p>Real queues are finite, so instead of infinite delay you get <b>loss</b>: a packet arriving at a full queue is dropped and simply vanishes from the sender's point of view. Loss grows with traffic intensity, and higher layers may <b>retransmit</b>.</p>
+<p><b>End to end.</b> With N − 1 uncongested routers between source and destination, each node adding d<sub>proc</sub>, d<sub>trans</sub> = L/R and d<sub>prop</sub>, the total is <b>d<sub>end-end</sub> = N (d<sub>proc</sub> + d<sub>trans</sub> + d<sub>prop</sub>)</b>. With processing and propagation set to zero, this is the N·L/R of Figure 3. End systems can add delays of their own. A host on a shared medium may deliberately wait its turn, and a voice-over-IP sender must first <b>fill</b> a packet with speech (<b>packetization delay</b>).</p>
+<p><b>Traceroute</b> shows these delays. For a path with N − 1 routers, the source sends N special packets numbered 1 to N; router n returns a message for packet n instead of forwarding it, as does the destination for packet N. The source records each router's name, address and round-trip time, three times over. In the book's trace from UMass to the Sorbonne in Paris (14 routers), round trips jump from about 7 ms to about 77 ms between routers 7 and 8, a transatlantic fibre. Router 12 even answers faster than router 11, because queuing varies moment to moment.</p>
+
+<h2 id="c1-tput-s">Throughput: the bottleneck link sets the pace</h2>
+<p class="sub">Think of bits as fluid and links as pipes.</p>
+<p><b>Instantaneous throughput</b> is the rate at which the receiver gets bits right now. <b>Average throughput</b> for an F-bit file that takes T seconds is F/T. Some applications need low delay and a steady minimum rate, such as over 24 kbps for some Internet phone calls and over 256 kbps for some real-time video. File transfers care mostly about raw throughput.</p>
+<p>With a server behind a link of rate R<sub>s</sub> and a client behind R<sub>c</sub>, the throughput is <b>min{R<sub>s</sub>, R<sub>c</sub>}</b>, the rate of the <b>bottleneck link</b>. If R<sub>s</sub> is larger, bits pile up at the router faster than it can send them on. A 32-million-bit file from a 2 Mbps server to a 1 Mbps client takes about 32 seconds. Over N links, the throughput is min{R<sub>1</sub>, …, R<sub>N</sub>}. Today's core is over-provisioned, so the constraint is usually the <b>access network</b>. Shared links change that. Ten downloads cross one core link of 5 Mbps that splits its rate equally. With R<sub>s</sub> = 2 Mbps and R<sub>c</sub> = 1 Mbps, each flow gets only 500 kbps, and the bottleneck has moved into the core.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Shared core link R <input type="range" id="c1-tr" min="1" max="30" value="5"> <output id="c1-trv">5 Mbps</output></label>
+<label>Downloads sharing it <input type="range" id="c1-tn" min="1" max="20" value="10"> <output id="c1-tnv">10</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-tput" role="img" aria-label="Pipe diagram of one download path: server access link of 2 megabits per second, the shared core link's per-flow share, and client access link of 1 megabit per second. The narrowest pipe, the bottleneck, is drawn in red with the resulting throughput"></svg></div>
+<p class="log" id="c1-tlog" aria-live="polite"></p>
+<figcaption><b>Figure 6.</b> Each flow gets the rate of its narrowest pipe. With the book's numbers (2 Mbps server, 1 Mbps client, a 5 Mbps core link shared by 10 flows), the core share of 0.5 Mbps is the bottleneck. Give the core link 10 Mbps or more and the client's access link takes over.</figcaption>
+</figure>
+
+<h2 id="c1-layer-s">Protocol layers and encapsulation</h2>
+<p class="sub">Each layer adds its own service on top of the one below.</p>
+<p>How do you organise something this complicated? The authors look at air travel: ticket, bags, gate, takeoff, flight, landing, gate, bags, complaint at the counter. Read across instead of along and the steps fall into <b>layers</b> (ticketing, baggage, gate, runway, routing), each providing a service by doing its own job and using the layer below. The payoff is <b>modularity</b>: boarding passengers by height changes the gate layer's implementation, not its service, and nothing else notices.</p>
+<p>Network protocols are organised the same way. Each layer has a <b>service model</b>; layer n might offer reliable delivery by adding retransmission on top of an unreliable layer n − 1. Critics note that layers can duplicate work (error recovery per link and end to end) or need information another layer hides. Together the layers form the <b>protocol stack</b>, five layers in the Internet's case, which the book follows top-down:</p>
+<div class="scroll"><table class="cmp">
+<thead><tr><th>Layer</th><th>Packet name</th><th>Job and examples</th><th>Usually built in</th></tr></thead>
+<tbody>
+<tr><td><b>Application</b></td><td>message</td><td>Network applications and their protocols: HTTP (web), SMTP (mail), FTP (files), DNS (names to addresses). Easy to invent new ones.</td><td>Software in end systems</td></tr>
+<tr><td><b>Transport</b></td><td>segment</td><td>Carries messages between application endpoints. <b>TCP</b> is connection-oriented: guaranteed delivery, flow control (speed matching), splitting long messages, congestion control. <b>UDP</b> is connectionless and no-frills.</td><td>Software in end systems</td></tr>
+<tr><td><b>Network</b></td><td>datagram</td><td>Moves datagrams host to host. <b>IP</b> (only one, and everyone runs it) plus many routing protocols. Often just called the IP layer, the glue of the Internet.</td><td>Hardware and software</td></tr>
+<tr><td><b>Link</b></td><td>frame</td><td>Moves a frame to the <i>adjacent</i> node: Ethernet, WiFi, DOCSIS. A datagram may cross different link types on different hops, so it gets different services along the way.</td><td>Network interface card</td></tr>
+<tr><td><b>Physical</b></td><td>bits</td><td>Moves individual bits across the medium. Ethernet has a different physical layer for copper, coax and fibre.</td><td>Network interface card</td></tr>
+</tbody></table></div>
+<p>Not every device runs every layer. Hosts run all five, which keeps the network's complexity at its edges. Routers run layers 1 to 3, so they understand IP addresses. Link-layer switches run layers 1 and 2, so they understand only link addresses such as Ethernet addresses.</p>
+<p><b>Encapsulation</b> is how the layers cooperate. Going down the sender's stack, each layer wraps what it receives in its own <b>header</b>: transport adds H<sub>t</sub> (which application, error-check bits) to make a segment, network adds H<sub>n</sub> (source and destination addresses) to make a datagram, link adds H<sub>l</sub> to make a frame. Every packet is <b>header fields</b> plus a <b>payload</b>, normally the packet from the layer above. In postal terms: Alice's memo goes in an interoffice envelope with Bob's name and department, which the mailroom puts in a postal envelope addressed to the other branch. Large messages may also be split into several segments or datagrams and reassembled at the far end.</p>
+
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-stack" role="img" aria-label="Encapsulation along a path from source host through a link-layer switch and a router to the destination host. The source has five layers and wraps message M as Ht M, then Hn Ht M, then Hl Hn Ht M. The switch processes only the link and physical layers; the router processes up to the network layer; the destination unwraps all five"></svg></div>
+<figcaption><b>Figure 7.</b> Going down a stack adds a header at each layer; going up removes it. Switches look only as deep as the link header, routers as deep as the network header, and only the end hosts see the whole message.</figcaption>
+</figure>
+
+<h2 id="c1-sec-s">Networks under attack</h2>
+<p class="sub">The original design trusted everyone; today's Internet can't.</p>
+<p>The authors bring security to the front of the book, starting with what can go wrong.</p>
+<ul>
+<li><b>Malware</b> arrives along with the good stuff. It can delete files or install <b>spyware</b> that steals passwords and keystrokes. Infected hosts are often enrolled in a <b>botnet</b> used for spam or attacks. Much malware is <b>self-replicating</b>, spreading from each infected host to others, so it can grow exponentially.</li>
+<li><b>Denial of service</b> (DoS) makes a host, network or service unusable for legitimate users. There are three kinds. A <b>vulnerability attack</b> sends a few well-crafted messages that crash a buggy program or system. <b>Bandwidth flooding</b> sends so many packets that the target's access link clogs. <b>Connection flooding</b> opens so many half-open or full TCP connections that the host stops accepting real ones. To flood a server with access rate R, an attacker must send about R bits/s. One source may not manage that, and a router could block it. So a <b>distributed DoS</b> (DDoS) uses thousands of botnet hosts whose combined rate reaches R, which is much harder to detect and stop.</li>
+<li><b>Sniffing</b>: a passive receiver near a wireless transmitter, or on a broadcast LAN or cable segment, can record a copy of every packet, passwords included. Because it injects nothing, it is hard to detect. Wireshark, used in the book's labs, is exactly such a sniffer. The main defence is cryptography (Chapter 8).</li>
+<li><b>IP spoofing</b>: anyone can craft a packet with a false source address, and the Internet will deliver it. Defending against this requires <b>end-point authentication</b> (Chapter 8).</li>
+</ul>
+<p>Why is the Internet so insecure? Because it was designed around "a group of mutually trusting users attached to a transparent network" (Blumenthal, quoted by the authors). In that world, sending to anyone is the default and identities are taken on trust. Today users who don't trust each other must still communicate, sometimes anonymously, through third parties, over hardware and even air they can't trust. Communication among mutually trusted users is now the exception.</p>
+
+<h2 id="c1-hist-s">A short history</h2>
+<p class="sub">From bursty time-sharing traffic to smartphones and private clouds.</p>
+<ul>
+<li><b>1961–1972.</b> Computer traffic is <b>bursty</b>, which suits packets better than the phone network's circuits. Three groups invented packet switching independently: Leonard Kleinrock at MIT (using queuing theory), Paul Baran at RAND, and Donald Davies and Roger Scantlebury in England. The <b>ARPAnet</b>'s first switch went in at UCLA in 1969, followed by SRI, UC Santa Barbara and Utah; the first remote login crashed the system. By 1972 it had about 15 nodes, a host-to-host protocol (NCP) and e-mail.</li>
+<li><b>1972–1980.</b> Many separate networks appeared (ALOHAnet, Telenet, Cyclades, SNA). Vinton Cerf and Robert Kahn's work on joining them led to TCP; IP was later split out of it, and UDP added, for services like packet voice. ALOHA's multiple-access ideas fed into Metcalfe and Boggs's Ethernet.</li>
+<li><b>1980–1990.</b> Hosts grew from about 200 to 100,000. NSFNET linked universities. On 1 January 1983, ARPAnet switched to TCP/IP all at once. TCP gained congestion control and DNS was born. France's Minitel was in many homes a decade early.</li>
+<li><b>The 1990s.</b> The backbone went commercial. Tim Berners-Lee's <b>Web</b> (HTML, HTTP, server, browser) brought the Internet to everyone, followed by e-mail, instant messaging and Napster as killer applications, and a dot-com boom and bust.</li>
+<li><b>Since 2000.</b> Broadband video, wireless devices outnumbering wired ones by 2011, smartphones, social networks, content providers' private networks, and applications moving into the cloud.</li>
+</ul>
+<p>The road ahead follows the stack: Chapters 2 to 6 work down from the application layer to the link layer, then come wireless and mobility, and security.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>The Internet is hosts, links and packet switches organised as a network of networks: access, regional and tier-1 ISPs, joined by payment, peering and IXPs, plus private content networks.</li>
+<li>A protocol fixes the format and order of messages and the actions taken on sending, receiving or other events.</li>
+<li>Packet switching is store-and-forward: L/R per link, so N·L/R over N links, plus queuing that grows with load and loss when buffers fill.</li>
+<li>Packet switching beats circuit switching for bursty traffic because it allocates on demand: 35 users instead of 10 on the book's link, with overload about 0.04% of the time.</li>
+<li>Nodal delay = processing + queuing + transmission (L/R, about size and rate) + propagation (d/s, about distance). Keep traffic intensity La/R below 1, and expect steep delays as it nears 1.</li>
+<li>Throughput is set by the bottleneck link, usually the access network, unless a shared core link is split many ways.</li>
+<li>Five layers (application, transport, network, link, physical) each add a service and a header. Hosts run all five, routers three, switches two.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../the-application-layer/">Chapter 2: The application layer</a>: the Web, e-mail, DNS, peer-to-peer and video, from the top of the stack.</p>
+<footer class="chapter-source">A standalone summary of Chapter 1 of <i>Computer Networking: A Top-Down Approach</i> by James F. Kurose and Keith W. Ross (Pearson, 8th edition, 2021), written in new words with redrawn diagrams. Figures 3 to 6 are interactive; Figure 5's queuing curve uses an illustrative queue model rather than a formula from the book.</footer>

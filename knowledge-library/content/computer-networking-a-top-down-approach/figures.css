@@ -1,0 +1,51 @@
+@import url('../../assets/interactive-figures.css');
+
+.chapter-text {
+  --olive-ink: light-dark(#fff, #fbeee9);
+  --red-soft: light-dark(#fbe3da, #4a2016);
+  --blue-soft: light-dark(#dde8f4, #172a3d);
+  --code: light-dark(#f4f5f8, #17191d);
+}
+
+.chapter-text .ctl :is(input[type="text"], select) { max-width: 100%; }
+.chapter-text .ctl input[type="text"] {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--raised);
+  color: var(--ink);
+  font: 600 .88rem/1.2 var(--mono);
+}
+.chapter-text .ctl select { cursor: pointer; }
+@supports (appearance: base-select) {
+  .chapter-text .ctl select, .chapter-text .ctl select::picker(select) { appearance: base-select; }
+  .chapter-text .ctl select::picker(select) {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 3px;
+    background: var(--raised);
+    color: var(--ink);
+    box-shadow: 0 5px 15px var(--cover-shadow);
+  }
+  .chapter-text .ctl select::picker-icon { color: var(--red); }
+  .chapter-text .ctl option { padding: 8px 10px; border-radius: 4px; }
+  .chapter-text .ctl option:is(:checked, :hover, :focus-visible) { background: var(--active); }
+}
+
+.chapter-text .remember { margin: 38px 0 18px; padding: 16px 20px; border: 1px solid var(--olive); border-radius: 10px; }
+.chapter-text .remember h2 { margin: 0 0 10px; }
+.chapter-text .remember ul { margin-block-end: 0; }
+.chapter-text .dg .cv.w { fill: var(--olive-ink); stroke: none; }
+.chapter-text .dg .nd.ce.x { fill: var(--surface); stroke: var(--line); stroke-dasharray: 3 3; }
+.chapter-text .dg .gn { fill: var(--bg); stroke: var(--panel-ink); stroke-width: 1.4; }
+.chapter-text .dg .gn.h { fill: var(--red-soft); stroke: var(--red); stroke-width: 1.8; }
+.chapter-text .dg .gn.b { fill: var(--blue-soft); stroke: var(--blue); stroke-width: 1.5; }
+.chapter-text .dg .gn.g { fill: var(--surface); stroke: var(--muted); }
+.chapter-text .dg .ge { fill: none; stroke: var(--panel-ink); stroke-width: 1.4; }
+.chapter-text .dg .ge.r { stroke: var(--red); stroke-width: 2.4; }
+.chapter-text .dg .ge.b { stroke: var(--blue); stroke-width: 2.2; }
+.chapter-text .dg .ge.g, .chapter-text .dg .gr { stroke: var(--line); }
+.chapter-text .dg .ge.k { stroke-width: 2.6; }
+.chapter-text .dg [data-appearance="blue-series"] { stroke: var(--blue); }
+.chapter-text .dg [data-appearance="thick-series"] { stroke-width: 2.2; }

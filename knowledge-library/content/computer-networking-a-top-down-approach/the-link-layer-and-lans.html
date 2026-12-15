@@ -1,0 +1,248 @@
+<header class="reading-title">
+<p class="kick">Down the stack · Chapter 6 of 8</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 6</span>The link layer and LANs</h1>
+<p class="lead">A datagram crosses a path one <b>link</b> at a time, and at every hop it is wrapped in a link-layer <b>frame</b>. This chapter covers how frames carry error checks (parity, checksums, <b>CRC</b>) and how many nodes share one broadcast channel (channel partitioning, <b>ALOHA</b> and <b>CSMA/CD</b>, taking turns). It then covers switched LANs: <b>MAC addresses</b> and <b>ARP</b>, <b>Ethernet</b>, self-learning <b>switches</b>, <b>VLANs</b>, <b>MPLS</b>, and the networks inside <b>data centres</b>. It ends by following one web request from a laptop being plugged in to a page appearing, with every protocol in the book along the way.</p>
+<p class="meta">About 23 minutes to read · 7 figures, 3 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-day" role="img" aria-label="Sequence diagram of a day in the life of a web request between Bob's laptop, the school router, Comcast's DNS server and Google's web server: DHCP request and ACK; ARP query for the gateway and ARP reply; DNS query and reply; TCP SYN, SYNACK; HTTP GET and response"></svg></div>
+<figcaption><b>Figure 1.</b> Everything it takes to load one page, as the book traces it. DHCP gives Bob's laptop an address, gateway and DNS server. ARP finds the gateway's MAC address. DNS resolves www.google.com. Then TCP connects and HTTP fetches the page, with OSPF and BGP having already filled the forwarding tables on the way.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c6-svc-s">Services</a>
+<a href="#c6-err-s">Error detection</a>
+<a href="#c6-mac-s">Multiple access</a>
+<a href="#c6-rand-s">ALOHA and CSMA</a>
+<a href="#c6-turn-s">Taking turns</a>
+<a href="#c6-arp-s">MAC and ARP</a>
+<a href="#c6-eth-s">Ethernet</a>
+<a href="#c6-sw-s">Switches</a>
+<a href="#c6-vlan-s">VLANs and MPLS</a>
+<a href="#c6-dc-s">Data centres</a>
+<a href="#c6-day-s">A day in the life</a>
+</nav>
+
+<h2 id="c6-svc-s">What the link layer does, and where</h2>
+<p class="sub">Move a datagram one hop; the mode can differ on every hop.</p>
+<p>Anything running a link-layer protocol is a <b>node</b>: hosts, routers, switches, WiFi access points. The channels between adjacent nodes are <b>links</b>. In the book's company example, a datagram from a wireless laptop to a server crosses six links: WiFi to the access point, then a series of Ethernet links through switches and two routers. The authors' analogy is a travel agent booking a tourist from Princeton to Lausanne: limousine to JFK, plane to Geneva, train to Lausanne. Three companies, three modes, each moving the tourist to an adjacent place. The tourist is the datagram, each leg is a link, the mode is the link-layer protocol, and the travel agent is the routing protocol.</p>
+<p>Link-layer services vary by protocol:</p>
+<ul>
+<li><b>Framing</b>: wrapping the datagram in a frame with header fields.</li>
+<li><b>Link access</b>: a <b>medium access control</b> (MAC) protocol says when a node may transmit, which is trivial on point-to-point links and the real problem on shared ones.</li>
+<li><b>Reliable delivery</b>: ACKs and retransmissions, worth it on error-prone wireless links but usually skipped on fibre, coax and copper.</li>
+<li><b>Error detection and correction</b>, in hardware.</li>
+</ul>
+<p>The link layer lives mostly in the <b>network adapter</b> or <b>network interface controller</b> (NIC), a chip such as Intel's 700 series for Ethernet. The NIC does framing, access and error checks. Software on the CPU handles addressing and interrupts. This is where software meets hardware.</p>
+
+<h2 id="c6-err-s">Error detection and correction</h2>
+<p class="sub">Parity, checksums and the cyclic redundancy check.</p>
+<p>The sender adds error-detection and correction bits (EDC) to the data D, usually covering the header too. The receiver gets D′ and EDC′, possibly altered, and decides whether an error is <i>detected</i>, which isn't the same as whether one <i>occurred</i>: some errors slip through. Stronger schemes cost more bits and more computation.</p>
+<ul>
+<li><b>Single parity bit</b>: add one bit so the number of 1s is even (or odd). It catches any odd number of flipped bits but misses even numbers. Errors tend to come in bursts, and then undetected errors can approach <b>50%</b>.</li>
+<li><b>Two-dimensional parity</b>: arrange the bits in i rows and j columns and add a parity bit for every row and column (i + j + 1 bits). One flipped bit spoils exactly one row and one column, which pinpoints it, so the receiver can <b>correct</b> it. Any two errors can be detected but not corrected. Fixing errors at the receiver is <b>forward error correction</b> (FEC), used in audio CDs and valuable on long-delay links because it avoids waiting a round trip for a retransmission.</li>
+<li><b>Checksums</b> such as the Internet checksum (Chapter 3) are cheap, 16 bits, but weak. They suit transport protocols written in software. Link layers use stronger CRCs in hardware.</li>
+</ul>
+
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-par" role="img" aria-label="Two-dimensional even parity on a 3 by 6 block of bits with a parity bit for each row and column. One bit has been flipped in transit, so its row parity and its column parity both fail, and the bit where they cross is identified and corrected"></svg></div>
+<figcaption><b>Figure 2.</b> Two-dimensional parity locates a single error. The flipped bit (red) breaks the parity of exactly one row and one column, and the receiver flips the bit where they cross back. Two flips would be noticed but couldn't be located.</figcaption>
+</figure>
+
+<p><b>Cyclic redundancy checks</b> (CRC, or polynomial codes) are used almost everywhere at the link layer. Sender and receiver agree on an (r + 1)-bit <b>generator</b> G whose leftmost bit is 1. For data D (d bits), the sender picks r bits R so that the d + r bits of D followed by R are exactly divisible by G in <b>modulo-2 arithmetic</b>, where addition and subtraction are both XOR with no carries. The answer is: R = remainder of (D·2<sup>r</sup> ÷ G). The receiver divides what arrives by G, and a non-zero remainder means an error. Standards exist for 8-, 12-, 16- and 32-bit generators (CRC-32 is used in IEEE link protocols). An r-bit CRC catches all bursts shorter than r + 1 bits, any odd number of bit errors, and longer bursts with probability 1 − 0.5<sup>r</sup>.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Data D <input type="text" id="c6-cd" value="101110" size="14" spellcheck="false"></label>
+<label>Generator G <input type="text" id="c6-cg" value="1001" size="8" spellcheck="false"></label>
+<div class="grp-b"><button class="btn" id="c6-cflip" aria-pressed="false">Flip a bit in transit</button><button class="btn" id="c6-cbook">Book's example</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-crc" role="img" aria-label="Modulo-2 long division of the data followed by r zeros by the generator, each step an XOR, ending in the remainder R. Below, the transmitted bits D followed by R, and the receiver's check, which leaves remainder zero unless a bit was flipped"></svg></div>
+<p class="log" id="c6-clog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> CRC by long division, where every subtraction is an XOR. For the book's D = 101110 and G = 1001 (so r = 3), dividing 101110000 by 1001 leaves R = 011, and the sender transmits 101110011. Flip any bit and the receiver's remainder is no longer 000.</figcaption>
+</figure>
+
+<h2 id="c6-mac-s">The multiple access problem</h2>
+<p class="sub">A cocktail party needs rules about who talks when.</p>
+<p>A <b>point-to-point link</b> (PPP, HDLC) has one sender and one receiver. A <b>broadcast link</b> (old Ethernet, WiFi, cable, satellite) delivers every frame to every node. If two nodes transmit at once, their frames <b>collide</b> at every receiver and both are lost. People manage shared rooms with conventions such as giving everyone a turn, not interrupting, and raising a hand. Networks use <b>multiple access protocols</b>. An ideal one, on a channel of R bps, would:</p>
+<ol>
+<li>give a lone active node the full R;</li>
+<li>give M active nodes R/M each, on average;</li>
+<li>be decentralised, with no master to fail;</li>
+<li>be simple.</li>
+</ol>
+<p>There are three families. <b>Channel partitioning</b> works like circuits. <b>TDM</b> gives each of N nodes a slot per frame: no collisions and perfectly fair, but capped at R/N even when you're the only one talking, and you must wait your turn. <b>FDM</b> gives each node a frequency band of R/N, with the same pros and cons. <b>CDMA</b> gives each node a code so that transmissions can overlap (Chapter 7).</p>
+
+<h2 id="c6-rand-s">Random access: ALOHA and CSMA</h2>
+<p class="sub">Send at full rate, collide sometimes, retry after a random wait.</p>
+<p>In <b>random access</b>, a node always sends at the full rate R. After a collision, each node involved waits an independent random time and retries. <b>Slotted ALOHA</b> assumes slots of one frame-time, synchronised nodes, and collisions detected within the slot. A node with a fresh frame sends it at the next slot. After a collision, it retransmits in each later slot with probability p, like tossing a biased coin, until it succeeds. A lone node gets the full rate, and the scheme is decentralised and simple. But with many active nodes some slots collide and some sit empty. With N nodes each sending with probability p, the chance a slot succeeds is <b>Np(1 − p)<sup>N−1</sup></b>. The best p, with N large, gives <b>1/e ≈ 0.37</b>. So 37% of slots do useful work, 37% are empty and 26% collide. A 100 Mbps slotted-ALOHA channel delivers under 37 Mbps. <b>Pure ALOHA</b> (Abramson's original, in Hawaii) sends as soon as a frame arrives, with no slots. A frame is now vulnerable to anything starting in the frame-time before or during it, so success is p(1 − p)<sup>2(N−1)</sup> and the maximum efficiency is <b>1/(2e) ≈ 0.18</b>, half as much: the price of full decentralisation.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Active nodes N <input type="range" id="c6-an" min="2" max="50" value="10"> <output id="c6-anv">10</output></label>
+<label>Transmit probability p <input type="range" id="c6-ap" min="1" max="60" value="10"> <output id="c6-apv">0.10</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-aloha" role="img" aria-label="Chart of channel efficiency against transmit probability p for slotted and pure ALOHA with N nodes. Each curve peaks at a best p, slotted near 1 over e and pure near 1 over 2e for large N; the chosen p is marked on both curves"></svg></div>
+<p class="log" id="c6-alog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> ALOHA's efficiency, Np(1 − p)<sup>N−1</sup> slotted and Np(1 − p)<sup>2(N−1)</sup> pure. Each peaks at p = 1/N (slotted) or 1/(2N − 1) (pure). As N grows, the peaks fall towards 1/e ≈ 0.37 and 1/(2e) ≈ 0.18. Too high a p wastes slots on collisions; too low wastes them empty.</figcaption>
+</figure>
+
+<p>ALOHA nodes behave like a boorish partygoer who talks over everyone. Polite conversation follows two rules, and CSMA adopts both:</p>
+<ul>
+<li><b>Listen before speaking</b>, or <b>carrier sensing</b>: wait until the channel is idle.</li>
+<li><b>If someone else starts too, stop talking</b>, or <b>collision detection</b>.</li>
+</ul>
+<p>Carrier sensing alone doesn't prevent collisions, because of <b>propagation delay</b>. On a space-time diagram of a bus, node B starts sending; a moment later, D senses the channel idle because B's signal hasn't reached it yet, and starts too. The longer the propagation delay, the worse this gets. With <b>CSMA/CD</b>, nodes abort a colliding transmission soon after detecting it, instead of sending the whole damaged frame. An adapter's procedure:</p>
+<ol>
+<li>Wait until the channel is idle, then transmit.</li>
+<li>While transmitting, listen for other signals.</li>
+<li>If the frame finishes cleanly, it is done.</li>
+<li>If another signal is detected, abort, wait a random time, and go back to step 1.</li>
+</ol>
+<p>How long to wait? Ethernet and DOCSIS use <b>binary exponential backoff</b>. After the n-th collision of a frame, pick K at random from {0, 1, …, 2<sup>n</sup> − 1}, with n capped at 10, and wait K × 512 bit times (5.12 µs per unit at 100 Mbps). So K is 0 or 1 after one collision, 0–3 after two, 0–7 after three, and up to 1,023 after ten. The interval grows with the evidence of crowding. CSMA/CD's efficiency is approximately <b>1 / (1 + 5·d<sub>prop</sub>/d<sub>trans</sub>)</b>, where d<sub>prop</sub> is the maximum propagation delay and d<sub>trans</sub> the time to send a maximum-size frame (about 1.2 ms at 10 Mbps). It approaches 1 as propagation delay shrinks or frames grow longer. (Abramson, a surfer as well as an engineer, built ALOHAnet in 1970 because Hawaii's islands made wired networks impractical. It inspired Bob Metcalfe's CSMA/CD and Ethernet.)</p>
+
+<h2 id="c6-turn-s">Taking turns, and DOCSIS as a case study</h2>
+<p class="sub">Polling and tokens; cable modems use a bit of everything.</p>
+<p>ALOHA and CSMA give a lone node all of R, but not R/M each to M nodes. <b>Taking-turns</b> protocols aim for both:</p>
+<ul>
+<li><b>Polling</b>: a master invites each node in turn to send up to some number of frames. There are no collisions or empty slots. But polling adds delay (a lone active node still waits while idle nodes are polled), and if the master fails the channel dies. Bluetooth uses polling.</li>
+<li><b>Token passing</b>: a special <b>token</b> frame circulates in a fixed order, and only its holder sends. It is decentralised and efficient, but one failed node or a lost token can stall everything (FDDI, IEEE 802.5 token ring).</li>
+</ul>
+<p><b>DOCSIS</b>, the cable-access standard, combines all three families:</p>
+<ul>
+<li><b>FDM</b> splits downstream channels (24–192 MHz wide, up to about 1.6 Gbps each) from upstream channels (6.4–96 MHz, up to about 1 Gbps). Downstream has a single sender, the CMTS, so there is no contention.</li>
+<li>Upstream time is divided into <b>mini-slots</b> (TDM-like), which the CMTS grants explicitly in a downstream <b>MAP</b> message (taking turns).</li>
+<li>Modems ask for mini-slots in special request slots by <b>random access</b>. They can't sense the channel or detect collisions; a request is presumed to have collided if no grant comes, and then the modem uses binary exponential backoff.</li>
+</ul>
+
+<h2 id="c6-arp-s">Link-layer addresses and ARP</h2>
+<p class="sub">Flat MAC addresses for the LAN; ARP maps IP addresses onto them.</p>
+<p>Adapters, not hosts, have link-layer addresses, also called LAN, physical or <b>MAC addresses</b>. A router with three interfaces has three. Switches are transparent and have no MAC addresses on their host-facing ports. A MAC address is 6 bytes (2<sup>48</sup> possibilities), written in hex such as 1A-23-F9-CD-06-9B. Uniqueness comes from the IEEE, which sells manufacturers blocks of 2<sup>24</sup> addresses by fixing the first 24 bits. MAC addresses are <b>flat</b> and stay with the adapter wherever it goes, like a social security number. IP addresses are <b>hierarchical</b> and change when you move, like a postal address. An adapter keeps frames addressed to its own MAC or to the <b>broadcast address</b> FF-FF-FF-FF-FF-FF, and discards the rest without interrupting the host. Why have both kinds? LANs serve any network protocol, not just IP. IP addresses would have to be reconfigured whenever an adapter moved. And without link addresses every frame would interrupt every host. Each layer needs its own addressing: hostnames, IP addresses, MAC addresses.</p>
+<p>The <b>Address Resolution Protocol</b> (ARP, RFC 826) maps an IP address on the <b>same subnet</b> to a MAC address. DNS works Internet-wide; ARP only locally. Each node keeps an <b>ARP table</b> of IP-to-MAC mappings with a TTL, typically 20 minutes. To send to 222.222.222.222 without an entry, host 222.222.222.220 <b>broadcasts</b> an ARP query. It's like shouting across an office, "what's the social security number of whoever sits in cubicle 13?" Only the owner answers, with a normal <b>unicast</b> reply: 49-BD-D2-C7-56-2A. ARP is plug-and-play, and it straddles the link and network layers.</p>
+
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-arp" role="img" aria-label="Two subnets joined by a router. Host 111.111.111.111 sends a datagram for 222.222.222.222. The first frame carries destination MAC E6-E9-00-17-BB-4B, the router's interface on subnet 1. The router forwards the datagram out of interface 222.222.222.220 in a new frame with destination MAC 49-BD-D2-C7-56-2A. The IP destination stays the same throughout"></svg></div>
+<figcaption><b>Figure 5.</b> Sending off the subnet, from the book's example. The IP destination never changes, but each hop gets a new frame. The first frame is addressed to the router's MAC address (found by ARP for the gateway 111.111.111.110). The router uses its forwarding table, ARPs on subnet 2, and re-frames the datagram to the destination's MAC address.</figcaption>
+</figure>
+
+<p>Addressing the first frame to 222.222.222.222's MAC address would be a mistake. No adapter on subnet 1 matches it, so the datagram would die and go to datagram heaven.</p>
+
+<h2 id="c6-eth-s">Ethernet</h2>
+<p class="sub">From a shared coax bus to switched stars, with one constant: the frame.</p>
+<p>Ethernet is to LANs what the Internet is to global networking. It won because it was first, because token ring, FDDI and ATM were costlier and more complex, because it always caught up on speed, and because its hardware became cheap. Bob Metcalfe and David Boggs invented it at Xerox PARC in the mid-1970s, after Metcalfe's visit to ALOHAnet. The original ran at 2.94 Mbps across up to 256 hosts and a mile. Metcalfe then founded 3Com in 1979. Ethernet's topology has changed several times. It began as a coaxial <b>bus</b> (a broadcast LAN). By the late 1990s it was a <b>hub</b>-based star; a hub is a physical-layer device that repeats every bit out of every port, so it is still broadcast and still collides. Since the 2000s it has been a <b>switch</b>-based star: store-and-forward, collision-free, layer 2.</p>
+<div class="scroll"><table class="cmp">
+<thead><tr><th>Field</th><th>Size</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td><b>Preamble</b></td><td>8 bytes</td><td>Seven bytes of 10101010 wake up receivers and lock their clocks to the sender's slightly drifting rate. The eighth, 10101011, ends in two 1s that say "here it comes".</td></tr>
+<tr><td><b>Destination address</b></td><td>6 bytes</td><td>MAC of the receiving adapter, or broadcast.</td></tr>
+<tr><td><b>Source address</b></td><td>6 bytes</td><td>MAC of the sending adapter.</td></tr>
+<tr><td><b>Type</b></td><td>2 bytes</td><td>Which network protocol to hand the data to (IP, or ARP = 0806 hex): the same kind of glue as IP's protocol field and transport port numbers.</td></tr>
+<tr><td><b>Data</b></td><td>46–1,500 bytes</td><td>The datagram. The MTU is 1,500; anything shorter than 46 is padded ("stuffed") and IP's length field removes the padding.</td></tr>
+<tr><td><b>CRC</b></td><td>4 bytes</td><td>Error detection.</td></tr>
+</tbody></table></div>
+<p>Ethernet is <b>connectionless</b> (no handshake) and <b>unreliable</b>: a frame that fails the CRC is silently dropped, with no ACK or NAK. That keeps it simple and cheap. Gaps show up in a UDP stream. TCP retransmits, so in a sense Ethernet does resend data without knowing it. The <b>IEEE 802.3</b> family names variants such as 10BASE-T, 100BASE-FX and 10GBASE-T: speed, then BASE (baseband: the medium carries only Ethernet), then medium (T for twisted pair). Early coax segments ran 500 m, extended by <b>repeaters</b>. 100 Mbps Ethernet kept the same MAC protocol and frame on new physical layers, up to 100 m on twisted pair and kilometres on fibre. Gigabit Ethernet (802.3z) and its 40 Gbps successors keep the frame, allow switched point-to-point links or shared hubs (with CSMA/CD and tight distance limits), and run full-duplex.</p>
+<p>In a switched, full-duplex network there are no collisions, so no MAC protocol is needed at all. Speeds have risen a thousand-fold, the media have changed, and the access protocol has become optional. Is it still Ethernet? Yes, by definition, because one thing has never changed: the <b>frame format</b>.</p>
+
+<h2 id="c6-sw-s">Link-layer switches</h2>
+<p class="sub">Filter, forward, and learn the table automatically.</p>
+<p>A switch is invisible to hosts, which address frames to each other, not to the switch. Output ports have buffers, as routers do. Each <b>switch table</b> entry holds a MAC address, the interface leading to it, and the time the entry was made. When a frame for address DD arrives on interface x, there are three cases:</p>
+<ul>
+<li>No entry for DD: <b>flood</b> the frame out of every interface except x.</li>
+<li>DD is on interface x itself: <b>filter</b> (discard), since the frame has already reached DD's segment.</li>
+<li>DD is on interface y ≠ x: <b>forward</b> it to y's output buffer.</li>
+</ul>
+<p>Switches are <b>self-learning</b>. The table starts empty. For every arriving frame, the switch records the <i>source</i> address, the interface it came in on, and the time. Entries that aren't refreshed within the <b>aging time</b> are deleted. In the book's example, a frame from 01-12-23-34-45-56 arriving at 9:39 on interface 2 adds an entry. With a 60-minute aging time, 62-FE-F7-11-89-A3 is removed at 10:32 if it has been silent since 9:32. Switches are plug-and-play and full-duplex.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b"><button class="btn" id="c6-snext">Send next frame</button><button class="btn" id="c6-sreset">Empty the table</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-sw" role="img" aria-label="A switch with four interfaces leading to hosts A, B, C and D, and its switch table. Each step sends a frame; the links it travels on are highlighted, showing whether the switch flooded, forwarded or filtered it, and the table gains the sender's address"></svg></div>
+<p class="log" id="c6-slog" aria-live="polite"></p>
+<figcaption><b>Figure 6.</b> A self-learning switch from an empty table. The first frame to an unknown destination is flooded everywhere, but the switch learns where the sender is. Once both ends have spoken, frames go only where they should. A broadcast is always flooded.</figcaption>
+</figure>
+
+<p>Switches beat broadcast LANs in several ways:</p>
+<ul>
+<li>They eliminate collisions; total throughput can reach the sum of all interface rates.</li>
+<li>They connect links of different speeds and media, mixing old and new equipment.</li>
+<li>They help management. A <b>jabbering</b> adapter can be cut off automatically, a cut cable takes down only its own host (no more crawling the floor looking for a coax break), and switches collect traffic statistics.</li>
+<li>They make sniffing harder, though unknown destinations and broadcasts are still flooded, and <b>switch poisoning</b> (flooding the table with fake source addresses) forces broadcasting.</li>
+</ul>
+<p><b>Switches versus routers.</b> Both are store-and-forward packet switches; switches work at layer 2 with MAC addresses, routers at layer 3 with IP addresses.</p>
+<ul>
+<li><b>Switches</b> are plug-and-play and fast to filter. But the active topology must be a <b>spanning tree</b> to stop broadcasts looping, large switched networks need big ARP tables and lots of ARP traffic, and one haywire host can cause a <b>broadcast storm</b>.</li>
+<li><b>Routers</b> can use any topology and the best paths, with TTL to catch loops, and they block broadcast storms. But they need IP configuration, process each packet more deeply, and nobody can agree whether to pronounce "router" as "rooter" or "rowter".</li>
+</ul>
+<p>Small networks of a few hundred hosts use switches; larger ones add routers.</p>
+
+<h2 id="c6-vlan-s">VLANs, and MPLS: a network as a link</h2>
+<p class="sub">Many logical LANs on one set of switches; label-switched paths under IP.</p>
+<p>A hierarchy of department switches has three problems:</p>
+<ul>
+<li><b>No traffic isolation</b>: broadcasts such as ARP and DHCP, and frames to unlearned destinations, reach everyone, including the executives' traffic reaching a disgruntled employee running Wireshark.</li>
+<li><b>Inefficient use of switches</b>: ten small groups need ten switches.</li>
+<li><b>Moving users means re-cabling.</b></li>
+</ul>
+<p>A switch supporting <b>virtual LANs</b> (VLANs) fixes all three. In a <b>port-based VLAN</b>, the manager assigns ports to groups (say ports 2–8 for EE and 9–15 for CS), each a separate broadcast domain. Moving a user is a software change. Traffic between VLANs goes through a router, often built into the same box. To link VLAN switches in two buildings, <b>VLAN trunking</b> uses one trunk port on each, belonging to all VLANs. Frames on the trunk carry an <b>802.1Q tag</b>: 4 extra bytes holding a tag protocol identifier (81-00), a 12-bit VLAN ID and 3 priority bits. The sending switch adds the tag and the receiving switch strips it. VLANs can also be based on MAC addresses or protocols, and can even span routers.</p>
+<p>What counts as a "link" keeps growing: a wire, a shared channel, a switched LAN, even the whole telephone network behind a dial-up modem. <b>MPLS</b> (Multiprotocol Label Switching) is a packet-switched, virtual-circuit network that IP treats as a link. A short MPLS header, with a <b>label</b>, experimental bits, a stack bit and a TTL, sits between the layer-2 and IP headers. A <b>label-switched router</b> forwards by looking up the label, without examining the IP address. Labels are distributed with RSVP-TE. In the book's example, R4 has two labelled paths to A (label 10 via R3, label 8 via R2). The real value is <b>traffic engineering</b>: sending traffic for one destination over paths plain IP routing would never pick. MPLS also provides fast reroute onto precomputed backup paths and ISP-run <b>VPNs</b>. SDN can now do much of the same.</p>
+
+<h2 id="c6-dc-s">Data-centre networks</h2>
+<p class="sub">Tens of thousands of hosts, many paths, and everything custom-built.</p>
+<p>Data centres serve content, run massive parallel computations, and rent cloud capacity. A 100,000-host data centre cost over $12 million a month in 2009:</p>
+<ul>
+<li>45% for hosts, replaced every 3–4 years;</li>
+<li>25% for infrastructure: power, UPS, generators, cooling;</li>
+<li>15% for electricity;</li>
+<li>15% for networking.</li>
+</ul>
+<p>Networking isn't the biggest cost, but it is the key to cutting the others. <b>Blades</b> sit 20–40 to a rack, each linked at 40 or 100 Gbps to a <b>top-of-rack</b> (TOR) switch. Above the TORs sit tiers of switches, then <b>access routers</b> and <b>border routers</b> to the Internet. Each application has a public address. A <b>load balancer</b>, sometimes called a layer-4 switch because it looks at ports, spreads requests across hosts and translates addresses as NAT does, hiding the internal structure. Hosts under each access router form one subnet, divided into VLANs of a few hundred hosts to contain ARP broadcasts. Equipment and links are duplicated for availability.</p>
+
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-dc" role="img" aria-label="Hierarchical data-centre network: Internet at the top, a border router, two access routers, tier-1 switches, tier-2 switches and top-of-rack switches over eight racks of servers. The links from the tier-2 switch above racks 1 to 4 up to the tier-1 switch and down to the tier-2 switch above racks 5 to 8 are highlighted, carrying 40 flows at 2.5 gigabits per second each"></svg></div>
+<figcaption><b>Figure 7.</b> The tree's weakness, in the book's example. Hosts reach their TOR at 10 Gbps, and switches connect at 100 Gbps. If 40 hosts in racks 1–4 each send to a partner in racks 5–8, all 40 flows share the 100 Gbps links through the top: 2.5 Gbps each, a quarter of what their network cards could do.</figcaption>
+</figure>
+
+<p>There are three fixes:</p>
+<ul>
+<li><b>Faster switches</b>, which are very expensive.</li>
+<li><b>Placing related services together</b>, which limits flexibility. A search engine runs across thousands of hosts, and cloud VMs go wherever capacity is.</li>
+<li><b>Richer connectivity</b>: each TOR connects to two or more tier-2 switches, and each tier-2 switch to several tier-1 switches. That creates many disjoint paths, more capacity and more reliability. Facebook connects each TOR to four tier-2 switches and each tier-2 switch to four tier-1 switches.</li>
+</ul>
+<p>Multipath routing then becomes normal, from simple randomised <b>ECMP</b> (equal-cost multipath) to per-packet spraying. Other trends:</p>
+<ul>
+<li>Multistage <b>Clos networks</b> built from many small, often home-made, merchant-silicon switches. Google's Jupiter TORs have 48 server links and up to 8 tier-2 uplinks.</li>
+<li><b>SDN-style</b> centralized control and automated management.</li>
+<li><b>Virtualisation</b>: to let VMs migrate between racks, the data centre is treated as one flat layer-2 network, with a DNS-like directory replacing ARP broadcasts.</li>
+<li><b>Data-centre congestion control</b> for microsecond delays and tiny buffers: DCTCP, RDMA over Ethernet.</li>
+<li><b>Shipping-container modular data centres</b> that degrade gracefully and are swapped out whole.</li>
+<li>Custom everything, and Amazon's <b>availability zones</b>: replicated data centres a few kilometres apart.</li>
+</ul>
+
+<h2 id="c6-day-s">A day in the life of a web page request</h2>
+<p class="sub">The whole stack, in 24 steps.</p>
+<p>Bob plugs his laptop into his school's Ethernet switch. The school router runs a DHCP server, and Comcast provides DNS (Figure 1).</p>
+<ol>
+<li><b>DHCP over UDP over IP over Ethernet.</b> The laptop sends a DHCP request in a UDP segment (destination port 67, source port 68), inside an IP datagram from 0.0.0.0 to 255.255.255.255, inside an Ethernet frame to FF:FF:FF:FF:FF:FF from its MAC 00:16:D3:23:68:8A. The switch floods it. The router's DHCP server allocates 68.85.2.101 from Comcast's 68.85.2.0/24 block and replies with a DHCP ACK. The ACK carries the DNS server 68.87.71.226, the default gateway 68.85.2.1 and the mask. The switch has learned where the laptop is, so it delivers the ACK only there.</li>
+<li><b>DNS needs ARP first.</b> Typing www.google.com means creating a TCP socket, which needs Google's IP address. The laptop builds a DNS query (UDP port 53, to 68.87.71.226). The frame must go to the gateway, whose MAC address the laptop doesn't know. So it broadcasts an ARP query for 68.85.2.1, and the router replies: 00:22:6B:45:1F:1B. The DNS query now goes out in a frame addressed to the gateway's MAC, while the datagram inside is addressed to the DNS server.</li>
+<li><b>Routing to the DNS server.</b> Forwarding tables filled by OSPF (or IS-IS) inside Comcast and by BGP between networks carry the query to the DNS server. It finds the cached record for www.google.com (64.233.169.105) and replies.</li>
+<li><b>TCP and HTTP.</b> The laptop sends a TCP SYN to port 80 at 64.233.169.105, still in a frame addressed to the gateway. Routers carry it through the school, Comcast and Google networks. Google's welcoming socket creates a connection socket and sends a SYNACK. Then the HTTP GET goes out, the response comes back, and the browser finally displays the page.</li>
+</ol>
+<p>Even this leaves things out, such as NAT, WiFi, security and network management. That's the second half of the book.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>The link layer moves a frame one hop. Services vary: framing, access, sometimes reliability, usually error detection. It lives mostly in the NIC.</li>
+<li>Parity catches odd numbers of errors; 2-D parity corrects one. CRC sends D followed by R, with R the remainder of D·2<sup>r</sup> ÷ G in XOR arithmetic: 101110 with G = 1001 gives 011.</li>
+<li>Multiple access: partition (TDM, FDM, CDMA), random (slotted ALOHA at 1/e, pure at 1/(2e), CSMA/CD with binary exponential backoff), or take turns (polling, tokens). DOCSIS uses all three.</li>
+<li>MAC addresses are flat 48-bit adapter IDs; ARP maps IP to MAC on the local subnet. Off-subnet frames go to the router's MAC while the IP destination stays fixed.</li>
+<li>Ethernet is connectionless and unreliable, with a frame format unchanged for decades. Switches self-learn by source address and flood, filter or forward. VLANs (802.1Q tags) carve one fabric into many LANs.</li>
+<li>Data centres use TOR and tiered switches, load balancers and richly connected Clos fabrics with multipath to escape tree bottlenecks.</li>
+<li>One page load uses DHCP, ARP, DNS, Ethernet, IP, OSPF/BGP, TCP and HTTP.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../wireless-and-mobile-networks/">Chapter 7: Wireless and mobile networks</a>: WiFi, 4G and 5G cellular networks, and how a device keeps its connections while it moves.</p>
+<footer class="chapter-source">A standalone summary of Chapter 6 of <i>Computer Networking: A Top-Down Approach</i> by James F. Kurose and Keith W. Ross (Pearson, 8th edition, 2021), written in new words with redrawn diagrams. Figures 3, 4 and 6 are interactive. Figure 2's bit pattern and Figure 6's frame sequence are my own examples.</footer>

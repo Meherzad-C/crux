@@ -1,0 +1,228 @@
+<header class="reading-title">
+<p class="kick">Down the stack · Chapter 5 of 8</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 5</span>The network layer: control plane</h1>
+<p class="lead">Forwarding tables don't fill themselves. The <b>control plane</b> is the network-wide logic that computes them, either inside every router or in a logically centralized <b>SDN controller</b>. Underneath are two classic algorithms: <b>link-state</b> (Dijkstra, with a full map) and <b>distance-vector</b> (Bellman-Ford, gossiping with neighbours). The Internet runs them at two scales: <b>OSPF</b> inside each autonomous system, and <b>BGP</b>, the glue between them, where policy beats shortest paths. The chapter ends with the network's housekeeping: <b>ICMP</b> messages, and management with <b>SNMP</b> and <b>NETCONF/YANG</b>.</p>
+<p class="meta">About 23 minutes to read · 7 figures, 3 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-hier" role="img" aria-label="Three autonomous systems. AS1 has routers 1a to 1d, AS2 has 2a to 2d, AS3 has 3a to 3d and a subnet with prefix x. Inside each AS, routers are joined by intra-AS links running OSPF. Gateway routers connect ASs: 1c to 2a, 2c to 3a, and an extra link 1d to 3d. BGP advertisements for x travel from AS3 outward, carrying the AS path"></svg></div>
+<figcaption><b>Figure 1.</b> Routing at two scales. Inside each AS an intra-AS protocol such as OSPF finds least-cost paths. Between ASs, BGP spreads reachability: prefix x is advertised as "AS3 x", then "AS2 AS3 x". With the extra 1d–3d link, routers in AS1 learn two routes to x and must choose.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c5-intro-s">Two approaches</a>
+<a href="#c5-ls-s">Link state</a>
+<a href="#c5-dv-s">Distance vector</a>
+<a href="#c5-ospf-s">OSPF</a>
+<a href="#c5-bgp-s">BGP</a>
+<a href="#c5-sel-s">Route selection</a>
+<a href="#c5-pol-s">Policy</a>
+<a href="#c5-sdn-s">SDN control</a>
+<a href="#c5-icmp-s">ICMP</a>
+<a href="#c5-mgmt-s">Management</a>
+</nav>
+
+<h2 id="c5-intro-s">Per-router control or a logically centralized controller</h2>
+<p class="sub">Who computes the forwarding tables?</p>
+<p>Forwarding tables (for destination-based forwarding) and flow tables (for generalized forwarding) link the data plane to the control plane. There are two ways to compute them:</p>
+<ul>
+<li><b>Per-router control.</b> Every router runs a routing component that talks to its peers. This has been the Internet's way for decades, and OSPF and BGP work like this.</li>
+<li><b>Logically centralized control.</b> A controller computes the tables and talks to a minimal <b>control agent</b> (CA) in each router. The CAs don't talk to each other or compute anything. "Logically" centralized means it behaves like one service, though it runs on many servers for reliability and scale.</li>
+</ul>
+<p>Centralized control is now in production:</p>
+<ul>
+<li>Google's B4 network, which links its data centres.</li>
+<li>Microsoft's SWAN.</li>
+<li>Comcast's ActiveCore and Deutsche Telekom's Access 4.0.</li>
+<li>AT&amp;T, which expected 75% of its network functions to be virtualised and software-controlled.</li>
+<li>China Telecom and China Unicom, within and between data centres.</li>
+</ul>
+
+<h2 id="c5-ls-s">Routing algorithms and link-state routing (Dijkstra)</h2>
+<p class="sub">With the full map, grow the set of settled nodes one cheapest step at a time.</p>
+<p>Routing is posed on a graph G = (N, E): nodes are routers, edges are links, and each edge has a <b>cost</b> c(x, y), set by length, speed or money. Missing edges cost ∞. The goal is a <b>least-cost path</b>; if all costs are equal, that's the shortest path. In the book's six-node network, u's cheapest route to w is u–x–y–w, costing 3. When you find a route by eye, you are running a <b>centralized</b> algorithm in your head (there are 17 paths from u to z, and you probably didn't check them all). Algorithms can be classified three ways:</p>
+<ul>
+<li><b>Centralized</b> algorithms know the whole topology and every cost; they are called <b>link-state</b> (LS). <b>Decentralized</b> ones start from local link costs and iterate with neighbours; the main one is <b>distance-vector</b> (DV).</li>
+<li><b>Static</b> routes change slowly, often by hand. <b>Dynamic</b> routes follow load or topology, which is more responsive but risks loops and oscillation.</li>
+<li><b>Load-sensitive</b> algorithms make congested links costlier. The early ARPAnet tried this and hit problems. Today's RIP, OSPF and BGP are <b>load-insensitive</b>.</li>
+</ul>
+<p>In link-state routing, every node broadcasts its links' identities and costs, so all nodes end up with an identical map. Each then runs <b>Dijkstra's algorithm</b> from itself. Dijkstra keeps D(v), the cheapest known cost to v; p(v), the predecessor on that path; and N′, the set of nodes whose least-cost path is final. It starts with D(v) = c(u, v) for neighbours and ∞ otherwise. Each round it adds the non-settled node w with the smallest D(w) to N′, then for each remaining v sets D(v) = min(D(v), D(w) + c(w, v)). After k rounds, the k cheapest destinations are settled.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b"><button class="btn" id="c5-dnext">Next step</button><button class="btn" id="c5-dall">Finish</button><button class="btn" id="c5-dreset">Restart</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-dij" role="img" aria-label="Dijkstra's algorithm from node u on the book's six-node network with link costs. Settled nodes are highlighted with the least-cost tree in red; below, the table of D and p values for each node after each step, then u's forwarding table"></svg></div>
+<p class="log" id="c5-dlog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Dijkstra's algorithm on the book's network, one step at a time, reproducing its table. At step 2, v and y tie at cost 2 and y is taken first. The finished tree sends everything except v through x. So u's forwarding table has two entries pointing to (u, v) or (u, x).</figcaption>
+</figure>
+
+<p>Searching for the minimum costs n + (n − 1) + … = n(n + 1)/2 checks, so the algorithm is <b>O(n²)</b>; a heap brings it down to logarithmic per step. A warning about <b>oscillation</b>: if link cost equals the traffic carried, routes flip back and forth. Picture traffic from x, y and z heading to w around a ring. Every node sees the clockwise path as cheap and moves to it, which makes it expensive, so everyone moves back. Making costs load-independent defeats the purpose. Running routers at different times helps, but routers have been observed to <b>self-synchronize</b>, so each should randomise when it sends link advertisements.</p>
+
+<h2 id="c5-dv-s">Distance-vector routing (Bellman-Ford)</h2>
+<p class="sub">Tell your neighbours your costs to everywhere; good news travels fast, bad news slowly.</p>
+<p>DV is <b>distributed</b>: each node computes with what its neighbours send and passes its results back. It is <b>iterative</b>: it continues until no changes are left, and simply stops. It is <b>asynchronous</b>: nodes don't move in lockstep. It rests on the <b>Bellman-Ford equation</b>: d<sub>x</sub>(y) = min over neighbours v of { c(x, v) + d<sub>v</sub>(y) }. In other words, go to some neighbour, then take its best path. Check it on the book's graph: d<sub>u</sub>(z) = min{2 + 5, 5 + 3, 1 + 3} = 4, the same as Dijkstra. The neighbour achieving the minimum is the <b>next hop</b> in the forwarding table.</p>
+<p>Each node x keeps the costs to its neighbours, its own <b>distance vector</b> D<sub>x</sub> = [D<sub>x</sub>(y) for all y], and its neighbours' latest vectors. Whenever a link cost changes or a neighbour's vector arrives, x recomputes D<sub>x</sub>(y) = min<sub>v</sub>{c(x, v) + D<sub>v</sub>(y)} and, if anything changed, sends its new vector to its neighbours. The estimates converge to the true costs. In the book's three-node example (c(x, y) = 2, c(y, z) = 1, c(x, z) = 7), x's cost to z falls from 7 to 3 after one exchange, via y. Then the nodes fall quiet. RIP, BGP, IPX and the original ARPAnet use DV-like algorithms.</p>
+<p><b>Link-cost changes.</b> Take c(x, y) = 4, c(y, z) = 1 and c(x, z) = 50. If c(x, y) drops to 1, y updates and tells z, z improves from 5 to 2, and the network is quiet after two iterations. <b>Good news travels fast.</b> If c(x, y) rises to 60, y still believes z's old claim of 5 and switches to the route via z at cost 6. But z's route to x goes through y, so there's a <b>routing loop</b>: packets bounce between y and z like a black hole. The two then trade small increases (7, 8, 9 and so on) for 44 exchanges until z's cost via y passes 50. This is the <b>count-to-infinity</b> problem; with costs of 10,000 and 9,999 it would take far longer. <b>Poisoned reverse</b> is the fix for two-node loops: while z routes to x via y, it tells y that its distance to x is ∞, a little white lie. It does not help loops of three or more nodes.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Link cost change"><button class="btn" data-dv="good" aria-pressed="false">x–y cost falls 4 → 1</button><button class="btn" data-dv="bad" aria-pressed="true">x–y cost rises 4 → 60</button></div>
+<div class="grp-b"><button class="btn" id="c5-pr" aria-pressed="false">Poisoned reverse</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-dv" role="img" aria-label="Left: the three-node network x, y, z with link costs. Right: a chart of y's and z's estimated cost to x after each distance-vector update, showing either quick convergence or a long climb of alternating small increases"></svg></div>
+<p class="log" id="c5-dvlog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Count to infinity, update by update (y and z take turns). When the cost falls, two updates settle it. When it rises to 60, y and z ratchet each other up by 1 at a time until z gives up on y and uses its direct link of cost 50. Poisoned reverse cuts that to three updates.</figcaption>
+</figure>
+
+<p><b>LS versus DV.</b></p>
+<ul>
+<li><b>Messages</b>: LS sends O(|N||E|) messages and every change goes to everyone. DV exchanges messages only between neighbours, and only when least costs change.</li>
+<li><b>Convergence</b>: LS is O(|N|²). DV can converge slowly, with loops and count-to-infinity.</li>
+<li><b>Robustness</b>: an LS router can lie only about its own links, and each node computes its own table. A DV node can advertise wrong costs to everything, and its mistakes spread hop by hop. In 1997 one malfunctioning router at a small ISP fed bad routes to backbone routers and cut off large parts of the Internet for hours.</li>
+</ul>
+<p>Neither algorithm wins; both are used.</p>
+
+<h2 id="c5-ospf-s">Inside an autonomous system: OSPF</h2>
+<p class="sub">Link state, flooded within an AS, with optional areas.</p>
+<p>One flat network of identical routers can't work for two reasons. <b>Scale</b>: hundreds of millions of routers can't all store and broadcast everything, and DV would never converge. <b>Administrative autonomy</b>: each ISP wants to run and hide its own network. So routers are grouped into <b>autonomous systems</b> (ASs), each under one administration and identified by a globally unique <b>AS number</b> from the regional registries. An ISP may be one AS or many. Within an AS, all routers run the same <b>intra-AS routing protocol</b>.</p>
+<p><b>OSPF</b> (Open Shortest Path First, RFC 2328) and its cousin IS-IS dominate. "Open" means the specification is public, unlike Cisco's EIGRP, which stayed proprietary for about 20 years. OSPF is link state: each router floods link-state information to <b>every</b> router in the AS whenever a link changes, and at least every 30 minutes anyway. Each builds the full graph and runs Dijkstra from itself. The administrator sets the <b>link weights</b>, for example all 1 for minimum-hop routing, or inversely proportional to capacity to steer traffic off slow links. In practice operators often work backwards: they decide the flows they want and search for weights that produce them. OSPF messages ride directly on IP (protocol 89), so OSPF handles its own reliable flooding, and HELLO messages check neighbours. Its extras:</p>
+<ul>
+<li><b>Authentication</b>: a plaintext password (weak) or MD5 hashes with a shared secret and sequence numbers, so intruders, or networking students on a joyride, can't inject bad routes.</li>
+<li><b>Multiple equal-cost paths</b> can all be used.</li>
+<li><b>Multicast</b> via MOSPF.</li>
+<li><b>Hierarchy</b>: an AS can be split into <b>areas</b>, each running its own link-state algorithm. <b>Area border routers</b> connect areas through one <b>backbone</b> area. Inter-area traffic goes to a border router, across the backbone, then down to the destination.</li>
+</ul>
+
+<h2 id="c5-bgp-s">Between ASs: BGP, the glue of the Internet</h2>
+<p class="sub">Advertise prefixes with their AS paths; let policy choose.</p>
+<p>Getting from a phone in Timbuktu to a server in Silicon Valley crosses many ASs, and every AS runs the same <b>inter-AS protocol</b>: the <b>Border Gateway Protocol</b> (BGP, RFC 4271). The authors rank it alongside IP as the Internet's most important protocol. BGP is decentralised and asynchronous, in the spirit of DV. It routes to CIDR <b>prefixes</b> such as 138.16.68/22 (1,024 addresses), not to hosts. It gives each router two things:</p>
+<ol>
+<li><b>Reachability</b>: a subnet in effect shouts "I exist and I am here", and BGP makes sure all routers hear it.</li>
+<li><b>Best routes</b>: a router may learn several routes to a prefix and picks one by policy and reachability.</li>
+</ol>
+<p>Routers are <b>gateway routers</b>, at an AS's edge and linked to other ASs (1c, 2a, 2c, 3a in Figure 1), or <b>internal routers</b>. BGP sessions run over TCP port 179. <b>eBGP</b> sessions link gateways in different ASs; <b>iBGP</b> sessions run between routers in the same AS, often as a full mesh that needn't follow physical links. To spread prefix x: 3a tells 2c "AS3 x" over eBGP; 2c tells all of AS2 over iBGP; 2a tells 1c "AS2 AS3 x"; and 1c tells all of AS1.</p>
+<p>A prefix plus its <b>attributes</b> is a <b>route</b>. <b>AS-PATH</b> lists the ASs the advertisement has passed through; each AS adds its own number, and a router rejects any route containing its own AS, which prevents loops. <b>NEXT-HOP</b> is the address of the router interface where the AS-PATH begins, outside the AS but on a subnet attached to it. NEXT-HOP is the link to intra-AS routing. So router 1b knows two routes to x: (2a's interface; AS2 AS3; x) and (3d's interface; AS3; x).</p>
+
+<h2 id="c5-sel-s">Choosing among routes: hot potato and the BGP rules</h2>
+<p class="sub">Local preference first, then shortest AS path, then the nearest exit.</p>
+<p><b>Hot potato routing</b> picks the route whose NEXT-HOP router is cheapest to reach by intra-AS routing. It gets the packet out of your AS fast, like a burning potato you want to pass on, and it ignores costs outside the AS. It is a selfish algorithm. Different routers in one AS may even choose different AS paths: 1b exits via AS2, 1d goes straight to AS3. BGP's real <b>route-selection</b> process applies rules in order until one route remains:</p>
+<ol>
+<li>Highest <b>local preference</b>, a pure policy value set by the AS's administrator.</li>
+<li>Shortest <b>AS-PATH</b>. If this were the only rule, BGP would be DV with AS hops as the metric.</li>
+<li><b>Hot potato</b>: the closest NEXT-HOP.</li>
+<li>BGP identifiers as a final tie-breaker.</li>
+</ol>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Selection method"><button class="btn" data-bs="hot" aria-pressed="false">Hot potato only</button><button class="btn" data-bs="bgp" aria-pressed="true">Full BGP rules</button></div>
+<div class="grp-b"><button class="btn" id="c5-lp" aria-pressed="false">Prefer AS2 (local pref)</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-bgp" role="img" aria-label="Router 1b's two BGP routes to prefix x: via NEXT-HOP 2a with AS path AS2 AS3 at intra-AS cost 2, and via NEXT-HOP 3d with AS path AS3 at intra-AS cost 3. Rows for each selection rule show which routes survive, ending with the chosen route"></svg></div>
+<p class="log" id="c5-blog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Router 1b chooses a route to x. Hot potato alone picks the closer exit, 2a (2 hops against 3). Real BGP checks AS-path length before closeness, so it takes the one-AS route via 3d. A local-preference policy outranks both.</figcaption>
+</figure>
+
+<p>BGP tables in tier-1 routers hold over half a million routes. BGP also implements <b>IP anycast</b>: a CDN or DNS operator advertises the <b>same address</b> from servers in many places, and each router's route selection steers clients to the "nearest" copy. CDNs mostly avoid it, because a route change could send packets of one TCP connection to different servers. DNS uses it heavily: each of the 13 root addresses is served by many servers worldwide, and anycast routes each query to the nearest.</p>
+
+<h2 id="c5-pol-s">Routing policy and getting on the Internet</h2>
+<p class="sub">Who you advertise to decides who carries your traffic.</p>
+<p>Policy can trump everything, through local preference and through <b>selective advertisement</b>. In the book's example, A, B and C are backbone providers, and W, X and Y are access ISPs, which should carry only traffic to or from themselves. X is <b>multi-homed</b> to B and C. To avoid becoming a transit path between them, X advertises <b>only itself</b>: even if it knows a route XCY, it doesn't tell B. Among providers, the commercial rule of thumb is that traffic crossing a backbone must start or end in one of its customers; otherwise it's a free ride. So when B learns the route AW from A, it advertises BAW to its customer X but not to C. Peering agreements are negotiated pair by pair and usually kept confidential.</p>
+
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-pol" role="img" aria-label="Six autonomous systems: backbone providers A, B and C connected to each other; access ISP W under A, multi-homed X under B and C, and Y under C. Notes show X advertising only itself, and B advertising the path BAW to its customer X but not to its peer C"></svg></div>
+<figcaption><b>Figure 5.</b> Policy through selective advertisement. Multi-homed X hides its routes so that B and C can't use it for transit. Provider B passes routes to its customers but won't carry traffic between two other providers for free.</figcaption>
+</figure>
+
+<p>Why separate intra-AS and inter-AS protocols? <b>Policy</b> dominates between ASs, which decide whose traffic to carry, but matters little inside one. <b>Scale</b> is critical between ASs; inside, an AS can split itself or use areas. <b>Performance</b> comes second between ASs, where there's no cost metric beyond AS hops, but first inside.</p>
+<p><b>Getting an Internet presence</b> uses everything so far. Say you found Xanadu Inc. You connect to a local ISP and get an address range, say a /24 (256 addresses), and assign addresses to your web, mail and DNS servers and your gateway. You register xanadu.com with a registrar, which puts your DNS server's name and address into the .com TLD servers. Your DNS server maps www.xanadu.com and your mail server to their addresses. Finally, and crucially, your ISP uses <b>BGP</b> to advertise your prefix, and other ISPs pass it on until every router knows how to reach you.</p>
+
+<h2 id="c5-sdn-s">The SDN control plane</h2>
+<p class="sub">Switches match and act; a controller keeps the state; applications decide.</p>
+<p>SDN has four defining features:</p>
+<ul>
+<li><b>Flow-based forwarding</b> on any header fields.</li>
+<li><b>Separate data and control planes.</b></li>
+<li>Control functions run <b>outside</b> the switches, as a <b>controller</b> (or network operating system) plus <b>network-control applications</b>.</li>
+<li>A <b>programmable network</b>: a routing application might run Dijkstra, an access-control application might block packets, a load balancer might spread flows.</li>
+</ul>
+<p>This <b>unbundles</b> networking, much as PCs separated hardware, operating systems and applications that mainframe vendors once sold as one package.</p>
+<p>A controller has three layers, described bottom-up for once:</p>
+<ul>
+<li>A <b>communication layer</b>, the <b>southbound</b> interface to the devices (OpenFlow), including events such as links going up or down.</li>
+<li>A <b>network-wide state-management</b> layer: hosts, links, switches, flow tables and counters.</li>
+<li>The <b>northbound</b> interface to applications, often a REST API, through which applications read and write state and register for events.</li>
+</ul>
+<p>It is logically centralized but physically distributed, so it faces classic distributed-systems questions of ordering and consensus. NOX (2008) was the first controller; <b>OpenDaylight</b> and <b>ONOS</b> are today's major open-source ones. ONOS offers an <b>intent</b> framework, where an application asks for a result such as a connection between two hosts and a replicated distributed core.</p>
+
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-sdn" role="img" aria-label="SDN architecture in three tiers: network-control applications for routing, access control and load balancing at the top; the northbound API; the SDN controller with state management for link state, hosts, switches and flow tables over a communication layer speaking OpenFlow; the southbound API; and a row of SDN-controlled switches at the bottom. A numbered path shows a link failure reported by switch s1 and new flow tables pushed to s1, s2 and s4"></svg></div>
+<figcaption><b>Figure 6.</b> The SDN control plane, with the book's link-failure example as numbered steps. (1) s1 reports the dead s1–s2 link with a port-status message. (2) The controller updates its link-state database and (3) notifies the routing application, which (4) recomputes paths. (5) The flow-table manager (6) pushes new entries to s1, s2 and s4.</figcaption>
+</figure>
+
+<p><b>OpenFlow</b> runs over TCP port 6653. Controller-to-switch messages are <b>configuration</b>, <b>modify-state</b> (add, delete or modify flow entries), <b>read-state</b> (collect counters) and <b>send-packet</b>. Switch-to-controller messages are <b>flow-removed</b>, <b>port-status</b> and <b>packet-in</b> (a packet with no matching entry, or one whose action is "send to controller"). Swapping least-cost routing for something custom means changing one application, not firmware from several vendors.</p>
+<p><b>Google's B4</b> shows SDN at scale. It runs custom switches with OpenFlow agents, an out-of-band control network, controllers based on ONIX, BGP between data centres and IS-IS within them, and Paxos replication. A traffic-engineering application on top drives links at near <b>70% utilisation</b>, two to three times typical. B4 suits SDN because Google owns every device, bulk copies can yield to interactive traffic, and there are only a few dozen sites. SDN's roots go back to 2004 proposals, ATM control frameworks, and the <b>Ethane</b> project (over 300 switches in 2007), which became OpenFlow.</p>
+
+<h2 id="c5-icmp-s">ICMP: the Internet Control Message Protocol</h2>
+<p class="sub">Error reports and probes, carried inside IP.</p>
+<p>ICMP (RFC 792) lets hosts and routers exchange network-layer information, mostly <b>errors</b> such as "destination network unreachable". It sits just above IP: ICMP messages are IP payload (protocol 1). Each message has a <b>type</b> and a <b>code</b>, plus the header and first 8 bytes of the datagram that caused it.</p>
+<div class="scroll"><table class="cmp">
+<thead><tr><th>Type</th><th>Code</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>0</td><td>echo reply (answer to ping)</td></tr>
+<tr><td>3</td><td>0 / 1 / 2 / 3</td><td>destination network / host / protocol / <b>port</b> unreachable</td></tr>
+<tr><td>3</td><td>6 / 7</td><td>destination network / host unknown</td></tr>
+<tr><td>4</td><td>0</td><td>source quench (congestion control, seldom used)</td></tr>
+<tr><td>8</td><td>0</td><td>echo request (ping)</td></tr>
+<tr><td>9 / 10</td><td>0</td><td>router advertisement / discovery</td></tr>
+<tr><td>11</td><td>0</td><td><b>TTL expired</b></td></tr>
+<tr><td>12</td><td>0</td><td>IP header bad</td></tr>
+</tbody></table></div>
+<p><b>Ping</b> sends type 8 and gets type 0 back, usually answered by the operating system itself. <b>Traceroute</b> (Chapter 1) is built from ICMP:</p>
+
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-trace" role="img" aria-label="Sequence diagram of Traceroute: the source sends UDP probes to an unlikely port with TTL 1, 2 and 3. Router 1 and router 2 each discard the probe whose TTL expires and return ICMP type 11 code 0 with their name and address. The destination returns ICMP type 3 code 3, port unreachable, which tells the source to stop"></svg></div>
+<figcaption><b>Figure 7.</b> Traceroute, made of ordinary UDP probes and ICMP replies. Probe n has TTL n, so it expires at router n, which reports back (type 11). The probe that reaches the destination targets an unlikely port, so the destination answers port unreachable (type 3, code 3), the signal to stop. In practice each TTL is tried three times.</figcaption>
+</figure>
+
+<p>ICMPv6 (RFC 4443) reorganises the types and adds ones IPv6 needs, such as "Packet Too Big".</p>
+
+<h2 id="c5-mgmt-s">Network management: SNMP, MIBs, NETCONF and YANG</h2>
+<p class="sub">Monitor, test, poll, configure, analyse and control, at a reasonable cost.</p>
+<p>Keeping a network of thousands of interacting parts running is a job in itself. A network management framework has five pieces:</p>
+<ul>
+<li>A <b>managing server</b>, usually in a network operations centre with humans in the loop.</li>
+<li><b>Managed devices</b>: hosts, routers, switches, middleboxes, even thermometers.</li>
+<li><b>Data</b>, or "state": <b>configuration</b> data (set by the manager, such as an interface's address), <b>operational</b> data (learned, such as OSPF neighbours) and <b>statistics</b> (such as dropped packets or fan speed).</li>
+<li>An <b>agent</b> on each device.</li>
+<li>A <b>management protocol</b> between server and agents. It only provides capabilities; it doesn't manage the network itself.</li>
+</ul>
+<p>Operators manage in three ways. The <b>CLI</b> (command-line interface) is typed on the console or over SSH, possibly scripted. It is arcane, vendor-specific, error-prone and hard to scale; home routers offer a web menu instead. <b>SNMP/MIB</b> is used mostly to monitor. <b>NETCONF/YANG</b> configures the network as a whole.</p>
+<p><b>SNMPv3</b> (RFC 3410) is an application-layer protocol, usually over UDP, which the standard prefers, for reading and setting <b>MIB objects</b>. A MIB (management information base) object is a counter, a description, a status or protocol information. One example is ipSystemStatsInDelivers, a 32-bit counter of datagrams delivered to upper layers. Objects are defined in the oddly named <b>SMI</b> (Structure of Management Information) and grouped into modules; over 400 RFCs relate to MIBs. Its seven message types:</p>
+<ul>
+<li><b>GetRequest</b>, <b>GetNextRequest</b> (walk a table) and <b>GetBulkRequest</b> (a big block) read values.</li>
+<li><b>SetRequest</b> writes values.</li>
+<li><b>InformRequest</b> passes information from one manager to another.</li>
+<li><b>Response</b> answers a request.</li>
+<li><b>Trap</b> is unsolicited: a device restarted, a link went down, authentication failed.</li>
+</ul>
+<p>A request ID detects losses, and retransmission is left to the manager to do sensibly. SNMPv3's main change was security. Before it, SetRequest was rarely trusted, so SNMP was used for monitoring rather than control: security added late, again.</p>
+<p><b>NETCONF</b> (RFC 6241) answers an operators' wish list from a 2002 workshop: configure the <b>network as a whole</b>, with <b>atomic</b> changes across many devices that are rolled back on failure. It is remote procedure calls encoded in <b>XML</b> over a secure session such as TLS over TCP. The session opens with hello messages exchanging capabilities, then rpc and rpc-reply exchanges, notifications and a close. Its operations are get-config, get, edit-config (which can change the running configuration and roll back on error), lock and unlock (to avoid interference from SNMP or CLI users) and create-subscription. The book's example sets the MTU of interface Ethernet0/0 to 1,500 bytes and gets back an OK. <b>YANG</b> (RFC 6020) is the data-modelling language that defines the structure and meaning of that data, as SMI does for MIBs, and XML documents can be generated from YANG modules.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>The control plane computes forwarding tables, either per router (OSPF, BGP) or in a logically centralized SDN controller talking to simple agents.</li>
+<li>Link state: flood the map, run Dijkstra (O(n²)); in the book's graph every route from u except to v leaves via x. Distance vector: Bellman-Ford, d<sub>x</sub>(y) = min<sub>v</sub>{c(x, v) + d<sub>v</sub>(y)}, where good news travels fast and bad news counts to infinity (poisoned reverse fixes two-node loops).</li>
+<li>ASs give scale and autonomy. OSPF floods link state inside an AS, with authentication, equal-cost multipath and areas.</li>
+<li>BGP glues ASs together: eBGP and iBGP over TCP spread prefixes with AS-PATH and NEXT-HOP. Selection goes local preference, then shortest AS path, then hot potato, then tie-break. Anycast reuses it.</li>
+<li>Policy rules between ASs: selective advertisement keeps multi-homed customers from becoming transit, and providers carry only their customers' traffic.</li>
+<li>SDN: a southbound protocol (OpenFlow), state management and a northbound API for applications. Google's B4 runs links near 70% busy.</li>
+<li>ICMP carries errors and probes (ping, Traceroute via TTL-expired and port-unreachable). SNMP/MIBs monitor; NETCONF/YANG configure whole networks atomically.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../the-link-layer-and-lans/">Chapter 6: The link layer and LANs</a>: error detection, sharing a broadcast channel, Ethernet, switches, VLANs, data-centre networks, and a day in the life of a web request.</p>
+<footer class="chapter-source">A standalone summary of Chapter 5 of <i>Computer Networking: A Top-Down Approach</i> by James F. Kurose and Keith W. Ross (Pearson, 8th edition, 2021), written in new words with redrawn diagrams. Figures 2, 3 and 4 are interactive. Figure 3 simulates y and z updating alternately.</footer>

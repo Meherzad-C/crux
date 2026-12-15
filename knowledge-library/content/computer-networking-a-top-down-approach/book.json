@@ -1,0 +1,90 @@
+{
+  "title": "Computer Networking: A Top-Down Approach",
+  "libraryOrder": 6,
+  "author": "James F. Kurose and Keith W. Ross",
+  "edition": "8th edition",
+  "publisher": "Pearson",
+  "year": 2021,
+  "subject": "Computer networking",
+  "description": "A top-down guide to the Internet, from web applications and transport protocols through routing, local networks, wireless, and network security.",
+  "theme": {
+    "accent": [
+      "#c2381c",
+      "#ff8a6a"
+    ],
+    "cover": [
+      "#7f2417",
+      "#5a1a11"
+    ],
+    "heading": [
+      "#7f2417",
+      "#ff8a6a"
+    ],
+    "support": [
+      "#2d5f8f",
+      "#8db9e6"
+    ],
+    "tint": [
+      "#f6e4de",
+      "#3a1a14"
+    ]
+  },
+  "chapters": [
+    {
+      "number": 1,
+      "slug": "computer-networks-and-the-internet",
+      "title": "Computer networks and the Internet",
+      "part": "The big picture",
+      "interactive": true
+    },
+    {
+      "number": 2,
+      "slug": "the-application-layer",
+      "title": "The application layer",
+      "part": "Down the stack",
+      "interactive": true
+    },
+    {
+      "number": 3,
+      "slug": "the-transport-layer",
+      "title": "The transport layer",
+      "part": "Down the stack",
+      "interactive": true
+    },
+    {
+      "number": 4,
+      "slug": "the-network-layer-data-plane",
+      "title": "The network layer: data plane",
+      "part": "Down the stack",
+      "interactive": true
+    },
+    {
+      "number": 5,
+      "slug": "the-network-layer-control-plane",
+      "title": "The network layer: control plane",
+      "part": "Down the stack",
+      "interactive": true
+    },
+    {
+      "number": 6,
+      "slug": "the-link-layer-and-lans",
+      "title": "The link layer and LANs",
+      "part": "Down the stack",
+      "interactive": true
+    },
+    {
+      "number": 7,
+      "slug": "wireless-and-mobile-networks",
+      "title": "Wireless and mobile networks",
+      "part": "Beyond the basics",
+      "interactive": true
+    },
+    {
+      "number": 8,
+      "slug": "security-in-computer-networks",
+      "title": "Security in computer networks",
+      "part": "Beyond the basics",
+      "interactive": true
+    }
+  ]
+}

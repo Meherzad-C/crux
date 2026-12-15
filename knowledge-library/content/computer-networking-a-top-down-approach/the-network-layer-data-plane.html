@@ -1,0 +1,225 @@
+<header class="reading-title">
+<p class="kick">Down the stack · Chapter 4 of 8</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 4</span>The network layer: data plane</h1>
+<p class="lead">Unlike the layers above it, the network layer runs in every host <b>and every router</b>, which makes it the most complex layer in the stack. Kurose and Ross split it in two. The <b>data plane</b>, this chapter, is what each router does to each datagram in nanoseconds: look it up, push it through the switching fabric, queue it and schedule it out. The <b>control plane</b>, the next chapter, decides network-wide paths. This chapter opens up a router, then covers <b>IPv4</b> and its <b>addressing</b> (subnets, CIDR, DHCP, NAT), <b>IPv6</b>, and <b>generalized forwarding</b>, the match-plus-action idea behind software-defined networking (SDN).</p>
+<p class="meta">About 24 minutes to read · 8 figures, 3 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-planes" role="img" aria-label="Two ways to fill forwarding tables. Left: each router contains both a routing algorithm, which talks to the routing algorithms in other routers, and a forwarding table used by its data plane. Right: routers hold only forwarding tables; a remote controller computes the tables and installs them in each router"></svg></div>
+<figcaption><b>Figure 1.</b> The data plane is identical in both pictures: look up a header value in a forwarding table and send the packet out the matching link. What differs is the control plane. Traditionally every router runs a routing algorithm itself (left). In SDN a remote, software-defined controller computes and installs the tables (right).</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c4-ov-s">Overview</a>
+<a href="#c4-rtr-s">Inside a router</a>
+<a href="#c4-lpm-s">Lookup</a>
+<a href="#c4-sw-s">Switching</a>
+<a href="#c4-q-s">Queuing</a>
+<a href="#c4-sch-s">Scheduling</a>
+<a href="#c4-ip-s">IPv4</a>
+<a href="#c4-addr-s">Addressing</a>
+<a href="#c4-dhcp-s">DHCP</a>
+<a href="#c4-nat-s">NAT</a>
+<a href="#c4-v6-s">IPv6</a>
+<a href="#c4-gen-s">Generalized forwarding</a>
+<a href="#c4-mid-s">Middleboxes</a>
+</nav>
+
+<h2 id="c4-ov-s">Forwarding versus routing, and the best-effort service</h2>
+<p class="sub">Getting through one interchange versus planning the whole trip.</p>
+<p>The network layer's job sounds simple: move packets from sending host to receiving host. It has two distinct functions, which the authors keep carefully apart:</p>
+<ul>
+<li><b>Forwarding</b>: the router-local act of moving an arriving packet to the right output link, or blocking or duplicating it. It takes a few <b>nanoseconds</b>, so it is done in hardware. This is the <b>data plane</b>.</li>
+<li><b>Routing</b>: the network-wide process that chooses end-to-end paths. It takes <b>seconds</b> and is done in software. This is the <b>control plane</b>.</li>
+</ul>
+<p>In the driving analogy from Chapter 1, forwarding is getting through one interchange and routing is planning the trip from Pennsylvania to Florida. Every router has a <b>forwarding table</b>: it reads a header value (say 0110), looks it up, and sends the packet to the listed interface (say 2). Routing algorithms fill those tables. Traditionally each router runs one and exchanges <b>routing protocol</b> messages with its neighbours. In principle, humans could configure every table by hand, which shows that other control planes are possible. One is a separate <b>remote controller</b>, the heart of <b>SDN</b>, often with open-source software.</p>
+<p>What could the network layer promise? It could promise guaranteed delivery, delivery within a bounded delay, in-order delivery, guaranteed minimum bandwidth, or security. The Internet promises none of them. Its single <b>best-effort service</b> doesn't even guarantee delivery: a network that delivered nothing would technically qualify. ATM offered guarantees and Intserv proposed them. Yet best effort, plus enough bandwidth and adaptive applications like DASH, has proved good enough for Netflix and video calls. A terminology note: the book calls any packet-forwarding device a <b>packet switch</b>. <b>Link-layer switches</b> decide by frame fields (layer 2); <b>routers</b> decide by datagram fields (layer 3).</p>
+
+<h2 id="c4-rtr-s">What's inside a router</h2>
+<p class="sub">Input ports, a switching fabric, output ports and a routing processor.</p>
+<p>A router has four parts:</p>
+<ul>
+<li><b>Input ports</b> terminate the physical link, do link-layer processing, and above all <b>look up</b> the output port in the forwarding table. They send routing-protocol packets to the routing processor. (These are physical ports, not the software ports of Chapter 3. A Juniper MX2020 edge router has up to 800 ports of 100 Gbps.)</li>
+<li>The <b>switching fabric</b> connects inputs to outputs: a network inside the router.</li>
+<li><b>Output ports</b> queue packets from the fabric and transmit them.</li>
+<li>The <b>routing processor</b> runs the control plane: routing protocols, or in SDN talking to the controller, plus network management.</li>
+</ul>
+<p>The first three are hardware because the timing is brutal. With a 100 Gbps link and 64-byte datagrams, an input port has 5.12 ns per datagram. The control plane works on millisecond-to-second timescales, so it runs in software on an ordinary CPU.</p>
+
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-rtr" role="img" aria-label="Router architecture: input ports on the left, each doing line termination, link-layer processing and lookup; a switching fabric in the middle; output ports on the right, each queuing, doing link-layer processing and line termination; and a routing processor above that runs the control plane and copies the forwarding table down to each input port"></svg></div>
+<figcaption><b>Figure 2.</b> Inside a router. The data plane (bottom) runs in hardware at nanosecond scale. The routing processor (top) runs the control plane in software and pushes a shadow copy of the forwarding table to every line card, so lookups happen locally at each port.</figcaption>
+</figure>
+
+<p>The authors map this onto a <b>roundabout</b>. A car stops at an entry station and gives its final destination. An attendant names the exit (<b>destination-based forwarding</b>), or decides by the car's origin, make or roadworthiness, or turns it away (<b>generalized forwarding</b>). The entry station is the input port, the roundabout is the fabric and the exit road is the output port. That raises the designer's questions. What if the attendant is slow? What if the roundabout is slow? What if every car wants the same exit? How do you give some cars priority, or block others?</p>
+
+<h2 id="c4-lpm-s">Input processing and longest-prefix matching</h2>
+<p class="sub">Match the longest prefix; do it in nanoseconds.</p>
+<p>A table with one entry per IPv4 address would need over 4 billion rows. Instead, routers store <b>prefixes</b>. The book's example router has four links. Destinations 11001000 00010111 00010000 00000000 through …00010111 11111111 go to link 0. The block …00011000 00000000 to …00011000 11111111 goes to link 1. The block …00011001 00000000 to …00011111 11111111 goes to link 2, and everything else to link 3. Four entries suffice: prefixes 11001000 00010111 00010 (21 bits) → 0, 11001000 00010111 00011000 (24 bits) → 1, 11001000 00010111 00011 (21 bits) → 2, otherwise → 3.</p>
+<p>An address can match more than one entry, so the router applies the <b>longest prefix matching rule</b>: use the longest matching entry. Doing that at line rate needs special hardware. One option is fast lookup algorithms in on-chip DRAM with SRAM caches. Another is <b>TCAMs</b> (ternary content-addressable memories), which return the match for a 32-bit address in essentially constant time; Cisco's Catalyst 6500 and 7600 hold over a million entries. Input ports also check the version, checksum and TTL fields (and rewrite the last two) and update counters.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Destination address <input type="text" id="c4-la" value="200.23.24.170" size="18" spellcheck="false"></label>
+<div class="grp-b"><button class="btn" data-la="200.23.22.161">Book's first example</button><button class="btn" data-la="200.23.24.170">Book's second example</button><button class="btn" data-la="200.23.30.5">Another</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-lpm" role="img" aria-label="The destination address in binary above the book's four-entry forwarding table. Each prefix is drawn bit by bit and marked as matching or not; the longest matching prefix is highlighted and its link interface chosen"></svg></div>
+<p class="log" id="c4-llog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Longest-prefix matching on the book's table. 11001000 00010111 00010110 10100001 (200.23.22.161) matches only the first 21-bit prefix, so it goes to link 0. 11001000 00010111 00011000 10101010 (200.23.24.170) matches both the 24-bit and a 21-bit prefix, and the longer one wins: link 1.</figcaption>
+</figure>
+
+<p>Lookup-then-send is one case of a general <b>match plus action</b> pattern found throughout networking. Switches match link-layer addresses, firewalls match addresses and ports and drop packets, and NAT boxes match ports and rewrite them. It returns at the end of the chapter as generalized forwarding.</p>
+
+<h2 id="c4-sw-s">Switching fabrics</h2>
+<p class="sub">Through memory, over a bus, or across a crossbar.</p>
+<ul>
+<li><b>Via memory.</b> The earliest routers were ordinary computers. An interrupt, a copy into memory, a lookup by the CPU, a copy out. With memory bandwidth B packets/s, throughput is under <b>B/2</b>, and only one packet moves at a time. Modern versions (Cisco Catalyst 8500) do the lookup on the line cards and work like shared-memory multiprocessors.</li>
+<li><b>Via a bus.</b> The input port adds an internal label naming the output port and puts the packet on a shared bus. Every port sees it, but only the labelled one keeps it. One packet crosses at a time, so speed is capped by the bus: a roundabout that holds one car. That is enough for small networks; the Cisco 6500 has a 32 Gbps backplane bus.</li>
+<li><b>Via an interconnection network.</b> A <b>crossbar</b> of 2N buses joins N inputs to N outputs. Closing the crosspoint for A to Y lets A's packet through, while B to X can go at the same time. It is <b>non-blocking</b> unless two packets want the same output (Cisco 12000). Multistage fabrics (the Cisco CRS uses three non-blocking stages) and parallel fabrics, which spray a packet's chunks across K of N fabrics, scale further.</li>
+</ul>
+<p>Output processing selects and dequeues packets and does the link and physical transmission.</p>
+
+<h2 id="c4-q-s">Where queuing happens, and how much buffer to keep</h2>
+<p class="sub">Queues form at inputs and outputs; that's where packets are dropped.</p>
+<p>When the text says packets are "dropped in the network", this is where: router queues that run out of memory. Suppose N input and N output ports all run at R<sub>line</sub>, and the fabric moves packets at R<sub>switch</sub>.</p>
+<ul>
+<li><b>Input queuing.</b> If R<sub>switch</sub> is N times R<sub>line</sub>, input queues stay negligible: even if all N inputs target one output, each batch clears before the next arrives. A slower fabric forces packets to wait at inputs. In a crossbar, two head packets wanting the same output means one waits, and so does everything behind it, even packets bound for an idle output. This <b>head-of-the-line (HOL) blocking</b> makes input queues grow without bound once arrivals reach just <b>58%</b> of link capacity, under certain assumptions.</li>
+<li><b>Output queuing.</b> Even with a fabric N times faster, if all N inputs send to one output, N packets arrive in each transmission time and queues build. When buffers fill, the router can drop the newcomer (<b>drop-tail</b>) or evict queued packets. <b>Active queue management</b> (AQM) drops or ECN-marks packets <i>before</i> the buffer is full, to warn senders. Examples are RED (random early detection), PIE and CoDel.</li>
+</ul>
+<p><b>How much buffering?</b> The old rule of thumb was buffer B = RTT × C, so 250 ms × 10 Gbps = 2.5 Gbits. With N large flows, research suggests RTT × C/√N is enough, which is far less on backbones. More buffering isn't simply better. It means fewer losses but longer delays, and gamers and video callers count every millisecond. The authors compare buffering to salt: the right amount helps, too much spoils the dish. At the network edge, <b>bufferbloat</b> appears. A home router sends a game's TCP packets at one per 20 ms on a 200 ms RTT path. A burst of 25 packets arrives; once ACKs start returning, ACK clocking adds a new packet every time one leaves. So the queue stays at <b>five packets</b> forever. The pipe is full, but every packet waits an extra 100 ms. DOCSIS 3.1 added an AQM to fight exactly this.</p>
+
+<h2 id="c4-sch-s">Packet scheduling</h2>
+<p class="sub">FIFO, priority, round robin and weighted fair queuing.</p>
+<p>Which queued packet goes next? You know the options from real queues: British bus-stop <b>FIFO</b> (first in, first out), <b>priority</b> service for some customers, or <b>round robin</b> between classes. The book's examples use five packets, each taking three time units to transmit:</p>
+<ul>
+<li><b>FIFO</b> sends in arrival order. After packet 4 the link sits idle until packet 5 arrives.</li>
+<li><b>Priority queuing</b> classifies packets on arrival. For example, network management or voice traffic gets precedence over e-mail. The highest non-empty class goes first, FIFO within a class. It is <b>non-preemptive</b>: a high-priority packet that arrives mid-transmission waits for the current packet to finish.</li>
+<li><b>Round robin</b> alternates between classes. It is <b>work-conserving</b>: it never idles while any class has packets, skipping empty classes.</li>
+<li><b>Weighted fair queuing</b> (WFQ), widely used in routers, is round robin where class i gets at least w<sub>i</sub>/Σw<sub>j</sub> of the link, so at least R·w<sub>i</sub>/Σw<sub>j</sub> throughput even when every class is busy.</li>
+</ul>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Scheduling discipline"><button class="btn" data-sd="fifo" aria-pressed="true">FIFO</button><button class="btn" data-sd="prio" aria-pressed="false">Priority</button><button class="btn" data-sd="rr" aria-pressed="false">Round robin</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-sched" role="img" aria-label="Two timelines over 17 time units. Top: arrival times of packets 1 to 5, coloured by class. Bottom: which packet the link transmits in each interval under the chosen discipline, three units per packet, with idle gaps shown"></svg></div>
+<p class="log" id="c4-slog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Three schedulers on one arrival pattern, set up to behave as the book describes. Under priority (packets 1, 3 and 4 high), packet 3 overtakes packet 2, but packet 4 must wait for packet 2 because the discipline is non-preemptive. Round robin (classes 1, 2, 4 and 3, 5) alternates, then serves whatever is queued.</figcaption>
+</figure>
+
+<p>Classes could be defined by any header field, which raises <b>net neutrality</b>. The 2015 US FCC Open Internet Order set three rules: no blocking, no throttling and no paid prioritisation of lawful traffic. There were precedents. In 2005 a North Carolina ISP blocked the Vonage phone service, and in 2007 Comcast disrupted BitTorrent by forging TCP resets. The 2017 Restoring Internet Freedom Order rolled the rules back in favour of transparency. The debate is far from over.</p>
+
+<h2 id="c4-ip-s">IPv4: the datagram format</h2>
+<p class="sub">Twenty bytes of header that every networker should know by heart.</p>
+<p>To master IP addressing, the authors say, is to master the network layer. But first comes the <b>IPv4 datagram</b> (RFC 791):</p>
+
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-ipv4" role="img" aria-label="IPv4 datagram header drawn as rows 32 bits wide: version, header length, type of service, datagram length; identifier, flags, fragment offset; time-to-live, upper-layer protocol, header checksum; 32-bit source address; 32-bit destination address; options; then data"></svg></div>
+<figcaption><b>Figure 5.</b> The IPv4 datagram, 32 bits per row. Without options the header is 20 bytes, so a TCP segment inside it carries 40 bytes of headers in all. The fields routers touch on every hop are TTL (decremented) and the checksum (recomputed).</figcaption>
+</figure>
+
+<ul>
+<li><b>Version</b> (4 bits) tells the router how to read the rest. <b>Header length</b> is needed because options vary the length; with no options it is 20 bytes.</li>
+<li><b>Type of service</b> separates, say, telephony from file transfer, and holds the two ECN bits. <b>Datagram length</b> (16 bits) allows up to 65,535 bytes, though datagrams rarely exceed Ethernet's 1,500.</li>
+<li><b>Identifier, flags and fragment offset</b> support fragmentation, which IPv6 dropped.</li>
+<li><b>Time-to-live</b> (TTL) is decremented at each router. At 0 the datagram is dropped, so routing loops can't trap it forever.</li>
+<li><b>Protocol</b> (6 = TCP, 17 = UDP) is the glue to the transport layer, as port numbers are the glue to the application.</li>
+<li><b>Header checksum</b>: the Internet checksum over the header only. It is recomputed at every hop because TTL changes. Why check at both IP and TCP? IP covers only the header, TCP covers the whole segment, and either could run without the other.</li>
+<li><b>Source and destination addresses</b>, <b>options</b> (rare, and messy because they make header length vary) and the <b>data</b>, usually a segment but sometimes an ICMP message.</li>
+</ul>
+
+<h2 id="c4-addr-s">IPv4 addressing: interfaces, subnets and CIDR</h2>
+<p class="sub">Addresses belong to interfaces; prefixes belong to subnets.</p>
+<p>The boundary between a device and a link is an <b>interface</b>. A host usually has one; a router has one per link. IP addresses belong to <b>interfaces</b>, not machines. Each is 32 bits, written in <b>dotted-decimal</b> notation: 193.32.216.9 is 11000001 00100000 11011000 00001001. In the book's example, one router joins three groups of hosts. The hosts in one group and the router interface facing them share the leftmost 24 bits, 223.1.1.xxx, and are linked without any router between them. That group is a <b>subnet</b>, written <b>223.1.1.0/24</b>, where /24 (the <b>subnet mask</b>) says the leftmost 24 bits identify it. The recipe for finding subnets: detach every interface from its host or router, and each resulting island of connected interfaces is a subnet. Three routers joined by point-to-point links, each with a LAN, give <b>six</b> subnets: three LANs and three links.</p>
+<p>Address blocks are handed out under <b>CIDR</b> (Classless Interdomain Routing, pronounced "cider"). An address a.b.c.d/x has an x-bit <b>prefix</b>, the network part, shared by an organisation's devices. Routers outside the organisation look only at the prefix, so one table entry covers the whole organisation. The remaining 32 − x bits may be subnetted internally. Before CIDR, <b>classful</b> addressing allowed only 8-, 16- or 24-bit prefixes (classes A, B and C). A class C held just 254 hosts. A class B held 65,534, so a 2,000-host company got a B and wasted over 63,000 addresses, which is why class B space ran out.</p>
+<p>CIDR enables <b>address aggregation</b>. Fly-By-Night-ISP holds 200.23.16.0/20, splits it into eight /23 blocks for eight organisations, and tells the world just one thing: send me anything matching 200.23.16.0/20. Now suppose Organisation 1 (200.23.18.0/23) moves to ISPs-R-Us (199.31.0.0/16) without renumbering. ISPs-R-Us also advertises 200.23.18.0/23, and longest-prefix matching sends that traffic to it, since it is the more specific route. There is also the <b>broadcast address</b> 255.255.255.255, which delivers to every host on the subnet.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Address block <input type="text" id="c4-sa" value="200.23.16.0/20" size="20" spellcheck="false"></label>
+<div class="grp-b"><button class="btn" id="c4-ssplit" aria-pressed="false">Split into 8 equal blocks</button><button class="btn" data-sb="200.23.16.0/20">Fly-By-Night-ISP</button><button class="btn" data-sb="223.1.1.0/24">A /24 subnet</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-sub" role="img" aria-label="CIDR calculator: the block's 32 bits with the prefix bits highlighted, then the network address, mask, first and last address and size. When split, the eight equal sub-blocks are listed with their prefixes"></svg></div>
+<p class="log" id="c4-sublog" aria-live="polite"></p>
+<figcaption><b>Figure 6.</b> A CIDR calculator. Highlighted bits are the prefix that outside routers use. Splitting the book's ISP block 200.23.16.0/20 three more bits deep gives eight /23 blocks, 200.23.16.0/23 to 200.23.30.0/23, one per customer organisation.</figcaption>
+</figure>
+
+<p>Where do blocks come from? An organisation gets one from its ISP, the ISP from a <b>regional Internet registry</b> (ARIN, RIPE, APNIC, LACNIC), and the registries from <b>ICANN</b>. ICANN also manages the DNS root servers and the contentious business of domain names.</p>
+
+<h2 id="c4-dhcp-s">DHCP: plug-and-play addresses</h2>
+<p class="sub">Discover, offer, request, acknowledge.</p>
+<p>Router interfaces are usually configured by hand. Hosts usually get addresses from the <b>Dynamic Host Configuration Protocol</b> (DHCP, RFC 2131): a fixed address each time, or a temporary one. DHCP also supplies the subnet mask, the <b>default gateway</b> (first-hop router) and the local DNS server. That makes it <b>plug-and-play</b>, which matters most where hosts come and go, like a student's laptop moving from dorm to library to classroom. DHCP is client-server. Each subnet has a server, or a <b>relay agent</b> (usually the router) that knows one. A newcomer has no address and knows nobody's, so it broadcasts:</p>
+
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-dhcp" role="img" aria-label="Sequence diagram of DHCP between a newly arriving client and the DHCP server 223.1.2.5. Discover, sent from 0.0.0.0 to broadcast 255.255.255.255 port 67; offer of 223.1.2.4 with lifetime 3600 seconds, broadcast to port 68; request echoing the offer; acknowledgment"></svg></div>
+<figcaption><b>Figure 7.</b> The four DHCP messages from the book's example. The client has no address yet, so it sends from 0.0.0.0 and everything is broadcast to 255.255.255.255. Transaction IDs (654, then 655) pair replies with requests, and the lease lasts 3,600 seconds.</figcaption>
+</figure>
+
+<p>Several servers may answer, and the client picks one offer. Leases are often hours or days and can be renewed. DHCP's weakness is mobility: a new subnet means a new address, which breaks ongoing TCP connections (Chapter 7 shows how cellular networks avoid this).</p>
+
+<h2 id="c4-nat-s">Network address translation (NAT)</h2>
+<p class="sub">A whole home network hiding behind one address.</p>
+<p>Should a home ISP have to allocate a block for every phone, TV and printer, and should homeowners have to manage addresses? <b>NAT</b> avoids both. The home uses a <b>private</b> range such as 10.0.0.0/24 (10.0.0.0/8 is one of three ranges reserved by RFC 1918). Hundreds of thousands of homes reuse the same range, so these addresses mean nothing outside the home. To the Internet, the NAT router looks like a single device with one address, here 138.76.29.7, usually obtained by DHCP from the ISP, while it runs a DHCP server for the home. A <b>NAT translation table</b> maps (WAN address, port) to (LAN address, port). The 16-bit port field allows over 60,000 simultaneous connections per WAN address.</p>
+
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-nat" role="img" aria-label="NAT example: host 10.0.0.1 port 3345 sends to web server 128.119.40.186 port 80; the NAT router rewrites the source to 138.76.29.7 port 5001 and records the mapping in its translation table; the server's reply to 138.76.29.7 port 5001 is rewritten back to 10.0.0.1 port 3345"></svg></div>
+<figcaption><b>Figure 8.</b> The book's NAT walk-through. Outbound, the router swaps the private source (10.0.0.1, 3345) for its public one (138.76.29.7, 5001) and remembers the pair. Inbound, it looks up the destination port 5001 and swaps back. The web server never knows.</figcaption>
+</figure>
+
+<p>NAT has critics. Ports are meant to address processes, not hosts, so servers and P2P peers behind NAT can't easily accept incoming connections (hence <b>NAT traversal</b> tools). Purists object that routers should stop at layer 3, not rewrite addresses and port numbers. Firewalls and intrusion detection systems sit at the same boundary. <b>Firewalls</b> block by header fields, for example ICMP echo requests to stop ping sweeps, or anything not part of an approved TCP connection. An <b>IDS</b> does <b>deep packet inspection</b> against attack signatures, and an IPS also blocks. Neither stops attacks it has no signature for.</p>
+
+<h2 id="c4-v6-s">IPv6</h2>
+<p class="sub">Bigger addresses, a lean fixed header, and a very slow transition.</p>
+<p>The IETF started IPv6 in the early 1990s because the 32-bit space was filling up. IANA handed out its last free IPv4 pool in February 2011. (IPv5 was reserved for ST-2, a protocol that was later dropped.) IPv6 changes:</p>
+<ul>
+<li><b>128-bit addresses</b>, enough to address every grain of sand, plus <b>anycast</b> (deliver to any one of a group, such as the nearest mirror).</li>
+<li>A <b>fixed 40-byte header</b> for faster processing. Its fields are version (6), an 8-bit <b>traffic class</b>, a 20-bit <b>flow label</b> (for loosely defined flows needing special handling), payload length, <b>next header</b> (same values as IPv4's protocol field), <b>hop limit</b> (like TTL), and the source and destination addresses.</li>
+<li><b>Gone</b>: fragmentation at routers (too-big datagrams are dropped with a "Packet Too Big" ICMP message), the header checksum (the transport and link layers check anyway, and recomputing it per hop was costly), and options in the base header (they become a possible "next header").</li>
+</ul>
+<p>The transition is the hard part. Old IPv4 systems can't handle IPv6. A <b>flag day</b> like the 1983 NCP-to-TCP switch is unthinkable with billions of devices. Instead, <b>tunneling</b>: an IPv6 node wraps an entire IPv6 datagram as the payload of an IPv4 datagram (protocol number 41), addresses it to the IPv6 node at the far end of the IPv4 stretch, and the routers in between carry it unaware. Adoption has been slow but is speeding up. About 25% of Google's clients use IPv6, over a third of US government second-level domains support it, and 3GPP mandates it for mobile multimedia. The authors' lesson: changing the network layer is like replacing a house's foundation, while a new application is like a new coat of paint that the neighbours copy.</p>
+
+<h2 id="c4-gen-s">Generalized forwarding and SDN</h2>
+<p class="sub">Match on many header fields; forward, drop, copy or rewrite.</p>
+<p>Destination-based forwarding is one case of <b>match plus action</b>. Generalize the match to many header fields across layers, and the action to forwarding, load balancing, rewriting, dropping or sending to a special server, and one device can act as router, switch, NAT or firewall. The book calls such devices <b>packet switches</b>, and a remote controller computes and installs their tables. The example is <b>OpenFlow 1.0</b>, whose <b>flow table</b> entries hold header values to match, <b>counters</b> (packets matched, time since last update) and <b>actions</b>.</p>
+<ul>
+<li><b>Match</b> on 12 values: ingress port; source and destination MAC address, Ethernet type and VLAN fields (layer 2); source and destination IP address, protocol and type of service (layer 3); and source and destination ports (layer 4). Later versions allow 41 values. Wildcards are allowed (128.119.*.*), and priorities settle multiple matches. Matching across three layers brazenly defies layering. Some fields, such as TTL and length, can't be matched: the designers kept the abstraction minimal, in the spirit of Butler Lampson's advice to capture only the essentials.</li>
+<li><b>Actions</b>: <b>forward</b> (to a port, to all ports, to selected ports, or to the controller), <b>drop</b> (an entry with no action), or <b>modify</b> any of 10 header fields.</li>
+</ul>
+<p>In the book's network, switches s1, s2 and s3 each have four interfaces, and hosts sit on subnets 10.1, 10.2 and 10.3. Three example policies:</p>
+<div class="scroll"><table class="cmp">
+<thead><tr><th>Goal</th><th>Example entry</th><th>Why destination-based IP can't</th></tr></thead>
+<tbody>
+<tr><td><b>Custom path</b>: traffic from h5, h6 to h3, h4 goes s3 → s1 → s2, avoiding the s3–s2 link</td><td>at s1: ingress 1, IP src 10.3.*.*, IP dst 10.2.*.* → forward(4)</td><td>it would take the shortest path</td></tr>
+<tr><td><b>Load balancing</b>: h3's traffic to 10.1.*.* takes the direct link, h4's goes via s3</td><td>at s2: ingress 3, dst 10.1.*.* → forward(2); ingress 4, dst 10.1.*.* → forward(1)</td><td>it ignores who sent the packet</td></tr>
+<tr><td><b>Firewall</b>: s2 accepts only traffic from s3's hosts</td><td>at s2: src 10.3.*.*, dst 10.2.0.3 → forward(3); …0.4 → forward(4); nothing else listed</td><td>it ignores the source address</td></tr>
+</tbody></table></div>
+<p>Flow tables are an <b>API</b> for programming a switch, and networks of them can even host virtual networks that share hardware. <b>P4</b> goes further: a full language, with variables, arithmetic and conditionals, for line-rate packet processing.</p>
+
+<h2 id="c4-mid-s">Middleboxes and the Internet's architecture</h2>
+<p class="sub">The narrow waist is widening.</p>
+<p>RFC 3234 defines a <b>middlebox</b> as any box on the data path that does more than a router's standard job. There are three kinds:</p>
+<ul>
+<li><b>NAT</b>.</li>
+<li><b>Security</b>: firewalls, IDS, deep packet inspection, e-mail filters.</li>
+<li><b>Performance</b>: compression, caching, load balancing.</li>
+</ul>
+<p>Separate boxes with separate software and skills are costly. So <b>network function virtualization</b> (NFV) runs them as software on commodity hardware, as SDN did for control, and some outsource them to the cloud.</p>
+<p>Middleboxes blur the old clean split, in which the core handled IP headers and the edges handled everything else. Some call them an architectural abomination; others argue they exist for permanent reasons. RFC 1958 sums up the architecture's minimal principles: the goal is connectivity, the tool is IP, and intelligence lives at the ends. The <b>IP hourglass</b> has many protocols above and below but a <b>narrow waist</b> of one network protocol, which let Ethernet, WiFi, cellular and optical networks all join. The <b>end-to-end argument</b> (Saltzer, Reed and Clark) holds that a function the application can only complete itself belongs at the ends. Link-level error control is useful but incomplete, so reliability must be end to end. The authors joke that at 40-odd years old, the Internet's waist is thickening, as waists do in middle age.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Forwarding (data plane, per router, nanoseconds, hardware) is distinct from routing (control plane, network-wide, seconds, software or an SDN controller). The Internet offers only best effort.</li>
+<li>A router is input ports (lookup), a switching fabric (memory, bus or crossbar), output ports and a routing processor. Lookups use longest-prefix matching, often in TCAMs.</li>
+<li>Queues form at inputs (HOL blocking caps a crossbar at 58% load) and outputs. Buffering is a trade-off, and bufferbloat keeps queues full at the edge. Schedulers include FIFO, priority, round robin and WFQ.</li>
+<li>IPv4: a 20-byte header with TTL, protocol and a header checksum. Addresses belong to interfaces; subnets share a prefix; CIDR a.b.c.d/x enables aggregation, with longest prefix winning for exceptions.</li>
+<li>DHCP hands out addresses (discover, offer, request, ACK). NAT hides a private network behind one address using a port-based translation table.</li>
+<li>IPv6 has 128-bit addresses and a fixed 40-byte header, with no router fragmentation, checksum or options; it is deployed through tunneling.</li>
+<li>Generalized forwarding (OpenFlow) matches many fields and forwards, drops or rewrites, unifying routers, switches, firewalls and NAT.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../the-network-layer-control-plane/">Chapter 5: The network layer, control plane</a>: the routing algorithms and protocols (link state, distance vector, OSPF, BGP, SDN controllers) that fill in the forwarding tables.</p>
+<footer class="chapter-source">A standalone summary of Chapter 4 of <i>Computer Networking: A Top-Down Approach</i> by James F. Kurose and Keith W. Ross (Pearson, 8th edition, 2021), written in new words with redrawn diagrams. Figures 3, 4 and 6 are interactive. Figure 4's arrival times are chosen to reproduce the book's described behaviour.</footer>

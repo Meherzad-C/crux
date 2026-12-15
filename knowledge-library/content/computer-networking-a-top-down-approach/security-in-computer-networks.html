@@ -1,0 +1,214 @@
+<header class="reading-title">
+<p class="kick">Beyond the basics · Chapter 8 of 8</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 8</span>Security in computer networks</h1>
+<p class="lead">Alice and Bob want to talk securely, and Trudy the intruder can eavesdrop, insert, delete and modify messages. Secure communication needs <b>confidentiality</b>, <b>message integrity</b> and <b>end-point authentication</b>, plus <b>operational security</b> for whole networks. This chapter builds the toolkit: symmetric ciphers (AES with CBC), public keys (RSA), hashes, MACs, digital signatures, certificates and nonces. Then it shows the same tools at every layer: <b>PGP</b> for e-mail, <b>TLS</b> for TCP, <b>IPsec</b> VPNs, <b>WPA</b> and <b>4G/5G</b> authentication, and finally <b>firewalls</b> and <b>intrusion detection</b>.</p>
+<p class="meta">About 23 minutes to read · 8 figures, 4 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-trudy" role="img" aria-label="Alice's secure sender and Bob's secure receiver exchange data and control messages over a channel. Trudy, the intruder, sits on the channel and can eavesdrop, and can insert, delete or modify messages"></svg></div>
+<figcaption><b>Figure 1.</b> The security setting. Alice and Bob might be lovers, a browser and a bank, two routers swapping link states or two DNS servers. Trudy can read everything on the channel and change it. Every mechanism in this chapter answers some move Trudy can make.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c8-what-s">Goals</a>
+<a href="#c8-sym-s">Symmetric keys</a>
+<a href="#c8-pub-s">Public keys</a>
+<a href="#c8-int-s">Integrity</a>
+<a href="#c8-sig-s">Signatures</a>
+<a href="#c8-auth-s">Authentication</a>
+<a href="#c8-mail-s">E-mail</a>
+<a href="#c8-tls-s">TLS</a>
+<a href="#c8-ipsec-s">IPsec</a>
+<a href="#c8-wl-s">Wireless</a>
+<a href="#c8-fw-s">Firewalls</a>
+<a href="#c8-ids-s">IDS</a>
+</nav>
+
+<h2 id="c8-what-s">What network security means</h2>
+<p class="sub">Secrecy, integrity, authentication, and keeping the bad guys out.</p>
+<p>Alice and Bob are fixtures of security writing, more fun than "A" and "B". The authors note that love affairs, wartime and business are the usual reasons for secrecy, and choose the first. What they want:</p>
+<ul>
+<li><b>Confidentiality</b>: only Alice and Bob understand the message, which means encryption.</li>
+<li><b>Message integrity</b>: no alteration in transit, by malice or accident.</li>
+<li><b>End-point authentication</b>: each confirms who the other is, without being able to see them.</li>
+<li><b>Operational security</b>: firewalls and intrusion detection protect an organisation's network from worms, spying, mapping and DoS attacks.</li>
+</ul>
+<p>Trudy can <b>eavesdrop</b> (sniff and record) and <b>modify, insert or delete</b> messages. That lets her snoop, impersonate, hijack sessions and deny service. Cryptography is the cornerstone, and it turns out to underpin authentication and integrity as much as secrecy.</p>
+
+<h2 id="c8-sym-s">Symmetric-key cryptography</h2>
+<p class="sub">From Caesar to AES, and why identical blocks need chaining.</p>
+<p>Alice turns <b>plaintext</b> m into <b>ciphertext</b> using an algorithm and a <b>key</b> K<sub>A</sub>; Bob recovers it with K<sub>B</sub>, so K<sub>B</sub>(K<sub>A</sub>(m)) = m. Modern algorithms are public; only the keys are secret. In <b>symmetric</b> systems both keys are the same shared secret. In <b>public-key</b> systems there is a pair, one public and one private.</p>
+<ul>
+<li>The <b>Caesar cipher</b> shifts each letter k places. With k = 3, "bob, i love you. alice" becomes "ere, l oryh brx. dolfh". With only 25 keys, it breaks at once.</li>
+<li>A <b>monoalphabetic cipher</b> maps letters by any permutation: 26! ≈ 10<sup>26</sup> keys, but letter frequencies (e about 13%, t about 9%) and common pairs and triples break it. If Trudy is Bob's suspicious wife and guesses that "bob" and "alice" appear, she learns seven letter pairs at once.</li>
+<li>A <b>polyalphabetic cipher</b> rotates several monoalphabetic ciphers by position. Two Caesar shifts (5 and 19) in the pattern C1, C2, C2, C1, C2 encode the two b's of "bob" differently.</li>
+</ul>
+<p>Attacks are classified by what Trudy has: <b>ciphertext only</b>, <b>known plaintext</b> (some pairs of plaintext and ciphertext), or <b>chosen plaintext</b> (she picks the plaintext and sees the ciphertext; "the quick brown fox…" breaks a letter substitution outright).</p>
+<p>Modern <b>block ciphers</b> (used in PGP, TLS and IPsec) encrypt k-bit blocks with a one-to-one mapping. With k = 3 there are 8! = 40,320 possible mappings. The book's example maps 000→110, 001→111, 010→101, 011→100, 100→011, 101→010, 110→000, 111→001, so 010110001111 becomes 101000111001. Full tables for k = 64 would need 2<sup>64</sup> entries, so real ciphers <b>simulate</b> random tables. They split a block into 8-bit chunks, run each through a small table, scramble the bit positions, and repeat for n rounds so every input bit affects every output bit. <b>DES</b> uses 64-bit blocks and 56-bit keys. <b>AES</b> uses 128-bit blocks and keys of 128, 192 or 256 bits. Brute force means trying all 2<sup>n</sup> keys: a machine that cracked DES in one second would need about 149 trillion years for 128-bit AES.</p>
+<p>Encrypting each block independently leaks patterns: repeated blocks such as "HTTP/1.1" give repeated ciphertext. Mixing in a fresh random r(i) per block, c(i) = K<sub>S</sub>(m(i) ⊕ r(i)), fixes that but doubles the bits sent. <b>Cipher block chaining</b> (CBC) gets the benefit nearly free. Send one random <b>initialisation vector</b> c(0) in the clear, then compute c(i) = K<sub>S</sub>(m(i) ⊕ c(i − 1)). The receiver decrypts and XORs with the previous ciphertext block. Protocols must therefore carry the IV.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Plaintext (3-bit blocks) <input type="text" id="c8-cp" value="010010010" size="16" spellcheck="false"></label>
+<label>IV <input type="text" id="c8-civ" value="001" size="5" spellcheck="false"></label>
+<div class="grp-b" role="group" aria-label="Mode"><button class="btn" data-cm="ecb" aria-pressed="false">Block by block</button><button class="btn" data-cm="cbc" aria-pressed="true">Cipher block chaining</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-cbc" role="img" aria-label="The book's 3-bit block cipher applied to the plaintext blocks. Block by block, identical plaintext blocks give identical ciphertext; with cipher block chaining each block is first XORed with the previous ciphertext block, starting from the IV, so identical plaintext blocks give different ciphertext"></svg></div>
+<p class="log" id="c8-clog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Why chaining matters, using the book's 3-bit cipher. The plaintext 010 010 010 encrypts to 101 101 101 block by block, which shows Trudy that the blocks repeat. With CBC and IV 001 it becomes 100 000 101.</figcaption>
+</figure>
+
+<h2 id="c8-pub-s">Public-key encryption and RSA</h2>
+<p class="sub">Encrypt with Bob's public key; only his private key undoes it.</p>
+<p>For over 2,000 years, secret communication required a shared secret, and agreeing on one needed a secure channel, such as two of Caesar's centurions meeting at the baths. In 1976 <b>Diffie and Hellman</b> showed how to manage without one (British researchers had found similar ideas secretly in the early 1970s). Bob publishes a <b>public key</b> K<sub>B</sub><sup>+</sup> and keeps a <b>private key</b> K<sub>B</sub><sup>−</sup>, such that K<sub>B</sub><sup>−</sup>(K<sub>B</sub><sup>+</sup>(m)) = m. Anyone can encrypt to Bob, which also means anyone can claim to be Alice, so signatures are needed too.</p>
+<p><b>RSA</b> (Rivest, Shamir, Adleman) works in modulo-n arithmetic and treats any message as a number:</p>
+<ol>
+<li>Choose two large primes p and q. RSA Laboratories recommends that their product be about 1,024 bits.</li>
+<li>Compute n = pq and z = (p − 1)(q − 1).</li>
+<li>Choose e &lt; n with no common factor with z.</li>
+<li>Find d such that ed mod z = 1.</li>
+<li>Publish (n, e) as the public key; keep (n, d) private.</li>
+</ol>
+<p>To encrypt, compute c = m<sup>e</sup> mod n; to decrypt, compute m = c<sup>d</sup> mod n. It works because of a number-theory result: x<sup>y</sup> mod n = x<sup>(y mod z)</sup> mod n, and ed mod z = 1. The two exponents also work in the <b>other order</b>, which is what makes signatures possible. RSA's security rests on factoring n being hard; quantum algorithms are a future threat. Exponentiation is slow, so RSA usually just carries a <b>session key</b> for a symmetric cipher. Diffie-Hellman can also establish session keys, though it can't encrypt arbitrary messages.</p>
+
+<figure class="panel">
+<div class="ctl"><label>p <input type="number" id="c8-rp" value="5" min="3" max="97"></label><label>q <input type="number" id="c8-rq" value="7" min="3" max="97"></label><label>e <input type="number" id="c8-re" value="5" min="3" max="999"></label>
+<label>Message <input type="text" id="c8-rm" value="love" size="10" spellcheck="false"></label><div class="grp-b"><button class="btn" id="c8-rbook">Book's example</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-rsa" role="img" aria-label="RSA worked example: n, z and the private exponent d computed from p, q and e; then a table encrypting each letter of the message, as a number from 1 to 26, with c equal to m to the e mod n, and decrypting it back with c to the d mod n"></svg></div>
+<p class="log" id="c8-rlog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> RSA with toy numbers. The book's Bob picks p = 5 and q = 7, so n = 35 and z = 24, chooses e = 5, and finds d = 29 (since 5 × 29 = 145 = 6 × 24 + 1). The letters l, o, v, e (12, 15, 22, 5) encrypt to 17, 15, 22, 10, and raising those to the 29th power mod 35 brings them back.</figcaption>
+</figure>
+
+<h2 id="c8-int-s">Message integrity: hashes and MACs</h2>
+<p class="sub">A fingerprint plus a shared secret proves who sent it and that it wasn't changed.</p>
+<p>Bob must verify that a message came from Alice and wasn't tampered with, for example a link-state advertisement that Trudy might forge. A <b>cryptographic hash function</b> H maps any input to a fixed-size fingerprint, and it must be computationally infeasible to find two messages with the same hash. The Internet checksum fails this: "IOU100.99BOB" and "IOU900.19BOB" have the same 4-byte checksum, B2 C1 D2 AC, a costly coincidence for Bob. <b>MD5</b> (128 bits) and <b>SHA-1</b> (160 bits, a US federal standard) are the classic hash functions.</p>
+<p>Sending (m, H(m)) proves nothing, because Trudy can compute H too. Add a shared secret s, the <b>authentication key</b>. Alice sends (m, H(m + s)), where H(m + s) is the <b>message authentication code</b> (MAC; not the link-layer MAC). Bob recomputes it with s. No encryption is needed, which suits routing protocols. The common standard, <b>HMAC</b>, hashes twice. Keys are distributed by hand or by public-key encryption.</p>
+
+<h2 id="c8-sig-s">Digital signatures and certificates</h2>
+<p class="sub">Sign a hash with your private key; a CA vouches for your public key.</p>
+<p>A signature must be <b>verifiable</b> and <b>non-forgeable</b>. A MAC can't be a signature, because the verifier knows the key too. Bob signs with his <b>private key</b>, K<sub>B</sub><sup>−</sup>(m). Anyone can check that K<sub>B</sub><sup>+</sup>(K<sub>B</sub><sup>−</sup>(m)) = m, and only Bob could have produced it. If m is changed, the check fails, so signatures also give integrity. Signing a long message is expensive, so Bob signs its <b>hash</b>.</p>
+
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-sig" role="img" aria-label="Signing and verifying. Sender: the long message goes through a hash function to a digest, which is encrypted with Bob's private key to form the signature; message and signature are sent. Receiver: hashes the received message, decrypts the signature with Bob's public key, and compares the two digests"></svg></div>
+<figcaption><b>Figure 4.</b> A digital signature is an encrypted hash. Bob signs a short digest with his private key. Alice hashes what she received and decrypts the signature with Bob's public key. If the two digests match, the message is Bob's and unchanged.</figcaption>
+</figure>
+
+<p>Comparing the two: a MAC needs only hashing and a shared key; a signature needs public keys and an infrastructure. OSPF, TLS and IPsec use MACs; PGP uses signatures. Public keys raise their own problem, shown by the <b>pizza prank</b>. Trudy orders a pizza in Bob's name, signs the order with her own private key, and attaches her public key as if it were Bob's. Alice verifies the signature happily, and Bob receives a pepperoni-and-anchovy pizza he didn't order. The fix is a <b>certification authority</b> (CA). A CA verifies an identity, then issues a signed <b>certificate</b> binding the public key to that identity, so Alice checks Bob's certificate with the CA's public key. You can trust a key only as far as you trust the CA's checks. <b>X.509</b> certificates contain a version, serial number, signature algorithm, issuer name, validity period, subject name and subject public key.</p>
+
+<h2 id="c8-auth-s">End-point authentication: building ap4.0</h2>
+<p class="sub">Prove you are you, and that you are here now.</p>
+<p>Authenticating a <i>live</i> party over a network has to rely only on messages. As with rdt in Chapter 3, the authors build a protocol, <b>ap</b>, and break each version in turn.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Protocol version"><button class="btn" data-ap="1" aria-pressed="false">ap1.0</button><button class="btn" data-ap="2" aria-pressed="false">ap2.0</button><button class="btn" data-ap="3" aria-pressed="false">ap3.0</button><button class="btn" data-ap="31" aria-pressed="false">ap3.1</button><button class="btn" data-ap="4" aria-pressed="true">ap4.0</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-ap" role="img" aria-label="Sequence diagram between Alice, Bob and Trudy for the chosen authentication protocol version, showing Alice's messages and, below, Trudy's attack and whether it succeeds"></svg></div>
+<p class="log" id="c8-aplog" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> Five attempts at authentication. Claiming a name, checking the source address, sending a password and sending an encrypted password all fall to impersonation, spoofing, sniffing or replay. Only a fresh <b>nonce</b>, encrypted with the shared key, proves Alice is both genuine and live.</figcaption>
+</figure>
+
+<p>Spoofing could be blocked if every first-hop router dropped datagrams with source addresses not its own (RFC 2827), but that isn't universal. Encrypting the password hides it but not from <b>playback</b>: Trudy just replays the encrypted blob. TCP faced the same problem with old SYNs and solved it with fresh initial sequence numbers. The authentication equivalent is a <b>nonce</b>, a number used once in a lifetime. Bob sends R; Alice returns K<sub>A−B</sub>(R); only someone holding the key, right now, could do that.</p>
+
+<h2 id="c8-mail-s">Securing e-mail: PGP</h2>
+<p class="sub">A session key for secrecy, a signature for authenticity.</p>
+<p>Security can live at any of the top four layers. Network-layer security gives blanket coverage but can't authenticate users. Application-layer security is easy to deploy now: developers can "just do it". For e-mail, Alice and Bob want confidentiality, sender authentication, message integrity and receiver authentication. A design built step by step:</p>
+<ul>
+<li><b>Confidentiality.</b> Pick a random session key K<sub>S</sub>, encrypt the message with it, encrypt K<sub>S</sub> with Bob's public key, and send both. Public-key encryption of the whole message would be too slow.</li>
+<li><b>Authentication and integrity.</b> Hash the message, sign the hash with Alice's private key, and send it with the plaintext.</li>
+<li><b>All of it.</b> Sign first, then treat the signed package as the message and encrypt it. Each side uses public-key cryptography twice.</li>
+</ul>
+<p>Bob and Alice still need each other's real public keys, which brings in certification again. <b>PGP</b> (Phil Zimmermann, 1991) is essentially this design. It uses MD5 or SHA for hashes, CAST, triple-DES or IDEA for symmetric encryption, and RSA for public keys. The private key is protected by a password, and messages can be signed, encrypted or both. Instead of CAs, PGP uses a <b>web of trust</b>: users certify each other's keys, sometimes at key-signing parties.</p>
+
+<h2 id="c8-tls-s">Securing TCP: TLS</h2>
+<p class="sub">Handshake, derive keys, then send MAC-protected encrypted records.</p>
+<p>TLS (standardised by the IETF; the earlier SSL came from Netscape) protects Gmail, Amazon, eBay, Taobao and every https URL; hundreds of billions of dollars a year flow over it. When Bob buys perfume from Alice Incorporated, the risks are clear. Without confidentiality, his card number is stolen. Without integrity, his order is changed to ten bottles. Without server authentication, Trudy's site wears Alice's logo and takes his money. TLS lives in the application but looks to developers like TCP with a socket API.</p>
+<p>The authors first describe <b>almost-TLS</b>:</p>
+<ol>
+<li><b>Handshake.</b> After the TCP handshake, Bob sends hello. Alice returns her <b>certificate</b>. Bob creates a <b>master secret</b> (MS), encrypts it with Alice's public key and sends it.</li>
+<li><b>Key derivation.</b> Both derive four keys from the MS: encryption and HMAC keys for each direction (E<sub>B</sub>, M<sub>B</sub>, E<sub>A</sub>, M<sub>A</sub>).</li>
+<li><b>Data transfer.</b> The byte stream is cut into <b>records</b>. Each record gets an HMAC and is then encrypted. The record header (type, version, length) stays in the clear.</li>
+</ol>
+<p>Trudy could still <b>reorder</b> records by adjusting the unencrypted TCP sequence numbers, so TLS includes its own per-record <b>sequence number</b> in each HMAC (without sending it).</p>
+<p>Real TLS adds negotiation and nonces. The client offers its algorithms and a client nonce. The server picks a symmetric, a public-key and an HMAC algorithm, and returns them with its certificate and a server nonce. The client sends a <b>pre-master secret</b> encrypted with the server's key. Both derive the MS from the pre-master secret and nonces, then the keys (and the CBC IVs). Finally each side sends an HMAC of all the handshake messages. That stops Trudy quietly deleting the strong algorithms from the cleartext offer. The <b>nonces</b> stop a <b>connection replay</b>: replaying yesterday's whole session would otherwise look like a second, identical order. Closing uses a TLS record type, because a bare TCP FIN would allow a <b>truncation attack</b>.</p>
+
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-tls" role="img" aria-label="Sequence diagram of the TLS handshake between client and server: client hello with supported algorithms and a client nonce; server choice of algorithms with certificate and server nonce; encrypted pre-master secret; both sides derive keys; client and server each send an HMAC of all handshake messages; then encrypted records with HMACs"></svg></div>
+<figcaption><b>Figure 6.</b> The TLS handshake, simplified as the book presents it. The nonces make each session's keys unique, defeating connection replay. The closing HMACs over the whole handshake catch a man in the middle who tampered with the cleartext algorithm list.</figcaption>
+</figure>
+
+<h2 id="c8-ipsec-s">Network-layer security: IPsec and VPNs</h2>
+<p class="sub">Blanket coverage for every datagram between two gateways.</p>
+<p>Network-layer confidentiality hides everything: segments, ICMP and SNMP alike. That's <b>blanket coverage</b>. IPsec also provides source authentication, integrity and replay prevention. Its main use is the <b>virtual private network</b> (VPN): instead of building a costly private network, an organisation's offices and travelling staff send encrypted traffic over the public Internet. Traffic inside each office stays plain IPv4. A <b>gateway router</b> turns datagrams that leave for another site into IPsec datagrams. To public routers these look like ordinary IPv4 datagrams.</p>
+<p>IPsec has two protocols: <b>AH</b> (authentication and integrity) and <b>ESP</b> (those plus confidentiality, and far more used). Endpoints first create a <b>security association</b> (SA), a one-way logical connection. A headquarters with one branch office and n travelling salespeople, all two-way, needs 2 + 2n SAs. Each SA's state includes a 32-bit <b>SPI</b> (security parameter index), the origin and destination interfaces (in the book's example 200.168.1.100 and 193.68.2.23), the encryption and MAC types and keys. It is stored in the <b>Security Association Database</b> (SAD). A <b>Security Policy Database</b> (SPD) decides which datagrams get IPsec, and with which SA: the SPD says what to do, the SAD how.</p>
+
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-ipsec" role="img" aria-label="IPsec tunnel-mode datagram: a new IP header, then an ESP header with SPI and sequence number, then the original IP datagram and ESP trailer with padding, pad length and next header, then an ESP MAC. Brackets mark the encrypted part, the authenticated part called the enchilada, and the whole"></svg></div>
+<figcaption><b>Figure 7.</b> An IPsec datagram in tunnel mode, which the authors compare to a Tex-Mex enchilada. The original datagram (172.16.1.17 to 172.16.2.48) and trailer are encrypted. With the ESP header added, that's the "enchilada", covered by the MAC. A new IP header from 200.168.1.100 to 193.68.2.23, protocol 50, carries it across the Internet.</figcaption>
+</figure>
+
+<p>R2 receives it, sees protocol 50, finds the SA from the SPI, checks the MAC, checks the sequence number against replay, decrypts, strips the padding and forwards the original datagram. Trudy in the middle sees only R1 and R2's addresses. She can't tell whether it is TCP, UDP or ICMP, which is more than TLS hides, and she can't tamper, masquerade or replay. Keys for a few endpoints can be entered by hand. Large VPNs use <b>IKE</b> (Internet Key Exchange), in two phases. In phase 1, two message exchanges use Diffie-Hellman to build a bidirectional <b>IKE SA</b>, then reveal and sign identities over it. In phase 2, the IPsec SAs are created in each direction without further public-key work, so many SAs are cheap.</p>
+
+<h2 id="c8-wl-s">Securing wireless LANs and 4G/5G</h2>
+<p class="sub">Mutual authentication with nonces, then AES-encrypted frames.</p>
+<p>Anyone within radio range can sniff. Both WiFi and cellular networks need <b>mutual authentication</b> (the network checks the device, and the device checks the network) and fast <b>symmetric encryption</b> of frames. In 802.11 there are four phases:</p>
+<ol>
+<li><b>Discovery</b> of the security options.</li>
+<li><b>Mutual authentication and key derivation</b>, between the device and an <b>authentication server</b> (AS) relayed by the AP. The device and AS already share a secret.</li>
+<li>The AS gives the <b>session key</b> to the AP.</li>
+<li><b>Encrypted traffic</b> with AES.</li>
+</ol>
+<p>The original <b>WEP</b> was badly flawed, leaving users as exposed as if they had no security. <b>WPA</b> (2003) fixed it, and WPA2 mandated AES. Its <b>four-way handshake</b> begins with a nonce from the AS. The device answers with its own nonce and an HMAC proving it knows the shared secret, and both sides compute the session key from the two nonces, the secret and the MAC addresses. WPA3 (2018) closed a nonce-reuse attack. Messages use <b>EAP</b> end to end: EAP over LAN on the wireless hop, then RADIUS (to be replaced by DIAMETER) over UDP to the AS.</p>
+<p>In <b>4G</b>, the SIM and the home HSS share a secret K<sub>HSS-M</sub>, and the visited MME acts as middleman in the <b>AKA</b> (authentication and key agreement) protocol:</p>
+<ol>
+<li>The device's attach request carries its IMSI. The MME forwards it, with information about the visited network, to the HSS.</li>
+<li>The HSS returns an <b>auth_token</b> that only the key holder could make, plus the expected response <b>xres</b>.</li>
+<li>The device checks the token, which authenticates the network, and returns its own <b>res</b>.</li>
+<li>The MME compares res with xres, which authenticates the device, without ever learning the key.</li>
+<li>Device and base station derive AES keys for the data and control planes.</li>
+</ol>
+<p>Authenticating the network matters because rogue base stations exist. <b>5G</b> moves the authentication decision to the home network, adds an EAP-based variant (AKA′) and an IoT option without a pre-shared key, and encrypts the IMSI so it is never sent in the clear.</p>
+
+<h2 id="c8-fw-s">Operational security: firewalls</h2>
+<p class="sub">One checkpoint at the drawbridge.</p>
+<p>To an administrator, the world divides into insiders and everyone else, and traffic in and out should pass one checkpoint, like a castle gate or a security desk. A <b>firewall</b> has three goals. All traffic must pass through it. Only traffic authorised by local policy gets through. And the firewall itself must be immune to penetration, because a compromised firewall gives a false sense of security, which is worse than none. Vendors include Cisco and Check Point; Linux iptables works too, and SDN can install firewall rules in routers. There are three kinds:</p>
+<ul>
+<li><b>Traditional packet filters</b> judge each datagram alone. They look at IP addresses, protocol, TCP or UDP ports, TCP flags (SYN, ACK), ICMP type, direction and interface. Policies follow, such as blocking outside SYNs except to the web server's port 80, dropping non-DNS UDP to stop Internet radio hogging bandwidth, or dropping outgoing ICMP "TTL expired" so outsiders can't traceroute the network. Blocking inbound segments with <b>ACK = 0</b> kills every connection started from outside while allowing inside users out. Rules live in per-interface <b>access control lists</b>, checked top to bottom. Address-based rules can't stop spoofed sources.</li>
+<li><b>Stateful filters</b> track connections in a <b>connection table</b>: they see the SYN/SYNACK/ACK, the FIN, or 60 seconds of silence. A stateless filter must allow any outside packet with ACK = 1 from port 80, which attackers can use. A stateful filter lets such a packet in only if it belongs to a connection an insider opened.</li>
+<li><b>Application gateways</b> look at application data, for example letting only chosen, authenticated users Telnet out. The router blocks all Telnet except from the gateway, so users must log in to the gateway, which relays the session. The costs: one gateway per application, a performance hit, and clients that must know about the gateway. Mail servers and web caches are application gateways too.</li>
+</ul>
+
+<figure class="panel">
+<div class="ctl"><label>Packet <select id="c8-fp" class="btn"><option value="0">Inside host fetches a web page (TCP to port 80)</option><option value="1" selected>Web server's reply (TCP from port 80, ACK)</option><option value="2">Attacker's fake reply (TCP from port 80, ACK, no connection)</option><option value="3">Outsider opens a connection (TCP SYN to port 80)</option><option value="4">Inside host queries DNS (UDP to port 53)</option><option value="5">Inbound UDP to port 7070 (Internet radio)</option></select></label>
+<div class="grp-b" role="group" aria-label="Filter type"><button class="btn" data-fs="0" aria-pressed="true">Stateless filter</button><button class="btn" data-fs="1" aria-pressed="false">Stateful filter</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-fw" role="img" aria-label="The book's access control list for organisation 222.22/16, five rules checked top to bottom, with the chosen packet's fields above. The first matching rule is highlighted and the verdict, allow or deny, is shown; the stateful version also checks the connection table"></svg></div>
+<p class="log" id="c8-flog" aria-live="polite"></p>
+<figcaption><b>Figure 8.</b> The book's access control list for 222.22/16, which allows only web browsing started inside, plus DNS. The attacker's packet with ACK set and source port 80 slips through a stateless filter. A stateful filter adds a "check connection" step to rules 2 and 4 and drops it, because no inside host opened that connection.</figcaption>
+</figure>
+
+<p>For <b>privacy</b>, TLS to a site still reveals your IP address to the site and the site's address to your ISP. A <b>trusted proxy</b> reached over TLS hides both, but the proxy sees everything. <b>Tor</b> routes traffic through a random chain of three volunteer proxies, so that, if they don't collude, nobody links you to the site.</p>
+
+<h2 id="c8-ids-s">Intrusion detection and prevention</h2>
+<p class="sub">Look inside the packets, compare with signatures or with normal.</p>
+<p>Many attacks show only in the payload, so they need <b>deep packet inspection</b>. An <b>intrusion detection system</b> (IDS) raises alerts; an <b>intrusion prevention system</b> (IPS) drops suspicious traffic. Both detect the same things: network mapping (nmap), port and TCP stack scans, DoS floods, worms and viruses, and exploits. Organisations often deploy several sensors reporting to a central processor, because comparing every packet against tens of thousands of signatures at gigabit rates is heavy work. A typical layout puts a <b>high-security</b> region behind both the filter and an application gateway, and a <b>demilitarised zone</b> (DMZ), behind only the filter, for public servers such as the web server and authoritative DNS.</p>
+<p>There are two approaches. <b>Signature-based</b> systems match packets against rules written by experts. They are widely deployed, but blind to new attacks, prone to false alarms, and can be swamped. <b>Anomaly-based</b> systems learn normal traffic and flag statistical oddities, such as a surge of ICMP or port scans. They can catch new attacks, but telling odd from malicious is hard, so most deployments are signature-based. <b>Snort</b> is the open-source standard: hundreds of thousands of deployments, it uses libpcap like Wireshark, and handles about 100 Mbps per sensor. A sample rule alerts on any ICMP echo request (type 8) with an empty payload arriving from outside: the fingerprint of an nmap ping sweep. Its user community typically publishes signatures for a new attack within hours.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Goals: confidentiality, integrity, end-point authentication and operational security, against a Trudy who can read, insert, delete and modify.</li>
+<li>Symmetric ciphers (DES, AES) are fast; chaining (CBC with an IV) hides repeated blocks. Public keys (RSA: n = pq, ed mod z = 1, c = m<sup>e</sup> mod n) solve key distribution but are slow, so they usually carry a session key.</li>
+<li>Integrity: hash plus shared secret gives a MAC (HMAC). Signatures are a hash encrypted with a private key; CAs and X.509 certificates bind keys to identities.</li>
+<li>Authentication needs a nonce to prove liveness: names, addresses, passwords and encrypted passwords all fall to spoofing, sniffing or replay.</li>
+<li>PGP: session key plus signature. TLS: certificate, nonces, master secret, four keys, MAC-protected records with hidden sequence numbers, and an HMAC over the handshake.</li>
+<li>IPsec ESP in tunnel mode builds VPNs from one-way SAs (SAD and SPD); IKE sets them up. WPA2/3 and 4G/5G AKA authenticate mutually with nonces and a pre-shared secret, then encrypt with AES.</li>
+<li>Firewalls: stateless filters, stateful filters with connection tables, application gateways. IDS and IPS use deep packet inspection with signatures (Snort) or anomaly detection.</li>
+</ul>
+</div>
+<p class="next">That's the end of the book. Back to the start: <a href="../computer-networks-and-the-internet/">Chapter 1: Computer networks and the Internet</a>, where the whole journey began.</p>
+<footer class="chapter-source">A standalone summary of Chapter 8 of <i>Computer Networking: A Top-Down Approach</i> by James F. Kurose and Keith W. Ross (Pearson, 8th edition, 2021), written in new words with redrawn diagrams. Figures 2, 3, 5 and 8 are interactive; Figure 3's letter encoding (a = 1 … z = 26) follows the book's toy example.</footer>

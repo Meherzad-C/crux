@@ -1,0 +1,238 @@
+<header class="reading-title">
+<p class="kick">Beyond the basics · Chapter 7 of 8</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 7</span>Wireless and mobile networks</h1>
+<p class="lead">Mobile subscriptions grew from 34 million in 1993 to 8.3 billion in 2019, more than there are people. Kurose and Ross separate two different challenges. <b>Wireless</b> links fade, suffer interference and hide stations from each other, which changes how the link layer works: <b>CDMA</b>, <b>WiFi's CSMA/CA</b> and link-level ACKs, the <b>4G/5G</b> radio and core. <b>Mobility</b> means a device changes where it attaches to the network, which raises the network-layer problems of finding it, routing to it (<b>indirect or direct</b>), and <b>handing it over</b> without breaking its connections.</p>
+<p class="meta">About 22 minutes to read · 7 figures, 4 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-lte" role="img" aria-label="4G LTE architecture: a mobile device connects over the radio link to a base station; data-plane tunnels run from the base station to the serving gateway and on to the PDN gateway, which leads to the Internet; control-plane elements, the mobility management entity and home subscriber server, talk to the base station and gateways but are not on the data path"></svg></div>
+<figcaption><b>Figure 1.</b> A 4G LTE network is all-IP, with data and control planes separated. Datagrams travel from the radio hop through two tunnels (base station to serving gateway, then to PDN gateway). The MME and HSS authenticate the device and set up those tunnels, but never carry its data.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c7-intro-s">Elements</a>
+<a href="#c7-link-s">Wireless links</a>
+<a href="#c7-cdma-s">CDMA</a>
+<a href="#c7-wifi-s">802.11 WiFi</a>
+<a href="#c7-csma-s">CSMA/CA</a>
+<a href="#c7-frame-s">The frame</a>
+<a href="#c7-bt-s">Bluetooth</a>
+<a href="#c7-cell-s">4G and 5G</a>
+<a href="#c7-mob-s">Mobility principles</a>
+<a href="#c7-prac-s">Mobility in practice</a>
+<a href="#c7-tcp-s">Higher layers</a>
+</nav>
+
+<h2 id="c7-intro-s">The pieces of a wireless network</h2>
+<p class="sub">Hosts, links, base stations, and the infrastructure behind them.</p>
+<p>A wireless network has four kinds of element:</p>
+<ul>
+<li><b>Wireless hosts</b>: phones, laptops, sensors, cars. They may or may not move.</li>
+<li><b>Wireless links</b>, with very different rates and ranges: Bluetooth covers metres, 802.11 tens of metres at up to gigabits, cellular kilometres.</li>
+<li><b>Base stations</b>, which have no wired equivalent. A host is <b>associated</b> with a base station when it is in range and uses it to relay traffic. Cell towers and 802.11 <b>access points</b> are base stations.</li>
+<li>The <b>network infrastructure</b> beyond them.</li>
+</ul>
+<p>Hosts using base stations run in <b>infrastructure mode</b>, where the network provides addresses and routing. In <b>ad hoc</b> networks, hosts must provide those services themselves. Moving from one base station's range to another's is <b>handoff</b> or <b>handover</b>. Networks are classified by whether packets cross one wireless hop or several, and whether there is infrastructure:</p>
+<ul>
+<li><b>Single-hop with infrastructure</b>: WiFi in a café, 4G LTE. Most daily use.</li>
+<li><b>Single-hop without infrastructure</b>: Bluetooth.</li>
+<li><b>Multi-hop with infrastructure</b>: some sensor networks and home mesh networks.</li>
+<li><b>Multi-hop without infrastructure</b>: mobile ad hoc networks (MANETs) and vehicular ones (VANETs).</li>
+</ul>
+
+<h2 id="c7-link-s">What makes wireless links different</h2>
+<p class="sub">Weaker signals, interference, multipath, and stations that can't hear each other.</p>
+<p>Wireless links differ from wired ones in three main ways:</p>
+<ul>
+<li><b>Decreasing signal strength.</b> Signals weaken through walls and with distance (<b>path loss</b>).</li>
+<li><b>Interference.</b> 2.4 GHz phones and 802.11b share a band, and motors and microwave ovens add noise, so newer WiFi moved to 5 GHz.</li>
+<li><b>Multipath propagation.</b> Reflections arrive by different routes and blur the signal, and moving objects change it over time.</li>
+</ul>
+<p>So bit errors are common, and wireless link protocols use strong CRCs <b>plus link-level retransmission</b>.</p>
+<p>What matters at the receiver is the <b>signal-to-noise ratio</b> (SNR), measured in decibels, a unit some say exists mainly to confuse computer scientists. The <b>bit error rate</b> (BER) is the chance a bit arrives wrong. Three rules follow. First, for a given modulation, higher SNR means lower BER, and more transmit power raises SNR, but it drains batteries and interferes with others. Second, at a given SNR, a <b>faster modulation</b> has a <b>higher BER</b>. At 10 dB, BPSK at 1 Mbps has a BER below 10<sup>−7</sup>, while QAM16 at 4 Mbps has 10<sup>−1</sup>, which is useless; at 20 dB, QAM16 reaches 10<sup>−7</sup>. Third, therefore, <b>adapt</b>: pick the fastest modulation whose BER is acceptable as conditions change. WiFi, 4G and 5G all do this.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Signal-to-noise ratio <input type="range" id="c7-snr" min="0" max="30" value="10"> <output id="c7-snrv">10 dB</output></label>
+<label>Acceptable BER <select id="c7-ber" class="btn"><option value="3">10⁻³</option><option value="5">10⁻⁵</option><option value="7" selected>10⁻⁷</option></select></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-bers" role="img" aria-label="Bit error rate on a log scale against SNR for BPSK at 1 Mbps, QAM16 at 4 Mbps and QAM256 at 8 Mbps. A vertical line marks the chosen SNR and a horizontal line the acceptable BER; the fastest modulation below the line is highlighted"></svg></div>
+<p class="log" id="c7-blog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Rate adaptation in one picture. Faster modulations need more SNR for the same error rate. At each SNR, pick the fastest curve that is below your acceptable BER. The curves are drawn to match the book's quoted points (at 10 dB, BPSK below 10<sup>−7</sup> and QAM16 at 10<sup>−1</sup>; at 20 dB, QAM16 at 10<sup>−7</sup>), not from a channel model.</figcaption>
+</figure>
+
+<p>Wireless also breaks the assumption that everyone on a broadcast medium hears everyone else. In the <b>hidden terminal problem</b>, an obstacle stops A and C from hearing each other even though both reach B, so their transmissions collide at B without either noticing. <b>Fading</b> does the same with no obstacle: A and C are too far apart to detect each other but close enough to interfere at B.</p>
+
+<h2 id="c7-cdma-s">CDMA: sharing by code</h2>
+<p class="sub">Multiply each bit by a fast code; recover it with an inner product.</p>
+<p><b>Code division multiple access</b> partitions <i>code space</i> rather than time or frequency. Each data bit d (written +1 or −1) is multiplied by the sender's <b>code</b>, a sequence of M values of ±1 sent at a much faster <b>chipping rate</b>. So the m-th chip of bit i is Z<sub>i,m</sub> = d<sub>i</sub>·c<sub>m</sub>. The receiver recovers the bit as d<sub>i</sub> = (1/M)·Σ<sub>m</sub> Z<sub>i,m</sub>·c<sub>m</sub>. With several senders, their signals simply add; three 1s and a −1 arrive as 2. If the codes are chosen carefully, applying sender 1's code to the sum still yields sender 1's bits: the others cancel out. It is like a party where everyone speaks a different language and you tune in to yours. Real systems need well-chosen codes and equal received strengths.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b"><button class="btn" id="c7-c2" aria-pressed="true">Sender 2 also transmitting</button><button class="btn" id="c7-cd" aria-pressed="false">Decode with sender 2's code</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-cdma" role="img" aria-label="CDMA with 8-chip codes. Rows show sender 1's code and its encoded chips for two data bits, sender 2's code and chips, the summed channel signal, and the receiver's products with the chosen code, averaged per bit to recover the data"></svg></div>
+<p class="log" id="c7-clog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Two senders with the book's codes, (1, 1, 1, −1, 1, −1, −1, −1) and (1, −1, 1, 1, 1, −1, 1, 1), sending at once. The codes are orthogonal (their chip-by-chip products sum to zero), so averaging the received sum against one sender's code recovers exactly that sender's bits. The data bits here are my own choice.</figcaption>
+</figure>
+
+<h2 id="c7-wifi-s">802.11 WiFi: architecture, channels and association</h2>
+<p class="sub">Basic service sets, beacons, and choosing an AP in a WiFi jungle.</p>
+<div class="scroll"><table class="cmp">
+<thead><tr><th>Standard</th><th>Year</th><th>Max rate</th><th>Range</th><th>Band</th></tr></thead>
+<tbody>
+<tr><td>802.11b</td><td>1999</td><td>11 Mbps</td><td>30 m</td><td>2.4 GHz</td></tr>
+<tr><td>802.11g</td><td>2003</td><td>54 Mbps</td><td>30 m</td><td>2.4 GHz</td></tr>
+<tr><td>802.11n (WiFi 4)</td><td>2009</td><td>600 Mbps</td><td>70 m</td><td>2.4, 5 GHz</td></tr>
+<tr><td>802.11ac (WiFi 5)</td><td>2013</td><td>3.47 Gbps</td><td>70 m</td><td>5 GHz</td></tr>
+<tr><td>802.11ax (WiFi 6)</td><td>2020</td><td>14 Gbps</td><td>70 m</td><td>2.4, 5 GHz</td></tr>
+<tr><td>802.11af / ah</td><td>2014 / 2017</td><td>35–560 / 347 Mbps</td><td>1 km</td><td>TV bands / 900 MHz</td></tr>
+</tbody></table></div>
+<p>All share one frame format, are backward compatible and use the same access protocol, <b>CSMA/CA</b>; 802.11ax also supports AP scheduling. The 2.4 GHz band is unlicensed and crowded. The 5 GHz band has shorter range and more multipath. Newer standards use <b>MIMO</b> (several antennas on each side) and <b>beamforming</b>. Rates are ideal-case, so your mileage may vary.</p>
+<p>The building block is the <b>basic service set</b> (BSS): stations plus an <b>access point</b> (AP), each with a 6-byte MAC address, wired to a switch or router. A home usually has one combined AP-router. An administrator gives each AP a <b>Service Set Identifier</b> (SSID) and a <b>channel</b>. The 2.4 GHz band's 85 MHz holds 11 overlapping channels; channels at least four apart don't overlap, so <b>1, 6 and 11</b> is the only non-overlapping trio. Three APs on those channels triple capacity.</p>
+<p>In a <b>WiFi jungle</b>, such as a New York café where five APs are in range, your device must <b>associate</b> with exactly one, creating a virtual wire to it. APs send <b>beacon frames</b> (SSID and MAC) periodically. Devices find them by <b>passive scanning</b> (listening on every channel for beacons) or <b>active scanning</b> (broadcasting a probe request and collecting probe responses). They then send an association request and get an association response. Choosing an AP is up to the vendor; usually it's the strongest signal, even if that AP is overloaded. After associating, the device typically runs DHCP to join the AP's subnet. Authentication may be by MAC address or by username and password, relayed by the AP to a central <b>authentication server</b> using RADIUS or DIAMETER.</p>
+
+<h2 id="c7-csma-s">The 802.11 MAC: CSMA with collision avoidance</h2>
+<p class="sub">Acknowledge every frame; count down before sending; reserve the channel for long frames.</p>
+<p>802.11 uses random access but <b>does not detect collisions</b>. Hearing a faint incoming signal while transmitting a strong one is costly, and hidden terminals and fading would hide many collisions anyway. So once a station starts, it sends the whole frame, and the design goal becomes <b>avoiding</b> collisions. Because wireless loses frames, 802.11 uses <b>link-layer ACKs</b>. A receiver whose CRC check passes waits a short <b>SIFS</b> (short inter-frame spacing) and sends an ACK. With no ACK, the sender retries, and gives up after a fixed number of attempts. The <b>CSMA/CA</b> procedure:</p>
+<ol>
+<li>If the channel is idle, transmit after a <b>DIFS</b> (distributed inter-frame space).</li>
+<li>Otherwise pick a random backoff (binary exponential) and count it down while the channel is idle after DIFS, <b>freezing</b> the count whenever it is busy.</li>
+<li>Transmit the whole frame when the counter hits zero, then wait for the ACK.</li>
+<li>With an ACK, start step 2 for the next frame. Without one, back off from a larger interval and retry.</li>
+</ol>
+<p>Why count down even when the channel is idle, unlike Ethernet? With CSMA/CD, two stations waiting for a third to finish would both jump in at once and collide, which is cheap there because both abort. In 802.11 a collision wastes two whole frames, so both stations back off randomly. The loser hears the winner, freezes its counter and waits. Collisions still happen if the two are hidden from each other or pick nearly the same backoff.</p>
+<p>For hidden terminals there is an optional <b>reservation</b>. Before a long DATA frame, the sender sends a short <b>Request to Send</b> (RTS) stating how long it needs, for DATA plus ACK. The AP broadcasts a <b>Clear to Send</b> (CTS), which gives permission and tells everyone else, including stations hidden from the sender, to stay quiet for that long. Collisions can now hit only the short RTS and CTS frames. The cost is extra delay, so stations use RTS/CTS only above an <b>RTS threshold</b>, which by default often exceeds the maximum frame size, so in practice it is rarely used. With directional antennas, 802.11 can also run point-to-point links over tens of kilometres, as in rural networks on India's Ganges plains.</p>
+
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-rts" role="img" aria-label="Sequence diagram between station H1, the access point and station H2, which are hidden from each other. H1 sends RTS to the AP; the AP broadcasts CTS heard by both H1 and H2; H2 defers; H1 sends DATA; the AP sends ACK, heard by both"></svg></div>
+<figcaption><b>Figure 4.</b> RTS/CTS beats the hidden terminal. H2 never hears H1's RTS, but it does hear the AP's CTS, which announces how long the channel is reserved. So H2 defers, and H1's long DATA frame goes through without a collision.</figcaption>
+</figure>
+
+<h2 id="c7-frame-s">The 802.11 frame, and moving within a subnet</h2>
+<p class="sub">Four address fields, because the AP sits between wireless and wired.</p>
+<p>The payload is usually under 1,500 bytes (an IP datagram or ARP packet; the maximum is 2,312), followed by a 32-bit CRC. There is a <b>sequence number</b> to discard duplicate frames when an ACK is lost, as in rdt2.1, and a <b>duration</b> field for reservations. The frame control field includes type and subtype (association, RTS, CTS, ACK, data), to and from bits that say what the address fields mean, and a WEP bit for encryption. The striking part is <b>four address fields</b>; the fourth is used only when APs relay frames to each other in ad hoc mode. The AP is a link-layer device that doesn't speak IP, so the first three addresses let frames cross it:</p>
+<ul>
+<li><b>Address 1</b>: the wireless station that should receive the frame.</li>
+<li><b>Address 2</b>: the station transmitting it.</li>
+<li><b>Address 3</b>: the MAC address of the router interface on the subnet.</li>
+</ul>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Direction"><button class="btn" data-fd="down" aria-pressed="true">Router R1 → host H1</button><button class="btn" data-fd="up" aria-pressed="false">Host H1 → router R1</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-addr" role="img" aria-label="Router interface R1 connected by Ethernet to an access point, which serves wireless host H1. The Ethernet frame's source and destination fields and the 802.11 frame's address 1, 2 and 3 fields are shown for the chosen direction"></svg></div>
+<p class="log" id="c7-alog" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> How the AP translates between Ethernet and 802.11. Going down, it moves R1's address into address 3 so H1 learns which router sent the datagram. Going up, H1 puts R1 in address 3 so the AP knows which Ethernet destination to use.</figcaption>
+</figure>
+
+<p><b>Mobility within one subnet</b> is easy. If several BSSs connect through a switch rather than a router, they are one IP subnet. As H1 wanders from AP1 to AP2 (often with the same SSID), it hears weaker beacons, scans, disassociates and re-associates, keeping its IP address and TCP connections. The switch's self-learning wasn't built for fast movers, though. One hack is for AP2 to broadcast an Ethernet frame with H1's source address after the move, which updates the switch's table.</p>
+<p><b>Positioning</b> combines GPS (30-plus satellites with synchronised atomic clocks; a receiver needs at least four) with WiFi positioning. Google, Apple and Microsoft keep databases of APs' SSIDs and estimated locations. Phones report the beacon strengths they hear, the service estimates the phone's position, and the same reports keep refining the APs' positions.</p>
+<p><b>Advanced features.</b> <b>Rate adaptation</b> drops to the next lower rate after two frames go unacknowledged in a row, and steps up after 10 acknowledged frames or a timer. It's the same probing idea as TCP: push for more until told "Enough!" <b>Power management</b> lets a node set a header bit and sleep. The AP buffers frames for it and lists sleepers with buffered frames in its beacons, sent about every 100 ms. Waking takes 250 µs, so a node with nothing to do sleeps about <b>99%</b> of the time.</p>
+
+<h2 id="c7-bt-s">Bluetooth personal area networks</h2>
+<p class="sub">A tiny network packed with every link-layer trick.</p>
+<p>Bluetooth replaces cables for keyboards, earbuds, watches and car audio: short range, low power, low cost. It uses many of the earlier techniques:</p>
+<ul>
+<li><b>TDM</b> with 625 µs slots.</li>
+<li><b>Frequency-hopping spread spectrum</b> across 79 channels, changing frequency in a pseudo-random pattern each slot, so microwaves or other devices in the unlicensed 2.4 GHz band corrupt only some slots.</li>
+<li>Rates up to 3 Mbps.</li>
+<li>Random backoff, polling, error control and ACK/NAK reliability.</li>
+</ul>
+<p>A <b>piconet</b> is ad hoc: up to eight active devices, one of them the <b>master</b>, plus up to 255 parked (sleeping) devices. The master sets the clock and the hopping sequence, admits devices, sets their power (100, 2.5 or 1 mW) and <b>polls</b> clients for permission to send. To form a piconet, the master runs <b>neighbour discovery</b>: 32 inquiry messages on different frequencies, repeated up to 128 times. Clients answer after a random 0–0.3 s backoff. Then comes <b>paging</b>: invitations to chosen clients, which learn the hopping pattern and the clock and are then polled.</p>
+
+<h2 id="c7-cell-s">Cellular networks: 4G LTE and 5G</h2>
+<p class="sub">An all-IP network of networks, with control and data planes split.</p>
+<p>4G is now nearly everywhere: US subscribers found a 4G signal over 90% of the time at 20 Mbps or more, and Korean users 95–99.5% of the time. That made mobile video, mobile payments and shared scooters routine. A <b>cell</b> is the area one base station covers. The standards (3GPP technical specifications) are as dense as RFCs. Surprisingly, 4G LTE embodies the Internet's own principles: layering, edge and core, a network of networks, and separate data and control planes with logically centralized control. Its elements (Figure 1) are:</p>
+<ul>
+<li><b>Mobile device</b> (officially "user equipment"): runs the full five-layer stack and has an IP address, usually via NAT. It is identified by a globally unique 64-bit <b>IMSI</b> (International Mobile Subscriber Identity) on its <b>SIM</b> card, rather like a MAC address, along with service and key information.</li>
+<li><b>Base station</b> (officially, and opaquely, "eNode-B"): manages radio resources and the devices in its cell, coordinates authentication, creates per-device IP tunnels, and works with neighbouring stations on handover and interference. It is like an AP, with much more to do.</li>
+<li><b>Home Subscriber Server</b> (HSS): a control-plane database of subscribers whose home is this network, used for authentication.</li>
+<li><b>Serving gateway</b> (S-GW) and <b>PDN gateway</b> (P-GW): routers on the data path. The P-GW hands out NAT addresses and is the last element before the Internet, which sees it as an ordinary gateway, mobility hidden behind it.</li>
+<li><b>Mobility Management Entity</b> (MME): control plane only. It authenticates devices with the home HSS (mutually: the network checks the device, the device checks the network), sets up the <b>tunnels</b> on the data path (so a move only shifts one tunnel endpoint), and tracks the device's cell. If the device is asleep, the MME finds it by <b>paging</b>.</li>
+</ul>
+<p>The move from circuit-switched phone networks to all-IP took about 20 years. There was no flag day: 3G added a packet data core in parallel with the 2G voice core, splitting at the base station.</p>
+<p><b>Protocols.</b> The new work is at the radio link, where LTE splits the link layer into three:</p>
+<ul>
+<li><b>PDCP</b> (Packet Data Convergence Protocol): IP header compression and encryption.</li>
+<li><b>RLC</b> (Radio Link Control): fragmentation and ACK/NAK ARQ.</li>
+<li><b>MAC</b>: scheduling radio slots, plus adjustable forward error correction.</li>
+</ul>
+<p>Tunnels use the <b>GPRS Tunnelling Protocol</b> (GTP) over UDP, with a tunnel endpoint identifier. The radio downlink uses <b>OFDM</b> (orthogonal frequency-division multiplexing): each device gets one or more 0.5 ms slots on one or more frequencies, reallocated as often as every millisecond, by scheduling algorithms that vendors and operators choose. Opportunistic scheduling serves devices with good channels, and service tiers such as silver, gold and platinum can count too. LTE-Advanced aggregates channels for hundreds of Mbps.</p>
+<p><b>Attaching</b> has three phases. The device searches for a base station's primary synchronisation signal (sent every 5 ms), then the secondary signal, learns the station's settings and associates. Then device and network authenticate each other via the MME and HSS. Then the MME sets up the two tunnels. To save power, a device enters <b>discontinuous reception</b> (light sleep, waking at agreed times every few hundred milliseconds) after a few hundred milliseconds idle, and <b>idle</b> (deep sleep) after 5–10 s. In deep sleep it doesn't even report changing cells, so it must re-associate and listen for pages. Globally, carrier networks connect through the Internet or through <b>IPX</b> networks, cellular counterparts of IXPs: another network of networks.</p>
+<p><b>5G</b> aims at the ultimate wide-area service: about 10 times the peak rate, a tenth of the latency and 100 times the capacity of 4G. <b>5G NR</b> (New Radio) uses FR1 (450 MHz–6 GHz) and FR2 (24–52 GHz, <b>millimetre wave</b>). It is not backward-compatible with 4G radios, so carriers must build new infrastructure. Millimetre waves are fast but short-range and blocked by foliage, rain and buildings, so they need dense <b>small cells</b> 10–100 m apart. 5G has three flavours:</p>
+<ul>
+<li><b>eMBB</b> (enhanced mobile broadband), the first deployed, for AR, VR and 4K video.</li>
+<li><b>URLLC</b> (ultra-reliable low latency), targeting about 1 ms for factories and self-driving cars.</li>
+<li><b>mMTC</b> (massive machine-type communications), narrowband and low power for IoT.</li>
+</ul>
+<p>Capacity = cell density × spectrum × spectral efficiency, and 5G raises all three. Small cells add density. FR2's 28 GHz of spectrum dwarfs LTE's roughly 2 GHz. And because doubling spectral efficiency by power alone would take 17 times the power, 5G uses <b>MIMO beamforming</b> to serve 10–20 users at once on the same frequency. The <b>5G core</b> is fully virtualised, with control and user planes separated. The MME splits into an <b>AMF</b> (access and mobility) and an <b>SMF</b> (sessions, IP addresses, DHCP), the data path becomes the <b>UPF</b> (user-plane function), and the core supports network slicing.</p>
+
+<h2 id="c7-mob-s">Mobility management: principles</h2>
+<p class="sub">Home networks, visited networks, and two ways to route to a moving device.</p>
+<p>From the network layer's view, a student who powers down between classroom, dining hall and library isn't mobile, and neither is a device that moves but keeps the same access network. Mobility starts when a device <b>changes access networks while keeping connections</b>, which needs <b>handover</b>. It is harder still when it crosses providers. Cellular networks have a strong notion of a <b>home network</b>, whose HSS knows each subscriber; elsewhere, the device is <b>roaming</b> on a <b>visited network</b>. The Internet has no such built-in notion; Mobile IP had one but saw little use, and eduroam gives authenticated access across campuses. A home is a single place to look a device up and a coordination point. The authors' analogy is Bob, a 20-something who keeps moving flats. To find him, Alice asks his parents, who know his address, if only so they can send rent money. Alice can then post letters via the parents (indirect) or straight to Bob (direct).</p>
+<p>How should a correspondent's datagram reach a roaming device? There are three options:</p>
+<ul>
+<li><b>Use existing routing.</b> The visited network advertises the device's full 32-bit address via BGP, and longest-prefix matching does the rest. This needs nothing new, but routers would need entries for billions of devices, updated on every move. It doesn't scale.</li>
+<li><b>Indirect routing</b> (used by Mobile IP and 4G). The correspondent sends to the device's permanent address, unaware of mobility. The home gateway intercepts the datagram, asks the HSS where the device is, and <b>tunnels</b> it (encapsulating the whole datagram) to the visited gateway, which unwraps it, applies NAT if needed and delivers it. Replies go back through the home network, or straight out (<b>local breakout</b>). Moves just update the HSS and shift the tunnel endpoint. The flaw is <b>triangle routing</b>: if you roam onto your overseas colleague's home network and sit beside them, your traffic still goes to your home network and back.</li>
+<li><b>Direct routing.</b> The correspondent asks the HSS which network the device is visiting and tunnels straight there. That avoids the triangle, but needs a location-lookup protocol, and when the device moves again the correspondent must somehow be told.</li>
+</ul>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Routing approach"><button class="btn" data-rt="ind" aria-pressed="true">Indirect routing</button><button class="btn" data-rt="dir" aria-pressed="false">Direct routing</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-mob" role="img" aria-label="A correspondent, the mobile device's home network with its HSS and gateway, and the visited network with its gateway and the roaming mobile device. Numbered red arrows show the path datagrams take under the chosen approach"></svg></div>
+<p class="log" id="c7-mlog" aria-live="polite"></p>
+<figcaption><b>Figure 6.</b> Two ways to reach a roaming device. Indirect routing sends everything through the home network, which tunnels it on: simple and transparent, but a triangle. Direct routing asks the HSS once and tunnels straight to the visited network, at the cost of new protocols.</figcaption>
+</figure>
+
+<h2 id="c7-prac-s">Mobility in practice: 4G/5G and Mobile IP</h2>
+<p class="sub">Associate, configure the control plane, build tunnels, hand over.</p>
+<p>Picture a car passenger streaming HD video on a visited 4G network:</p>
+<ol>
+<li><b>Associate</b> with a base station, giving it the IMSI.</li>
+<li><b>Configure the control plane.</b> The visited MME fetches authentication and service information (from its cache, another MME, or the home HSS), authenticates mutually, and tells the home HSS where the device is. The base station and device pick data-channel parameters.</li>
+<li><b>Configure the data plane.</b> The MME sets up a tunnel from the base station to a serving gateway in the visited network, and from there to the <b>PDN gateway in the home network</b>. That is symmetric <b>indirect routing</b>, carried over GTP. Local breakout is specified but rarely used.</li>
+<li><b>Hand over</b> between base stations as the car moves.</li>
+</ol>
+<p>Handover may happen because the signal is fading or a cell is overloaded. The device reports measurements of nearby base stations once or twice a second, and the source base station decides; the algorithm is left open and is an active research area.</p>
+
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-ho" role="img" aria-label="Sequence diagram of an LTE handover between the mobile device, the source base station, the target base station, the MME and the serving gateway, in seven steps: handover request, acknowledgment with pre-allocated resources, the device told to switch, forwarding of in-flight datagrams, path switch via the MME and serving gateway, release of the source, and delivery from the target"></svg></div>
+<figcaption><b>Figure 7.</b> Handover in seven steps. The target base station pre-allocates resources, so the device can switch without a full re-association: from its point of view the handover is done at step 3. The network then forwards in-flight datagrams and moves the tunnel endpoint. The PDN gateway never notices.</figcaption>
+</figure>
+
+<p>5G's smaller cells make handover more frequent and latency-critical, which is one motivation for moving the cellular control plane to SDN. <b>Mobile IP</b> (RFC 5944), standardised over 20 years ago, mirrors the same ideas:</p>
+<ul>
+<li>a <b>home agent</b>, like the HSS;</li>
+<li><b>foreign agents</b> in visited ("foreign") networks, which hand out a <b>care-of address</b>;</li>
+<li>agent discovery, registration with the home agent, and indirect routing over tunnels.</li>
+</ul>
+<p>It was barely deployed, perhaps for lack of business demand. The world settled on cellular for real mobility and WiFi for staying put, a split the authors expect to last.</p>
+
+<h2 id="c7-tcp-s">Impact on transport and applications</h2>
+<p class="sub">TCP blames congestion for losses that aren't congestion.</p>
+<p>TCP and UDP work over wireless links, but TCP's performance can suffer. Losses from bit errors or handover look the same to TCP as congestion losses, so it cuts its window when the path may be wide open. There are three remedies:</p>
+<ul>
+<li><b>Local recovery</b>: fix errors where they happen, with 802.11 ARQ or the ARQ plus FEC used in 4G/5G.</li>
+<li><b>Wireless-aware TCP</b>: senders and receivers tell wired congestion losses from wireless corruption and react only to the former.</li>
+<li><b>Split connections</b>: one transport connection from the mobile to the access point and another onward to the wired host. Split TCP is widely used in cellular networks with real gains.</li>
+</ul>
+<p>Applications must treat wireless bandwidth as scarce; a server may send a phone less image-rich content. But mobility also enables location- and context-aware applications, and the authors think we've only seen the tip of the iceberg.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Keep wireless (link impairments) separate from mobility (changing attachment points). Base stations and APs relay between hosts and the network; ad hoc networks have none.</li>
+<li>Wireless links fade, interfere and take multiple paths. BER falls with SNR and rises with modulation speed, so links adapt their rate. Hidden terminals and fading defeat carrier sensing.</li>
+<li>CDMA partitions code space: multiply by a fast code, decode with an inner product, and orthogonal codes cancel each other.</li>
+<li>802.11: a BSS with an AP, SSIDs and channels (1, 6, 11), beacons and association. CSMA/CA has no collision detection, so it uses link ACKs, countdown backoff, and optional RTS/CTS reservations. Frames carry three addresses (receiver, transmitter, router).</li>
+<li>4G LTE: device (IMSI), base station, MME, HSS, S-GW and P-GW, with an all-IP core, GTP tunnels and an OFDM radio. 5G adds millimetre wave, small cells, MIMO and a virtualised core (AMF, SMF, UPF).</li>
+<li>Mobility: home and visited networks. Indirect routing (tunnelled through home, triangle routing) is what 4G and Mobile IP use; direct routing needs location lookups. Handover pre-allocates at the target, then moves the tunnel endpoint.</li>
+<li>TCP mistakes wireless losses for congestion; fix with local recovery, wireless-aware TCP or split connections.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../security-in-computer-networks/">Chapter 8: Security in computer networks</a>: cryptography, integrity, authentication, and how TLS, IPsec, WiFi, 4G and firewalls put them to work.</p>
+<footer class="chapter-source">A standalone summary of Chapter 7 of <i>Computer Networking: A Top-Down Approach</i> by James F. Kurose and Keith W. Ross (Pearson, 8th edition, 2021), written in new words with redrawn diagrams. Figures 2, 3, 5 and 6 are interactive. Figure 2's curves are fitted to the book's quoted values, and Figure 3's data bits are my own.</footer>

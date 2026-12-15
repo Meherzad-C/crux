@@ -1,0 +1,240 @@
+<header class="reading-title">
+<p class="kick">Down the stack · Chapter 2 of 8</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 2</span>The application layer</h1>
+<p class="lead">Applications are why networks exist, and they are the easiest place to start because they are familiar. They run only on end systems. They talk through <b>sockets</b> and choose a transport service: <b>TCP</b> for reliability, <b>UDP</b> for nothing extra. This chapter takes apart the protocols behind five pervasive applications: the <b>Web</b> (HTTP, cookies, caches, HTTP/2), <b>e-mail</b> (SMTP, IMAP), the <b>DNS</b> directory, <b>peer-to-peer</b> file distribution, and <b>video streaming</b> over CDNs. It ends by building a tiny client and server with sockets.</p>
+<p class="meta">About 24 minutes to read · 7 figures, 4 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-arch" role="img" aria-label="Two application architectures. Left, client-server: an always-on server in a data centre with a fixed address serves many clients that never talk to each other. Right, peer-to-peer: intermittently connected peers exchange data directly, each both requesting and serving"></svg></div>
+<figcaption><b>Figure 1.</b> The two application architectures. Client-server relies on an always-on server with a fixed address, often a whole data centre. Peer-to-peer lets users' machines serve each other, so every new peer brings capacity as well as demand.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c2-prin-s">Principles</a>
+<a href="#c2-svc-s">Transport services</a>
+<a href="#c2-http-s">HTTP</a>
+<a href="#c2-cache-s">Cookies and caches</a>
+<a href="#c2-h2-s">HTTP/2</a>
+<a href="#c2-mail-s">E-mail</a>
+<a href="#c2-dns-s">DNS</a>
+<a href="#c2-p2p-s">Peer-to-peer</a>
+<a href="#c2-video-s">Video and CDNs</a>
+<a href="#c2-sock-s">Sockets</a>
+</nav>
+
+<h2 id="c2-prin-s">Principles: architectures, processes and sockets</h2>
+<p class="sub">Write programs for the edges; the core will carry the bytes.</p>
+<p>Building a network application means writing programs that run on different end systems and talk over the network: a browser and a web server, a Netflix app and a Netflix server. You never write software for routers or switches. They work at the network layer and below, and keeping applications at the edges is what let so many be deployed so fast.</p>
+<p>The <b>application architecture</b> is your choice; the network's five layers are fixed. In <b>client-server</b>, an always-on <b>server</b> with a fixed, well-known address answers requests from <b>clients</b>, which never talk to each other directly (the Web, e-mail). One server is rarely enough for a popular service, so big services run in <b>data centres</b> that act as one powerful virtual server, at real cost for power, maintenance and bandwidth. In <b>peer-to-peer</b> (P2P), intermittently connected user machines called <b>peers</b> talk directly (BitTorrent). P2P is <b>self-scaling</b>: each peer adds work but also adds capacity. It is also cheap, but decentralisation makes security, performance and reliability harder.</p>
+<p>Strictly, <b>processes</b> communicate, not programs. In each session, the process that initiates contact is the <b>client</b> and the one that waits to be contacted is the <b>server</b>. A P2P peer can be both, in different sessions. A process sends and receives messages through a <b>socket</b>, the interface between the application and transport layers, also called the application's API to the network. In the authors' analogy, the process is a house and the socket its door. You shove a message out of the door and trust the transport on the other side to deliver it to the right door. The developer controls everything on the application side, but only two things on the transport side: which protocol to use, and a few parameters like buffer sizes. To address a process you need the host's <b>IP address</b> (32 bits) plus a <b>port number</b> naming the socket. Well-known services have fixed ports: 80 for web servers, 25 for SMTP mail.</p>
+
+<h2 id="c2-svc-s">What applications need, and what the Internet offers</h2>
+<p class="sub">Four kinds of service; the Internet guarantees only reliability.</p>
+<p>A transport protocol could offer four kinds of service, and choosing one is like choosing between a train (downtown to downtown) and a plane (faster):</p>
+<ul>
+<li><b>Reliable data transfer</b>: e-mail, file transfer and banking can't lose data. <b>Loss-tolerant</b> applications such as conversational audio and video can live with a glitch.</li>
+<li><b>Throughput</b>: <b>bandwidth-sensitive</b> applications need a minimum rate. A call encoded at 32 kbps is useless at half that. <b>Elastic</b> applications (mail, files, the Web) use whatever they get. The authors' adage: you can't be too rich, too thin, or have too much throughput.</li>
+<li><b>Timing</b>: interactive applications such as calls, games and virtual worlds need bounds like "every bit within 100 ms".</li>
+<li><b>Security</b>: confidentiality, integrity and end-point authentication.</li>
+</ul>
+<p>The Internet offers two protocols. <b>TCP</b> is <b>connection-oriented</b>: client and server handshake first, then share a full-duplex connection that must be torn down at the end. It provides <b>reliable data transfer</b>: the byte stream arrives complete, in order, with no duplicates. It also has <b>congestion control</b>, which throttles a sender when the network is congested, for the general good rather than for the sender. <b>UDP</b> is no-frills: no connection, no reliability, no ordering, no congestion control. Neither encrypts. <b>TLS</b> adds encryption, integrity and authentication to TCP, but it isn't a third transport protocol. It is a library inside the application, with its own TCP-like socket API.</p>
+<p>Neither TCP nor UDP guarantees throughput or timing. Time-sensitive applications still work fairly well, because they are designed to cope, but there are no promises.</p>
+<div class="scroll"><table class="cmp">
+<thead><tr><th>Application</th><th>Data loss</th><th>Throughput</th><th>Time-sensitive</th><th>Protocol (transport)</th></tr></thead>
+<tbody>
+<tr><td>E-mail, file transfer, web documents</td><td>no loss</td><td>elastic</td><td>no</td><td>SMTP, FTP, HTTP (TCP)</td></tr>
+<tr><td>Real-time audio/video</td><td>loss-tolerant</td><td>audio few kbps–1 Mbps, video 10 kbps–5 Mbps</td><td>yes, 100s of ms</td><td>SIP, RTP or proprietary (UDP or TCP)</td></tr>
+<tr><td>Streaming stored video</td><td>loss-tolerant</td><td>as above</td><td>yes, a few seconds</td><td>HTTP, DASH (TCP)</td></tr>
+<tr><td>Interactive games</td><td>loss-tolerant</td><td>a few kbps and up</td><td>yes, 100s of ms</td><td>often proprietary</td></tr>
+</tbody></table></div>
+<p>Internet telephony prefers UDP to dodge TCP's congestion control and overheads. Many firewalls block UDP, though, so such applications often fall back to TCP.</p>
+<p>An <b>application-layer protocol</b> defines four things: the message types (request, response), their syntax (fields and how they are separated), their semantics (what the fields mean), and the rules for when to send what. Some protocols are public RFCs, like HTTP; others are proprietary, like Skype's. A protocol is only one piece of an application. The Web also needs HTML, browsers and servers.</p>
+
+<h2 id="c2-http-s">The Web and HTTP</h2>
+<p class="sub">Stateless requests and responses over TCP.</p>
+<p>The Web was the first Internet application to catch the public's eye, largely because it works <b>on demand</b>: you get what you want when you want it. A web page is made of <b>objects</b>, which are files such as an HTML base file, images, scripts and style sheets, each with a <b>URL</b> made of a hostname and a path. A page with HTML text and five JPEGs is six objects. <b>HTTP</b> (HyperText Transfer Protocol) defines how browsers request objects and servers return them. It runs over TCP, so it never worries about loss: that's layering paying off. An HTTP server keeps no information about its clients. Ask twice in a second and it sends the object twice. HTTP is a <b>stateless</b> protocol. HTTP/1.0 dates from the early 1990s; most traffic in 2020 used HTTP/1.1, with HTTP/2 growing.</p>
+<p><b>Non-persistent versus persistent connections.</b> Take a page with a base HTML file and 10 JPEGs on the same server. With <b>non-persistent connections</b> (HTTP/1.0), each object needs its own TCP connection: 11 in all. Each connection costs a <b>three-way handshake</b>. The client sends a small segment, the server answers, and the client's acknowledgment rides along with the HTTP request. So fetching one object takes about <b>2 RTT</b> plus the file's transmission time, where the <b>round-trip time</b> (RTT) is how long a small packet takes to go to the server and back. Browsers soften this by opening several connections in parallel, but each connection still costs buffers and state at a busy server. With <b>persistent connections</b> (HTTP/1.1's default), the server leaves the connection open. Many objects, even several pages, can flow over it, and requests can be sent back to back without waiting for replies (<b>pipelining</b>). The server closes an idle connection after a timeout.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Referenced objects <input type="range" id="c2-hn" min="0" max="20" value="10"> <output id="c2-hnv">10</output></label>
+<label>RTT <input type="range" id="c2-hr" min="10" max="300" step="10" value="100"> <output id="c2-hrv">100 ms</output></label>
+<label>Parallel connections <input type="range" id="c2-hp" min="2" max="10" value="5"> <output id="c2-hpv">5</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-http" role="img" aria-label="Bar chart of page load time in round-trip times for four ways of fetching a base page plus its referenced objects: non-persistent serial, non-persistent parallel, persistent without pipelining, and persistent with pipelining. The pipelined persistent case is shortest"></svg></div>
+<p class="log" id="c2-hlog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Why HTTP/1.1 kept connections open. Every new TCP connection adds an RTT for the handshake, and waiting for each reply adds another. The book's example page (a base file and 10 images) needs 22 RTTs one object at a time, but about 3 with a persistent, pipelined connection. Transmission times are ignored here, which is fair for small objects.</figcaption>
+</figure>
+
+<p><b>Messages.</b> HTTP/1.1 messages are readable ASCII text. A <b>request</b> starts with a <b>request line</b>: method, URL and version, such as a GET for a path using HTTP/1.1. <b>Header lines</b> follow, then a blank line, then an optional <b>entity body</b>. Useful headers:</p>
+<ul>
+<li><b>Host</b>: needed by web caches, even though a connection to the host already exists.</li>
+<li><b>Connection: close</b>: asks for a non-persistent connection.</li>
+<li><b>User-agent</b>: the browser type, so the server can send suitable versions.</li>
+<li><b>Accept-language</b>: for example, French if available.</li>
+</ul>
+<p>The methods are GET (most requests; form inputs can travel in the URL, as in <span class="mono">animalsearch?monkeys&amp;bananas</span>), POST (form contents in the body), HEAD (the response without the object, handy for debugging), PUT (upload) and DELETE.</p>
+<p>A <b>response</b> starts with a <b>status line</b>: version, status code and phrase. Then come headers such as Date, Server, Last-Modified (crucial for caching), Content-Length and Content-Type (the true type, whatever the file extension says), then the object itself. Common codes:</p>
+<ul>
+<li><b>200 OK</b>: success.</li>
+<li><b>301 Moved Permanently</b>: the new URL is in a Location header and the browser follows it.</li>
+<li><b>400 Bad Request</b>: the server couldn't understand the request.</li>
+<li><b>404 Not Found</b>: no such document.</li>
+<li><b>505 HTTP Version Not Supported</b>.</li>
+</ul>
+
+<h2 id="c2-cache-s">Cookies and web caches</h2>
+<p class="sub">State on top of a stateless protocol; copies close to the user.</p>
+<p><b>Cookies</b> let sites recognise users despite stateless HTTP. They have four parts: a Set-cookie header in a response, a Cookie header in later requests, a cookie file managed by the browser, and a back-end database at the site. When Susan first visits Amazon, the server invents an ID, say 1678, stores it in its database and returns it in Set-cookie. Her browser files it and sends "Cookie: 1678" with every later request, even a week later. Amazon now knows every page user 1678 visited, in order. That powers shopping carts, recommendations, logins and one-click buying once she registers. It also raises the privacy worry: the site can learn a lot and might sell it.</p>
+<p>A <b>web cache</b>, or <b>proxy server</b>, answers HTTP requests on behalf of origin servers. Browsers are configured to ask the cache first. On a <b>hit</b>, the cache returns its copy. On a <b>miss</b>, it fetches the object from the origin, keeps a copy and forwards it. A cache is a server to browsers and a client to origin servers. ISPs and universities install caches for two reasons: faster responses, and less traffic on their access link.</p>
+<p>The book's example puts numbers on that. An institution's 100 Mbps LAN connects to the Internet over a 15 Mbps access link. Browsers request 15 objects per second, each averaging 1 Mbit, and origin servers are about 2 seconds away. The LAN's traffic intensity is 15/100 = 0.15, which is negligible. The access link's is 15/15 = <b>1.0</b>, so its queue grows without bound and responses take minutes. Upgrading the link to 100 Mbps fixes that, but it is costly. A cache with a <b>hit rate</b> of 0.4 (0.2 to 0.7 is typical) cuts the access link's intensity to 0.6, where delays are tens of milliseconds. The average response time becomes 0.4 × 0.01 s + 0.6 × 2.01 s, just over <b>1.2 seconds</b>. That beats the upgrade, on a cheap PC running free software.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Access link"><button class="btn" data-l="15" aria-pressed="true">15 Mbps access link</button><button class="btn" data-l="100" aria-pressed="false">Upgrade to 100 Mbps</button></div>
+<label>Cache hit rate <input type="range" id="c2-ch" min="0" max="70" value="40"> <output id="c2-chv">0.40</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-cache" role="img" aria-label="Institutional network with browsers and a web cache on a LAN, joined by an access link to the Internet and origin servers. A gauge shows the access link's traffic intensity and the resulting average response time"></svg></div>
+<p class="log" id="c2-clog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> The book's caching example, live. Misses (1 − hit rate) are all that cross the access link. As its traffic intensity approaches 1, delay explodes. A hit rate of 0.4 on the 15 Mbps link gives about 1.2 s, faster than paying for 100 Mbps with no cache (about 2 s).</figcaption>
+</figure>
+
+<p>Caches risk serving <b>stale</b> copies. The <b>conditional GET</b> fixes that: a GET with an <b>If-modified-since</b> header carrying the Last-Modified date the cache stored. If the object hasn't changed, the server replies <b>304 Not Modified</b> with no body, and the cache serves its copy. CDNs (below) are caching on a global scale.</p>
+
+<h2 id="c2-h2-s">HTTP/2 and beyond</h2>
+<p class="sub">One connection, interleaved frames, no waiting behind a big object.</p>
+<p>HTTP/2 (2015) keeps HTTP's methods, status codes, URLs and headers but changes how they are formatted and carried. Over 40% of the top 10 million sites supported it in 2020. The problem it solves is <b>head-of-line (HOL) blocking</b>. On one persistent HTTP/1.1 connection, a large video near the top of a page holds up all the small objects behind it on a slow link. Browsers worked around this by opening up to six parallel TCP connections. That also let a page grab more than its fair share of a bottleneck, since TCP's congestion control splits bandwidth roughly per connection.</p>
+<p>HTTP/2 goes back to one connection and splits every message into small <b>frames</b>, interleaving frames from different responses. With a video of 1,000 frames and 8 small objects of 2 frames each, interleaving finishes all the small objects after <b>18</b> frames instead of <b>1,016</b>. A framing sub-layer encodes frames in binary, which is faster to parse, smaller and less error-prone. Clients can give responses <b>priorities</b> (weights from 1 to 256) and dependencies. A server can <b>push</b> objects it knows the page will need before the client asks. <b>HTTP/3</b> runs over <b>QUIC</b>, a transport built in the application layer over UDP (Chapter 3), which already provides much of this interleaving.</p>
+
+<h2 id="c2-mail-s">Electronic mail: SMTP and friends</h2>
+<p class="sub">Push to the recipient's server; pull from it later.</p>
+<p>E-mail is asynchronous: people send and read when convenient. It has three components. <b>User agents</b> (Outlook, Apple Mail, Gmail) compose and read mail. <b>Mail servers</b> hold each user's <b>mailbox</b> and a queue of outgoing messages. <b>SMTP</b> (Simple Mail Transfer Protocol, RFC 5321) moves mail between servers over TCP, port 25. Every mail server runs both sides: it is an SMTP client when sending and an SMTP server when receiving. SMTP predates HTTP and shows its age. Message bodies must be 7-bit ASCII, so binary attachments are encoded and decoded around it.</p>
+<p>When Alice mails Bob, her user agent hands the message to her mail server's queue. The server's SMTP client opens a TCP connection <b>directly</b> to Bob's mail server, even from Hong Kong to St. Louis, with no intermediate mail servers. If Bob's server is down, Alice's keeps the message and retries, often every 30 minutes, and gives up with a note to Alice after several days. The dialogue resembles human introductions: the server greets, the client says HELO, then MAIL FROM, RCPT TO and DATA. The message ends with a line holding only a period, and QUIT closes the session. Each command gets a numbered reply such as 250 OK. SMTP uses persistent connections, so several messages can share one.</p>
+<p>The message itself has header lines (RFC 5322) such as From:, To: and Subject:, a blank line, then the body. These headers are part of the mail, distinct from SMTP's commands.</p>
+
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-mail" role="img" aria-label="Path of an e-mail: Alice's user agent sends by SMTP or HTTP to Alice's mail server, which relays by SMTP to Bob's mail server, from which Bob's user agent retrieves the message by IMAP or HTTP. SMTP steps are push operations; retrieval is a pull"></svg></div>
+<figcaption><b>Figure 4.</b> Two pushes and a pull. Alice relays through her own server so that it can keep retrying if Bob's server is down. Bob's user agent can't use SMTP to fetch mail, because SMTP only pushes, so it uses IMAP or HTTP.</figcaption>
+</figure>
+
+<p>Why not deliver straight to Bob's laptop? It would have to stay on and online all the time. So users keep mailboxes on shared, always-on servers. Gmail-style web or app clients fetch with HTTP; clients like Outlook use <b>IMAP</b> (RFC 3501). Both let Bob manage folders kept on the server.</p>
+
+<h2 id="c2-dns-s">DNS: the Internet's directory</h2>
+<p class="sub">A distributed, hierarchical, heavily cached database.</p>
+<p>People like <b>hostnames</b> such as www.facebook.com. Routers want fixed-length, hierarchical <b>IP addresses</b> such as 121.7.106.83 (four bytes, each 0–255), which get more specific from left to right like a postal address read from the bottom up. (As the authors joke, nobody introduces their spouse by social security number.) The <b>domain name system</b> (DNS) translates between them. It is a distributed database held in a hierarchy of servers, plus a protocol for querying it that runs over <b>UDP on port 53</b>. Before a browser can open a connection to www.someschool.edu, it asks the DNS client on the same machine for the address, which can add noticeable delay. DNS also provides:</p>
+<ul>
+<li><b>Host aliasing</b>: a simple alias stands for a complicated <b>canonical name</b>.</li>
+<li><b>Mail server aliasing</b>: bob@yahoo.com works even though the real mail server's name is long, and a company's mail and web servers can share one name.</li>
+<li><b>Load distribution</b>: a replicated site maps one name to many addresses, and DNS rotates their order in each reply.</li>
+</ul>
+<p>DNS is a core network function built at the application layer, at the edges, in keeping with the Internet's design.</p>
+<p>Why not one central server? It would be a single point of failure, would face all the world's query traffic, would be far from most clients, and would need constant updates for every host. So DNS is distributed by design, in a hierarchy:</p>
+<ul>
+<li><b>Root servers</b>: over 1,000 instances worldwide, copies of 13 root servers run by 12 organisations under IANA. They return addresses of TLD servers.</li>
+<li><b>Top-level domain (TLD) servers</b>: for com, org, edu, gov and country codes like uk and fr. Verisign runs com and Educause runs edu. They return addresses of authoritative servers.</li>
+<li><b>Authoritative servers</b>: every organisation with public hosts must publish their records, on its own servers or a provider's.</li>
+<li><b>Local DNS servers</b> sit outside the hierarchy but are central to it. Your ISP gives you one, usually via DHCP, and it is a few routers away at most. It acts as a proxy, sending your queries into the hierarchy.</li>
+</ul>
+<p>When cse.nyu.edu wants gaia.cs.umass.edu, it asks dns.nyu.edu. That server asks a root (which points to edu), then an edu TLD server (which points to dns.umass.edu), then dns.umass.edu, which answers. That's <b>8 messages</b>, or 10 if an intermediate university server first points down to a department's server. The host's query is <b>recursive</b> ("get me the answer"); the local server's queries are <b>iterative</b> ("tell me who to ask next"). Either kind can be used anywhere, but this mix is the norm.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Query pattern"><button class="btn" data-q="typ" aria-pressed="true">Typical</button><button class="btn" data-q="rec" aria-pressed="false">All recursive</button><button class="btn" data-q="tld" aria-pressed="false">TLD address cached</button></div>
+<div class="grp-b"><button class="btn" id="c2-dstep">Next message</button><button class="btn" id="c2-dall">Show all</button><button class="btn" id="c2-dreset">Reset</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-dns" role="img" aria-label="Sequence diagram of a DNS lookup between the requesting host cse.nyu.edu, its local DNS server, a root server, an edu TLD server and the authoritative server dns.umass.edu, revealed one message at a time"></svg></div>
+<p class="log" id="c2-dlog" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> Resolving gaia.cs.umass.edu from cse.nyu.edu, one message at a time. Typically the host asks its local server recursively, and the local server walks the hierarchy iteratively: 8 messages. Cached TLD addresses let it skip the root, which is why roots see only a tiny fraction of queries.</figcaption>
+</figure>
+
+<p><b>Caching</b> makes DNS fast. Any server that receives a reply can keep the mapping and answer later queries itself, even though it isn't authoritative. Entries expire, often after two days. If apricot.nyu.edu looks up cnn.com, kiwi.nyu.edu gets the answer instantly a few hours later.</p>
+<p><b>Records and messages.</b> DNS stores <b>resource records</b> (RRs) of the form (Name, Value, Type, TTL), where the TTL says when a cache must discard the record:</p>
+<div class="scroll"><table class="cmp">
+<thead><tr><th>Type</th><th>Name → Value</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td><b>A</b></td><td>hostname → IP address</td><td>(relay1.bar.foo.com, 145.37.93.126, A)</td></tr>
+<tr><td><b>NS</b></td><td>domain → name of an authoritative DNS server for it</td><td>(foo.com, dns.foo.com, NS)</td></tr>
+<tr><td><b>CNAME</b></td><td>alias → canonical hostname</td><td>(foo.com, relay1.bar.foo.com, CNAME)</td></tr>
+<tr><td><b>MX</b></td><td>alias → canonical name of a mail server</td><td>(foo.com, mail.bar.foo.com, MX)</td></tr>
+</tbody></table></div>
+<p>A server that isn't authoritative for a name holds an NS record for the enclosing domain, plus an A record giving that name server's address. Queries and replies share one format:</p>
+<ul>
+<li>A 12-byte <b>header</b>: a 16-bit ID that matches replies to queries, flags (query or reply, authoritative, recursion desired, recursion available) and four counts.</li>
+<li>A <b>question</b> section: the name and type asked about.</li>
+<li>An <b>answer</b> section, which may hold several records, for example for replicated servers.</li>
+<li>An <b>authority</b> section and an <b>additional</b> section, such as the A record for the mail server named in an MX answer.</li>
+</ul>
+<p>To join DNS, a startup registers its domain with an ICANN-accredited <b>registrar</b>, which puts NS and A records for the startup's authoritative servers into the TLD servers; the startup's own servers then hold the A record for its web server and the MX record for its mail server.</p>
+<p><b>Attacks on DNS.</b> A 2002 botnet flood of pings at the 13 root addresses did little harm: many roots filtered pings, and local servers cache TLD addresses. A 2016 attack on the DNS provider Dyn by about 100,000 Mirai-infected IoT devices disrupted Amazon, Twitter, Netflix and others for most of a day, because DNS queries are hard to filter. Forged replies (man-in-the-middle, <b>cache poisoning</b>) can redirect users; <b>DNSSEC</b> defends against them.</p>
+
+<h2 id="c2-p2p-s">Peer-to-peer file distribution</h2>
+<p class="sub">Every downloader is also an uploader, so time stops growing with N.</p>
+<p>Suppose a server must send a file of F bits to N peers. Call the server's upload rate u<sub>s</sub>, peer i's upload and download rates u<sub>i</sub> and d<sub>i</sub>, and assume the core has plenty of bandwidth. In <b>client-server</b> distribution, the server must upload NF bits, and the slowest peer needs F/d<sub>min</sub>. So D<sub>cs</sub> = max{NF/u<sub>s</sub>, F/d<sub>min</sub>}, which grows <b>linearly in N</b>. A thousand-fold jump in peers means a thousand-fold longer wait.</p>
+<p>In <b>P2P</b>, peers re-upload what they receive. The server still has to send every bit at least once (F/u<sub>s</sub>), and the slowest downloader still needs F/d<sub>min</sub>. But the NF bits can now be uploaded by everyone together. So D<sub>P2P</sub> = max{F/u<sub>s</sub>, F/d<sub>min</sub>, NF/(u<sub>s</sub> + Σu<sub>i</sub>)}. A scheme exists that reaches this bound, and chunk-based reality comes close.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Peers N <input type="range" id="c2-pn" min="1" max="35" value="30"> <output id="c2-pnv">30</output></label>
+<label>Server upload u<sub>s</sub> <input type="range" id="c2-ps" min="2" max="20" value="10"> <output id="c2-psv">10u</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-p2p" role="img" aria-label="Line chart of minimum distribution time in hours against number of peers, for client-server and peer-to-peer. The client-server line rises steadily; the peer-to-peer curve flattens below one hour. The chosen N is marked on both"></svg></div>
+<p class="log" id="c2-plog" aria-live="polite"></p>
+<figcaption><b>Figure 6.</b> The book's comparison: each peer can upload the whole file in an hour (F/u = 1 hour), the server is 10 times faster, and download rates are large enough not to matter. Client-server time grows without bound; P2P time never exceeds one hour, however many peers join.</figcaption>
+</figure>
+
+<p><b>BitTorrent</b>, the most popular P2P protocol and originally Bram Cohen's, distributes a file through a <b>torrent</b> of peers trading <b>chunks</b>, typically 256 KB. A <b>tracker</b> keeps the list of members. A newcomer, Alice, gets the addresses of about 50 random peers and opens TCP connections to those she can reach, her <b>neighbours</b>. Two policies matter:</p>
+<ul>
+<li><b>Rarest first</b>: request the missing chunks that fewest neighbours hold, so rare chunks spread quickly.</li>
+<li><b>Tit-for-tat</b>: upload to the four neighbours currently sending to you fastest. They are <b>unchoked</b>, and the list is recomputed every 10 seconds. Every 30 seconds, also <b>optimistically unchoke</b> one random neighbour. If you both like the trade, you keep trading, so peers with compatible rates find each other.</li>
+</ul>
+<p>The incentive can be gamed, but without it most users would free-ride. BitTorrent also uses a <b>distributed hash table</b> (DHT), a simple database spread over the peers.</p>
+
+<h2 id="c2-video-s">Video streaming and content distribution networks</h2>
+<p class="sub">About 80% of traffic: adapt the bit rate, and serve from nearby.</p>
+<p>A video is a sequence of images, typically 24 or 30 per second, and it compresses to almost any bit rate, trading quality for rate. Rates run from about 100 kbps (low quality) to over 4 Mbps (HD), and over 10 Mbps for 4K. A 2 Mbps, 67-minute video is 1 gigabyte. The key metric is average end-to-end <b>throughput</b>, which must at least match the video's rate for smooth playout.</p>
+<p>In plain <b>HTTP streaming</b>, the video is an ordinary file fetched with GET. The client buffers it and starts playing once the buffer passes a threshold. Everyone gets the same encoding whatever their bandwidth. <b>DASH</b> (Dynamic Adaptive Streaming over HTTP) fixes that:</p>
+<ul>
+<li>The video is encoded at several rates, each version with its own URL, all listed in a <b>manifest</b> file.</li>
+<li>The client fetches the manifest, then requests chunks a few seconds long, one GET at a time, using byte ranges.</li>
+<li>For each chunk, a rate-determination algorithm picks the version: high when the buffer is full and bandwidth is good, low when not. This matters most for mobile users, whose bandwidth swings as they move.</li>
+</ul>
+<p>One giant data centre would be far from most viewers, so a slow link anywhere on the path would cause freezes. It would also send popular videos over the same links again and again, and it would be a single point of failure. So video services use <b>content distribution networks</b> (CDNs). A CDN keeps copies in many locations and steers each request to a good one. It may be <b>private</b> (Google's for YouTube) or <b>third-party</b> (Akamai, Limelight, Level-3). There are two placement philosophies:</p>
+<ul>
+<li><b>Enter deep</b> (Akamai): clusters inside access ISPs in thousands of places. Close to users, but hard to manage.</li>
+<li><b>Bring home</b> (Limelight): large clusters at tens of IXPs. Easier to manage, at some cost in delay and throughput.</li>
+</ul>
+<p>Clusters usually <b>pull</b>: they fetch a video on its first request, keep it and evict unpopular ones, like a web cache.</p>
+<p>To intercept requests, CDNs usually use <b>DNS</b>. Suppose NetCinema hires KingCDN. Its authoritative DNS server answers queries for video.netcinema.com with a <b>name</b> in KingCDN's domain rather than an address, and KingCDN's own DNS then picks the cluster. Picking a cluster is the CDN's secret sauce. The geographically closest cluster is simple, but geography isn't network distance, and some users sit behind distant local DNS servers. Measuring delay and loss in real time works better, but many local DNS servers ignore probes.</p>
+
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-cdn" role="img" aria-label="Sequence diagram of DNS-based CDN redirection: the user's host fetches a NetCinema page, then queries its local DNS server for video.netcinema.com; NetCinema's authoritative server replies with a KingCDN hostname; KingCDN's DNS returns the address of a chosen content server; the host then requests the video directly from that server"></svg></div>
+<figcaption><b>Figure 7.</b> How DNS hands a request to a CDN. NetCinema's DNS server answers with a KingCDN name instead of an address, and KingCDN's DNS chooses the cluster. The video then comes straight from that cluster's server, often via DASH.</figcaption>
+</figure>
+
+<p><b>Case studies.</b> <b>Netflix</b> runs its website, catalogue, billing and recommendations in the <b>Amazon cloud</b>. The cloud also ingests studio masters and encodes many formats and bit rates for DASH. Videos are served from Netflix's <b>own CDN</b>: racks in over 200 IXPs and hundreds of ISPs, each server with 10 Gbps ports and over 100 TB of storage. Netflix <b>pushes</b> content to them off-peak, the whole library where it fits and the day's most popular titles elsewhere. Its software tells the client directly which server to use (no DNS redirection), and the client fetches chunks of about four seconds with its own version of DASH. <b>YouTube</b>, owned by Google, also uses a private CDN, but with <b>pull</b> caching and DNS redirection, usually to the lowest-RTT cluster. It uses plain HTTP streaming, with the user choosing a quality, and limits prefetching with byte ranges. Google's own infrastructure has three tiers: 19 mega data centres for dynamic content such as search and Gmail, about 90 IXP clusters for static content such as videos, and hundreds of enter-deep racks inside access ISPs.</p>
+
+<h2 id="c2-sock-s">Socket programming: a tiny client and server</h2>
+<p class="sub">UDP attaches an address to every packet; TCP sets up a pipe first.</p>
+<p>Applications are either <b>open</b> (they implement an RFC, so independently written clients and servers interoperate) or <b>proprietary</b> (one team writes both ends and must avoid the well-known ports). The authors build one toy application twice, in Python. The client reads a line from the keyboard and sends it. The server converts it to uppercase and sends it back. The client prints the result.</p>
+<div class="scroll"><table class="cmp">
+<thead><tr><th></th><th>With UDP</th><th>With TCP</th></tr></thead>
+<tbody>
+<tr><td><b>Client</b></td><td>Creates a datagram socket (the OS picks its port). Sends each message <b>with the destination address attached</b> (server's IP and port), then waits for a reply and reads it along with the sender's address.</td><td>Creates a stream socket and <b>connects</b> to the server's IP and port, which triggers the three-way handshake. Then just writes bytes into the connection and reads the reply. Closing the socket closes the connection.</td></tr>
+<tr><td><b>Server</b></td><td>Creates a datagram socket and <b>binds</b> it to the well-known port (the book uses 12000). Loops forever: receive a packet and its source address, uppercase the text, send it back to that address.</td><td>Binds a <b>welcoming socket</b> to the port and <b>listens</b>. Each <b>accept</b> creates a new <b>connection socket</b> dedicated to one client. It reads, uppercases, replies and closes that socket; the welcoming socket stays open for the next client.</td></tr>
+</tbody></table></div>
+<p>The confusing part for newcomers is the two TCP doors. The welcoming door is where every client knocks. Each knock opens a fresh private door for that client. Once connected, the two sockets behave like a pipe: bytes go in one end and come out the other, complete and in order. Source addresses are added automatically by the operating system in both cases.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Applications live only on end systems. Processes talk through sockets, addressed by IP address and port, as clients (initiators) or servers (waiters), in client-server or P2P architectures.</li>
+<li>TCP gives a connection, reliable ordered bytes and congestion control; UDP gives nothing extra; TLS adds security on top of TCP. Neither guarantees throughput or timing.</li>
+<li>HTTP is stateless request/response over TCP. Non-persistent costs 2 RTT per object; persistent, pipelined connections cost far less. Cookies add state; HTTP/2 interleaves frames to beat head-of-line blocking.</li>
+<li>Web caches cut response time and access-link load: in the book's example, a 0.4 hit rate beats a link upgrade (about 1.2 s against 2 s). Conditional GET keeps copies fresh.</li>
+<li>E-mail is pushed with SMTP from server to server, directly, and pulled with IMAP or HTTP.</li>
+<li>DNS is a distributed, hierarchical, cached database (root, TLD, authoritative, plus local servers) with A, NS, CNAME and MX records, over UDP port 53.</li>
+<li>P2P self-scales because downloaders also upload. Video uses DASH and CDNs (enter deep or bring home), steered by DNS or by the provider's own software.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../the-transport-layer/">Chapter 3: The transport layer</a>: how TCP actually delivers reliable bytes over an unreliable network, and why it slows down when the network is congested.</p>
+<footer class="chapter-source">A standalone summary of Chapter 2 of <i>Computer Networking: A Top-Down Approach</i> by James F. Kurose and Keith W. Ross (Pearson, 8th edition, 2021), written in new words with redrawn diagrams. Figures 2, 3, 5 and 6 are interactive. The socket programs are described in words rather than reproduced.</footer>

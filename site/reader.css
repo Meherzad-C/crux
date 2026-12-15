@@ -401,21 +401,24 @@ a { color: inherit; }
 .about-copy p:first-child { margin-top: 0; }
 .about-copy p:not(:last-child) { text-align: justify; hyphens: auto; }
 .about-art {
+  --desktop-art-offset: -2.8%;
   --mobile-art-offset: -4px;
   align-self: center;
   justify-self: center;
   inline-size: min(100%, 368px);
   aspect-ratio: 92 / 105;
+  translate: var(--desktop-art-offset) -12px;
   background: url('about/book-and-clock-light.webp') center / contain no-repeat;
 }
 :root[data-theme="dark"] .about-art {
+  --desktop-art-offset: -3.7%;
   --mobile-art-offset: -6px;
   background-image: url('about/book-and-clock-dark.webp');
 }
 @media (max-width: 720px) {
   .about { grid-template-columns: minmax(0, 1fr); row-gap: 16px; }
   .about h2 { margin-bottom: 0; }
-  .about-art { inline-size: min(100%, 156px); background-position: var(--mobile-art-offset) 0; }
+  .about-art { inline-size: min(100%, 156px); translate: none; background-position: var(--mobile-art-offset) 0; }
 }
 @media (max-width: 500px) {
   .about-copy p:not(:last-child) { text-align: start; hyphens: manual; }
