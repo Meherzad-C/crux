@@ -297,15 +297,32 @@ a { color: inherit; }
     color: var(--secondary);
   }
   .diagram-enlarge::before {
-    content: '⤢';
-    display: grid;
-    place-items: center;
+    content: '';
+    box-sizing: border-box;
     inline-size: 24px;
     block-size: 24px;
     border: 1px solid var(--line);
     border-radius: 6px;
     background: var(--raised);
-    font: 650 1rem/1 var(--sans);
+  }
+  .diagram-enlarge::after {
+    --mark: linear-gradient(currentColor, currentColor);
+    content: '';
+    position: absolute;
+    inset: 0;
+    inline-size: 14px;
+    block-size: 14px;
+    margin: auto;
+    background:
+      var(--mark) top left / 5px 2px,
+      var(--mark) top left / 2px 5px,
+      var(--mark) top right / 5px 2px,
+      var(--mark) top right / 2px 5px,
+      var(--mark) bottom left / 5px 2px,
+      var(--mark) bottom left / 2px 5px,
+      var(--mark) bottom right / 5px 2px,
+      var(--mark) bottom right / 2px 5px;
+    background-repeat: no-repeat;
   }
   .chapter-text .diagram-surface .diagram-enlarge:focus-visible { outline-offset: -3px; }
 }

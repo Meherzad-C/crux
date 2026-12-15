@@ -14,7 +14,7 @@ export function page({ title, root, main, script, view = 'library', book, chapte
   <title>${escapeHtml(title)}</title>
   <link rel="icon" href="data:,">
   <script src="${root}assets/theme.js?v=2"></script>
-  <link rel="stylesheet" href="${root}assets/reader.css?v=3">
+  <link rel="stylesheet" href="${root}assets/reader.css?v=4">
   <link rel="stylesheet" href="${root}assets/books.css">
   ${view === 'reader' ? `<link rel="stylesheet" href="${chapterStyles}">` : ''}
   ${view === 'reader' ? `<script type="module" src="${root}assets/diagram-viewer.js?v=2"></script>` : ''}
