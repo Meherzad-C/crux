@@ -1,0 +1,17 @@
+/dist/
+node_modules/
+__pycache__/
+.cache/
+.pytest_cache/
+*.log
+*.tmp
+*.bak
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pdf
+/extraction/
+/scratch/
+/tmp/

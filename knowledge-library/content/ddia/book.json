@@ -1,0 +1,113 @@
+{
+  "title": "Designing Data-Intensive Applications",
+  "author": "Martin Kleppmann",
+  "publisher": "O’Reilly",
+  "edition": "1st edition",
+  "year": 2017,
+  "subject": "Data systems",
+  "description": "A guide to how data systems store and retrieve information, distribute work, and handle failures.",
+  "chapters": [
+    {
+      "slug": "reliable-scalable-and-maintainable-applications",
+      "number": 1,
+      "part": "Part I · Foundations of Data Systems",
+      "title": "Reliable, Scalable, and Maintainable Applications",
+      "interactive": true
+    },
+    {
+      "slug": "data-models-and-query-languages",
+      "number": 2,
+      "part": "Part I · Foundations of Data Systems",
+      "title": "Data Models and Query Languages",
+      "interactive": true
+    },
+    {
+      "slug": "storage-and-retrieval",
+      "number": 3,
+      "part": "Part I · Foundations of Data Systems",
+      "title": "Storage and Retrieval",
+      "interactive": true
+    },
+    {
+      "slug": "encoding-and-evolution",
+      "number": 4,
+      "part": "Part I · Foundations of Data Systems",
+      "title": "Encoding and Evolution",
+      "interactive": true
+    },
+    {
+      "slug": "replication",
+      "number": 5,
+      "part": "Part II · Distributed Data",
+      "title": "Replication",
+      "interactive": true
+    },
+    {
+      "slug": "partitioning",
+      "number": 6,
+      "part": "Part II · Distributed Data",
+      "title": "Partitioning",
+      "interactive": true
+    },
+    {
+      "slug": "transactions",
+      "number": 7,
+      "part": "Part II · Distributed Data",
+      "title": "Transactions",
+      "interactive": true
+    },
+    {
+      "slug": "the-trouble-with-distributed-systems",
+      "number": 8,
+      "part": "Part II · Distributed Data",
+      "title": "The Trouble with Distributed Systems",
+      "interactive": true
+    },
+    {
+      "slug": "consistency-and-consensus",
+      "number": 9,
+      "part": "Part II · Distributed Data",
+      "title": "Consistency and Consensus",
+      "interactive": true
+    },
+    {
+      "slug": "batch-processing",
+      "number": 10,
+      "part": "Part III · Derived Data",
+      "title": "Batch Processing",
+      "interactive": true
+    },
+    {
+      "slug": "stream-processing",
+      "number": 11,
+      "part": "Part III · Derived Data",
+      "title": "Stream Processing",
+      "interactive": true
+    },
+    {
+      "slug": "the-future-of-data-systems",
+      "number": 12,
+      "part": "Part III · Derived Data",
+      "title": "The Future of Data Systems",
+      "interactive": true
+    }
+  ],
+  "theme": {
+    "accent": [
+      "#aa102a",
+      "#f4576b"
+    ],
+    "cover": [
+      "#aa102a",
+      "#750b1f"
+    ],
+    "support": [
+      "#2a5b8c",
+      "#8fbbea"
+    ],
+    "tint": [
+      "#fbeef0",
+      "#2a1419"
+    ]
+  }
+}

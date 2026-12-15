@@ -1,0 +1,140 @@
+export function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[character]);
+}
+
+export function page({ title, root, main, script, view = 'library', book }) {
+  return `<!doctype html>
+<html lang="en" data-view="${view}"${book ? ` data-book="${escapeHtml(book)}"` : ''}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>${escapeHtml(title)}</title>
+  <link rel="icon" href="data:,">
+  <script src="${root}assets/theme.js"></script>
+  <link rel="stylesheet" href="${root}assets/reader.css">
+  <link rel="stylesheet" href="${root}assets/books.css">
+  ${view === 'reader' ? `<link rel="stylesheet" href="${root}assets/figures.css">` : ''}
+  ${script ? `<script type="module" src="${script}"></script>` : ''}
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-start">
+      <a class="wordmark" href="${root}" aria-label="Crux library">Crux</a>
+      ${view !== 'library' ? `<a href="${root}#library" class="return-link">← Library</a>` : ''}
+    </div>
+    <div class="topbar-end">
+      ${view === 'library' ? '<a href="#about">About</a>' : ''}
+      <button type="button" class="theme-toggle" id="theme-toggle" role="switch" aria-label="Dark mode" aria-checked="false" hidden>
+        <span class="theme-track" aria-hidden="true"><span class="theme-icon">☀︎</span><span class="theme-icon">☾</span></span>
+      </button>
+    </div>
+  </header>
+  ${main}
+  <div class="opening-wash" id="opening-wash" aria-hidden="true"></div>
+</body>
+</html>
+`;
+}
+
+export function catalogue(books) {
+  const cards = books.map((book) => {
+    const firstChapter = book.chapters[0];
+    const chapterPath = firstChapter ? `${firstChapter.slug}/` : '';
+    return `
+        <li>
+          <a class="placard" data-book="${escapeHtml(book.slug)}" href="books/${book.slug}/${chapterPath}"${firstChapter ? ' data-open-book' : ''}>
+            <span class="cover-subject">${escapeHtml(book.subject)}</span>
+            <span class="cover-title">${escapeHtml(book.title)}</span>
+            <span class="cover-byline">${escapeHtml(book.author)}</span>
+          </a>
+        </li>`;
+  }).join('');
+
+  return `<main id="main">
+    <section id="library" class="shelf" aria-labelledby="library-heading">
+      <h1 id="library-heading">Library</h1>
+      <p>Understand more. Read less.</p>
+      <div class="shelf-display">
+        <div class="library-geometry" aria-hidden="true"></div>
+        <ul class="bookshelf">${cards}
+        </ul>
+      </div>
+    </section>
+    <section id="about" class="about" aria-labelledby="about-heading">
+      <h2 id="about-heading">About</h2>
+      <div>
+        <p>I've always enjoyed learning new things, but finding the time to read hundreds of pages on a single subject isn't always practical. This website started as a personal effort to make learning more manageable, and I decided to share it with others who might feel the same way.</p>
+        <p>Here, you'll find condensed, standalone versions of books covering a wide range of subjects and topics, with clear explanations, examples, illustrations and interactive visualisations. The aim is not simply to shorten books, but to preserve their essential knowledge in a more accessible form.</p>
+        <p>Whether you're preparing for an interview, revisiting forgotten concepts, exploring an unfamiliar subject, or simply curious about how things work, this library is for you.</p>
+        <p>The idea is simple: <strong>less time reading, without compromising on understanding.</strong></p>
+      </div>
+    </section>
+  </main>`;
+}
+
+export function overview(book) {
+  const chapters = book.chapters.map((chapter, index) => `
+        ${chapter.part !== book.chapters[index - 1]?.part ? `<li class="part">${escapeHtml(chapter.part)}</li>` : ''}
+        <li class="chapter-list-item">
+          <a href="${chapter.slug}/" data-open-book>
+            <span class="chapter-number">${chapter.number}</span>
+            <span><strong>${escapeHtml(chapter.title)}</strong><small>${chapter.minutes} min read · ${chapter.figures} figures</small></span>
+            <span class="direction" aria-hidden="true">→</span>
+          </a>
+        </li>`).join('');
+
+  return `<main id="main" class="overview">
+    <header class="book-hero">
+      <p class="eyebrow">${escapeHtml(book.subject)}</p>
+      <h1>${escapeHtml(book.title)}</h1>
+      <p class="book-credit">${escapeHtml(book.author)} · ${escapeHtml(book.publisher)} · ${escapeHtml(book.edition)}, ${book.year}</p>
+      <p class="book-description">${escapeHtml(book.description)}</p>
+    </header>
+    <section class="contents" aria-labelledby="contents-heading">
+      <h2 id="contents-heading">Available chapters</h2>
+      <ul class="chapter-list">${chapters}
+      </ul>
+    </section>
+  </main>`;
+}
+
+export function reader(book, chapter) {
+  const sections = chapter.headings.map(({ id, label }) => `<li><a href="#${id}">${label}</a></li>`).join('');
+  const chapters = book.chapters.map((entry, index) => {
+    const current = chapter.slug === entry.slug;
+    const active = current ? ' aria-current="page"' : '';
+    const part = entry.part !== book.chapters[index - 1]?.part ? `<p class="rail-part">${escapeHtml(entry.part)}</p>` : '';
+    const hasSections = current && Boolean(sections);
+    return `<li>${part}
+      <div class="chapter-row">
+        <a class="chapter-link" href="${current ? '#chapter-heading' : `../${entry.slug}/`}"${active}>
+          <small>Chapter ${entry.number}</small><span>${escapeHtml(entry.title)}</span>
+        </a>
+        ${hasSections ? '<button type="button" class="section-toggle" id="section-toggle" aria-label="Toggle chapter sections" aria-expanded="true" aria-controls="chapter-sections" hidden></button>' : ''}
+      </div>
+      ${hasSections ? `<ul class="section-list" id="chapter-sections">${sections}</ul>` : ''}
+    </li>`;
+  }).join('');
+
+  return `<main id="main" class="book-layout">
+    <details class="chapter-rail" id="chapter-rail" open>
+      <summary>Chapters</summary>
+      <nav aria-label="Chapters">
+        <p class="rail-title">Chapters</p>
+        <ol class="chapter-index">${chapters}</ol>
+      </nav>
+    </details>
+    <article class="reading chapter" aria-labelledby="chapter-heading">
+      <p class="book-label">${escapeHtml(book.title)}</p>
+      ${chapter.header}
+      <hr>
+      <div class="chapter-text">${chapter.markup}</div>
+      ${chapter.credit}
+      <a class="chapter-back" href="../">Book overview</a>
+    </article>
+  </main>`;
+}

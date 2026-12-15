@@ -1,0 +1,114 @@
+import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { relative, resolve, dirname, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { catalogue, overview, page, reader } from '../site/templates.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const libraryDir = resolve(root, 'knowledge-library');
+const contentDir = resolve(libraryDir, 'content');
+const outputDir = resolve(root, 'dist');
+const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const files = new Map();
+const themeRules = [];
+
+const bookDirs = (await readdir(contentDir, { withFileTypes: true }))
+  .filter((entry) => entry.isDirectory() && slugPattern.test(entry.name))
+  .map((entry) => entry.name).sort();
+
+const books = [];
+for (const slug of bookDirs) {
+  const bookDir = resolve(contentDir, slug);
+  const metadata = JSON.parse(await readFile(resolve(bookDir, 'book.json'), 'utf8'));
+  const book = { ...metadata, slug, chapters: [] };
+  const bookPath = `books/${slug}`;
+  if (book.theme) {
+    const colors = ['accent', 'cover', 'support', 'tint'].map((name) => {
+      const pair = book.theme[name];
+      if (!Array.isArray(pair) || pair.length !== 2 || !pair.every((value) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value))) {
+        throw new Error(`Invalid ${name} colors in ${slug}`);
+      }
+      return `  --book-${name}: light-dark(${pair.join(', ')});`;
+    });
+    themeRules.push(`[data-book="${slug}"] {\n${colors.join('\n')}\n}`);
+  }
+
+  for (const chapter of metadata.chapters) {
+    if (!slugPattern.test(chapter.slug)) throw new Error(`Invalid chapter slug in ${slug}`);
+    const chapterPath = `${bookPath}/${chapter.slug}`;
+    const outputPage = `${chapterPath}/index.html`;
+    if (files.has(outputPage)) throw new Error(`Duplicate chapter path ${chapterPath}`);
+
+    const markup = await readFile(resolve(bookDir, `${chapter.slug}.html`), 'utf8');
+    // The build accepts reviewed fragments. The page policy also blocks inline scripts and external resources.
+    if (/<(?:script|iframe|object|embed|base|style|link)\b|\son\w+\s*=/i.test(markup)) {
+      throw new Error(`Unsupported active markup in ${chapterPath}`);
+    }
+    const ids = [...markup.matchAll(/\sid="([^"]+)"/g)].map(([, id]) => id);
+    if (new Set(ids).size !== ids.length) throw new Error(`Duplicate element IDs in ${chapterPath}`);
+    const header = markup.match(/<header class="reading-title">[\s\S]*?<\/header>/)?.[0];
+    const toc = markup.match(/<nav class="toc"[^>]*>[\s\S]*?<\/nav>/)?.[0];
+    const credit = markup.match(/<footer class="chapter-source">[\s\S]*?<\/footer>/)?.[0] ?? '';
+    if (!header || !ids.includes('chapter-heading')) throw new Error('Missing chapter heading in ' + chapterPath);
+    const headings = [...(toc ?? markup).matchAll(toc
+      ? /<a href="#([a-z0-9-]+)">([^<]+)<\/a>/g
+      : /<h2 id="([a-z0-9-]+)">([^<]+)<\/h2>/g)]
+      .map(([, id, label]) => ({ id, label }));
+    if (headings.some(({ id }) => !ids.includes(id))) throw new Error('Invalid section link in ' + chapterPath);
+    const body = markup.replace(header, '').replace(toc ?? '', '').replace(credit, '');
+    const words = body.replace(/<[^>]*>/g, ' ').trim().split(/\s+/).length;
+    const entry = {
+      ...chapter, markup: body, header, headings, credit,
+      minutes: Number(header.match(/(\d+) minutes? to read/)?.[1] ?? Math.ceil(words / 200)),
+      figures: [...markup.matchAll(/<figure[\s>]/g)].length,
+    };
+    book.chapters.push(entry);
+    // Reserve chapter paths before rendering the rail from the complete book metadata.
+    files.set(outputPage, {});
+    if (chapter.interactive) {
+      const source = resolve(bookDir, `${chapter.slug}.mjs`);
+      files.set(`${chapterPath}/chapter.js`, { text: await readFile(source, 'utf8') });
+    }
+  }
+
+  for (const chapter of book.chapters) {
+    files.set(`${bookPath}/${chapter.slug}/index.html`, { text: page({
+      title: `${chapter.title} · Crux`, root: '../../../', view: 'reader', book: slug,
+      main: reader(book, chapter), script: chapter.interactive ? './chapter.js' : undefined,
+    }) });
+  }
+  files.set(`${bookPath}/index.html`, { text: page({
+    title: `${book.title} · Crux`, root: '../../', main: overview(book), view: 'overview', book: slug,
+  }) });
+  books.push(book);
+}
+
+files.set('index.html', { text: page({ title: 'Crux — Understand more. Read less.', root: './', main: catalogue(books) }) });
+files.set('assets/reader.css', { source: resolve(root, 'site', 'reader.css') });
+files.set('assets/books.css', { text: themeRules.join('\n\n') + '\n' });
+files.set('assets/figures.css', { source: resolve(root, 'site', 'figures.css') });
+files.set('assets/theme.js', { source: resolve(root, 'site', 'theme.js') });
+for (const name of ['bricolage.woff2', 'source-serif.woff2', 'source-serif-italic.woff2', 'bricolage-ofl.txt', 'source-serif-ofl.txt']) {
+  files.set(`assets/fonts/${name}`, { source: resolve(libraryDir, 'assets', 'fonts', name) });
+}
+// Python's Windows MIME database can serve .mjs as text/plain. Browsers accept .js as a module.
+files.set('assets/diagram.js', { source: resolve(root, 'site', 'diagram.mjs') });
+
+// A stale chapter or an unrelated file in the output must not be served with a new build.
+const outputEntries = await readdir(outputDir, { recursive: true, withFileTypes: true }).catch((error) => {
+  if (error.code === 'ENOENT') return [];
+  throw error;
+});
+for (const entry of outputEntries) {
+  const name = relative(outputDir, resolve(entry.parentPath, entry.name)).split(sep).join('/');
+  if (!entry.isDirectory() && (!entry.isFile() || !files.has(name))) {
+    throw new Error(`Unexpected output file dist/${name}. Use an empty dist directory when the page list changes.`);
+  }
+}
+
+for (const [name, file] of files) {
+  const destination = resolve(outputDir, name);
+  await mkdir(dirname(destination), { recursive: true });
+  if (file.source) await copyFile(file.source, destination);
+  else await writeFile(destination, file.text, 'utf8');
+}
+console.log(`Built ${books.length} book(s) and ${books.reduce((count, book) => count + book.chapters.length, 0)} chapter(s) in dist/.`);
