@@ -71,6 +71,7 @@ export function catalogue(books) {
         <p>Here, you'll find condensed, standalone versions of books covering a wide range of subjects and topics, with clear explanations, examples, illustrations and interactive visualisations. The aim is not simply to shorten books, but to preserve their essential knowledge in a more accessible form.</p>
         <p>Whether you're preparing for an interview, revisiting forgotten concepts, exploring an unfamiliar subject, or simply curious about how things work, this library is for you.</p>
         <p>The idea is simple: <strong>less time reading, without compromising on understanding.</strong></p>
+        <p class="about-note">Crux publishes independent study guides based on the books credited in each chapter. For the full treatment, see the original book.</p>
       </div>
     </section>
   </main>`;

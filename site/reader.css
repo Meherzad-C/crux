@@ -390,6 +390,7 @@ a { color: inherit; }
 .about { width: min(100% - 2 * var(--gutter), 1006px); margin: 0 auto; padding: clamp(30px, 6vw, 64px) 0 72px; border-top: 1px solid var(--line); }
 .about h2, .overview h1 { margin: 0 0 16px; font: 560 clamp(33px, 5vw, 57px)/1.05 var(--serif); letter-spacing: -.052em; }
 .about p, .book-description { max-width: 65ch; font: 430 clamp(17px, 2vw, 20px)/1.65 var(--serif); }
+.about .about-note { margin: 1.5rem 0 0; color: var(--secondary); font: 500 .75rem/1.55 var(--sans); }
 .overview { width: min(100% - 2 * var(--gutter), 700px); margin: 0 auto; padding-block: clamp(35px, 8vw, 76px); }
 .overview .eyebrow, .book-credit, .part, .chapter-list-item small { color: var(--secondary); }
 .overview .eyebrow, .chapter-number { color: var(--accent); }
