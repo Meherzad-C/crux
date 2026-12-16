@@ -1,0 +1,76 @@
+<header class="reading-title">
+<p class="kick">Algorithmic drawing · Chapter 6 of 11</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 6</span>2D matrices</h1>
+<p class="lead">A shape in a shader is just a test on coordinates, so you never move the shape. You move <b>space</b>. Add a vector to st and everything drawn with it shifts. Multiply st by a <b>rotation matrix</b> and it turns; by a <b>scale matrix</b> and it grows or shrinks. Matrices rotate and scale around the origin, so you first move the shape's centre there, then transform, then move it back. Matrices aren't only for geometry: one 3 × 3 multiply converts between colour spaces such as <b>YUV</b> and RGB.</p>
+<p class="meta">About 5 minutes to read · 4 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-space" role="img" aria-label="Three panels. Translate: the coordinate grid shifted by a vector, carrying a cross with it. Rotate: the grid turned about the origin. Scale: the grid stretched, making the cross appear smaller because each pixel now covers more of the coordinate space"></svg></div>
+<figcaption><b>Figure 1.</b> Move the paper, not the pencil. The cross is always drawn at the same coordinates; what changes is the coordinate grid each pixel reads. Note the inversion: adding to st moves the drawing the opposite way, and scaling st up makes the drawing smaller.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c6-tr-s">Translate</a>
+<a href="#c6-rot-s">Rotate</a>
+<a href="#c6-sc-s">Scale and order</a>
+<a href="#c6-yuv-s">Matrices for colour: YUV</a>
+</nav>
+
+<h2 id="c6-tr-s">Translate: add a vector to space</h2>
+<p class="sub">The coordinate system moves, and the shape comes with it.</p>
+<p>To move a shape, move the coordinate system: <b>add a vector to st</b> before the shape test. The book draws a cross out of two boxes and drives the offset with cos and sin of time, so the cross circles the canvas. Painting st itself as red and green behind the cross shows the whole space sliding. The exercise is about character: use u_time and shaping functions to give the cross a recognisable motion. Ideas include waves coming and going, a pendulum, a bouncing ball, a car accelerating, or a bicycle braking. Filming a real example first helps.</p>
+
+<h2 id="c6-rot-s">Rotate: a matrix turns space</h2>
+<p class="sub">Move to the origin, rotate, move back.</p>
+<p>A <b>matrix</b> is a grid of numbers. Multiplying a vector by it follows fixed rules that transform the vector in a predictable way. GLSL has <b>mat2</b>, <b>mat3</b> and <b>mat4</b> built in, multiplies them with the ordinary <b>*</b> operator, and offers <b>matrixCompMult()</b> for multiplying entry by entry. With the right numbers, a matrix can translate (in one dimension up) or <b>rotate</b>. The 2D rotation matrix puts cos of the angle on its diagonal and plus or minus sin of it off the diagonal.</p>
+<p>A rotation matrix turns everything around <b>(0, 0)</b>, but the cross sits at (0.5, 0.5). So the book sandwiches the rotation: <b>subtract 0.5</b> to put the centre at the origin, <b>rotate</b>, then <b>add 0.5</b> back. Remove the two translations and the cross swings around the bottom-left corner instead of spinning in place. Again, painting st as colour shows the space turning.</p>
+
+<figure class="glfig panel">
+<div class="ctl"><label>Move x <input type="range" id="c6-tx" min="-40" max="40" value="0"></label><label>Move y <input type="range" id="c6-ty" min="-40" max="40" value="0"></label><label>Rotate <input type="range" id="c6-ang" min="-180" max="180" value="30"> <output id="c6-angv">30°</output></label><label>Scale x <input type="range" id="c6-sx" min="30" max="300" value="100"> <output id="c6-sxv">1.00</output></label><label>Scale y <input type="range" id="c6-sy" min="30" max="300" value="160"> <output id="c6-syv">1.60</output></label></div>
+<div class="ctl"><label><input type="checkbox" id="c6-bg" checked> Paint st as colour</label><label><input type="checkbox" id="c6-centre" checked> Move to origin first</label>
+<div class="grp-b" role="group" aria-label="Order"><button class="btn" data-ord="0" aria-pressed="true">st = scale × rotate × st</button><button class="btn" data-ord="1" aria-pressed="false">st = rotate × scale × st</button></div></div>
+<canvas id="c6-mat" data-shader-aspect="2" aria-label="Live shader: a cross drawn in a coordinate space that is translated, rotated and scaled by the sliders, over a background showing the transformed coordinates"></canvas>
+<textarea class="glsrc" id="c6-mat-src" spellcheck="false" aria-label="Editable GLSL source for the matrix transform shader"></textarea>
+<p class="glerr" id="c6-mat-err" aria-live="polite" hidden></p>
+<p class="log" id="c6-mlog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Translate, rotate and scale space (my own code). Untick "Move to origin first" and rotation and scaling pivot on the bottom-left corner. With different x and y scales, the two orders look different: one turns an already-squashed cross, the other squashes a turned cross along the screen axes, shearing it. With equal scales the two orders match.</figcaption>
+</figure>
+
+<h2 id="c6-sc-s">Scale, and why order matters</h2>
+<p class="sub">Matrices are the push and pop of shader land.</p>
+<p>If you've used 3D modelling software, or Processing's pushMatrix and popMatrix, you'll know matrices also <b>scale</b>. The 2D scale matrix holds the x and y factors on its diagonal and zeros elsewhere. Sandwiched between translations, the cross pulses around its centre. Scaling st by more than 1 makes the shape <b>smaller</b>, because each pixel now spans more coordinate space. Matrix products don't generally commute, so <b>order matters</b> when you combine them. Rotating then stretching differs from stretching then rotating. The book's advice is to multiply the matrices together first, then apply the product to the vector.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-sandwich" role="img" aria-label="The rotation sandwich in three steps. First st minus 0.5 moves the shape's centre to the origin. Second the rotation matrix turns space about the origin. Third adding 0.5 moves it back. Below, without the sandwich, the shape swings around the corner"></svg></div>
+<figcaption><b>Figure 3.</b> The translate–rotate–translate sandwich. A rotation matrix always pivots on (0, 0). To spin a shape about its own centre, move that centre to the origin, rotate, and move it back; skip the sandwich and the shape orbits the corner.</figcaption>
+</figure>
+
+<p>The chapter's composition exercise: now that you can draw, move, rotate and scale shapes, build a fake <b>user interface or HUD</b> (heads-up display) in the style of a sci-fi film screen. A ShaderToy piece by Ndel is offered as a model.</p>
+
+<h2 id="c6-yuv-s">Matrices for colour: YUV</h2>
+<p class="sub">One multiply converts a whole colour space.</p>
+<p><b>YUV</b> is a colour space from analogue photo and video encoding. It separates <b>brightness (Y)</b> from two <b>colour-difference</b> signals (U and V). It exploits how human vision works: the eye is less sensitive to colour detail, so U and V can carry less bandwidth. Converting between YUV and RGB is a linear transform, so it's a single <b>mat3</b> multiply each way. Remap st to −1…1, use it as U and V with a fixed Y, multiply by the YUV-to-RGB matrix, and the canvas shows a plane of the colour space.</p>
+
+<figure class="glfig panel">
+<div class="ctl"><label>Brightness Y <input type="range" id="c6-y" min="0" max="100" value="50"> <output id="c6-yv">0.50</output></label></div>
+<canvas id="c6-yuv" data-shader-aspect="2" aria-label="Live shader: the UV colour plane at the chosen brightness, U across and V upward, converted to RGB with one matrix multiplication"></canvas>
+<textarea class="glsrc" id="c6-yuv-src" spellcheck="false" aria-label="Editable GLSL source for the YUV shader"></textarea>
+<p class="glerr" id="c6-yuv-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 4.</b> A slice through YUV (my own code, standard BT.601 coefficients). U runs left to right and V bottom to top, both −0.6 to 0.6; the slider sets Y. Colours outside the displayable range are clipped. The grey centre is where both colour-difference signals are zero.</figcaption>
+</figure>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Don't move shapes; move space. Adding to st translates, and the drawing moves the opposite way.</li>
+<li>A mat2 with cos and sin rotates space about (0, 0); a diagonal matrix scales it. Scaling st up shrinks the drawing.</li>
+<li>To rotate or scale about a shape's centre: subtract the centre, transform, add it back.</li>
+<li>Matrix order matters when combining transforms (non-uniform scale with rotation, say).</li>
+<li>Matrices transform colours too: YUV to RGB is a single mat3 multiply.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../patterns/">Chapter 7: Patterns</a>: tiling space with fract() and giving each tile its own behaviour.</p>
+<footer class="chapter-source">A standalone summary of "2D Matrices" from <i>The Book of Shaders</i> by Patricio Gonzalez Vivo and Jen Lowe, written in new words with redrawn diagrams. Figures 2 and 4 are live WebGL shaders with my own code.</footer>

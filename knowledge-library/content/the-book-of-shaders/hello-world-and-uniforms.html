@@ -1,0 +1,101 @@
+<header class="reading-title">
+<p class="kick">Getting started · Chapter 2 of 11</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 2</span>Hello world and uniforms</h1>
+<p class="lead">In GPU-land, "hello world" is painting every pixel one bright colour. That tiny program already shows the basics: a <b>main</b> function, the output variable <b>gl_FragColor</b>, four-component <b>vec4</b> colours from 0 to 1, preprocessor macros, precision, and GLSL's refusal to convert integers to floats for you. Then come the inputs. <b>Uniforms</b> carry the same read-only values, such as time, canvas size and mouse position, from the CPU to every thread. <b>gl_FragCoord</b> tells each thread which pixel it is. Divide one by the other, and position becomes colour.</p>
+<p class="meta">About 7 minutes to read · 4 figures, 3 interactive (live, editable shaders)</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-flow" role="img" aria-label="Data flow into a fragment shader. The CPU program sends uniforms u_time, u_resolution and u_mouse, identical for every thread. Each thread also receives its own gl_FragCoord, runs main, and writes gl_FragColor, the colour of its pixel"></svg></div>
+<figcaption><b>Figure 1.</b> Everything a fragment shader knows. Uniforms are the same for every pixel and read-only; gl_FragCoord is different for each pixel. From those two inputs, main() must produce one output: gl_FragColor.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c2-hello-s">Hello world</a>
+<a href="#c2-uni-s">Uniforms</a>
+<a href="#c2-coord-s">gl_FragCoord</a>
+<a href="#c2-run-s">Running shaders</a>
+</nav>
+
+<h2 id="c2-hello-s">Hello world: one colour for every pixel</h2>
+<p class="sub">A short program that already teaches seven rules.</p>
+<p>Rendering text on a GPU is far too complicated for a first step, so the book's hello world just fills the canvas with a bright colour. Even that teaches a lot:</p>
+<ol>
+<li>A shader has a single <b>main</b> function, much as a C program does.</li>
+<li>The result goes into the reserved global <b>gl_FragColor</b>.</li>
+<li>GLSL is C-flavoured, with built-in variables, functions and types. <b>vec4</b> is a vector of four floats; you'll also meet <b>vec3</b>, <b>vec2</b>, <b>float</b>, <b>int</b> and <b>bool</b>.</li>
+<li>The four components are <b>red, green, blue and alpha</b>, each <b>normalised</b> to run from 0.0 to 1.0. Normalised values make it easy to map one quantity onto another.</li>
+<li><b>Preprocessor macros</b> run before compilation. A line starting with # can define constants or test conditions; the usual opening tests whether <span class="mono">GL_ES</span> is defined (true on phones and in browsers) before setting precision.</li>
+<li><b>Precision</b> matters because floats are everywhere. Low precision is faster and high precision looks better; one line can set the default for every float: lowp, mediump or highp.</li>
+<li>GLSL <b>doesn't guarantee automatic casting</b>. A vec4 expects floats, so write 1.0, not 1. Some graphics cards forgive the integer version and some show a blank white screen. Get into the habit of the decimal point.</li>
+</ol>
+
+<figure class="glfig panel">
+<canvas id="c2-hello" data-shader-aspect="3" aria-label="Live shader output: the whole canvas filled with one colour"></canvas>
+<textarea class="glsrc" id="c2-hello-src" spellcheck="false" aria-label="Editable GLSL source for the hello world shader"></textarea>
+<div class="ctl" data-appearance="shader-spacing"><button class="btn" id="c2-hello-reset">Reset code</button></div>
+<p class="glerr" id="c2-hello-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 2.</b> A live hello world (my own version). Edit the numbers and the canvas updates within a moment. Try writing a whole number without its decimal point, deleting the assignment, or building the colour from a vec3 plus an alpha value.</figcaption>
+</figure>
+
+<p>The authors suggest experiments: swap floats for integers, comment out the colour line, write a helper function that returns a colour and call it from main, and find other ways to build a vec4, such as from a vec3 and a separate alpha. Every pixel getting the same colour isn't exciting, but it's the base for the two inputs that change everything: <b>space</b> (where the pixel is) and <b>time</b>.</p>
+
+<h2 id="c2-uni-s">Uniforms: the same input for every thread</h2>
+<p class="sub">Little bridges from the CPU to the GPU.</p>
+<p>Threads are blind to each other, but the CPU can still send them all the same data. Because of how the hardware works, that data is <b>identical</b> (uniform) for every thread and <b>read-only</b>. These inputs are called <b>uniforms</b>. They're declared at the top of the shader, after the precision line, and can be <span class="mono">float</span>, <span class="mono">vec2</span>, <span class="mono">vec3</span>, <span class="mono">vec4</span>, <span class="mono">mat2</span>, <span class="mono">mat3</span>, <span class="mono">mat4</span>, <span class="mono">sampler2D</span> or <span class="mono">samplerCube</span>. Names vary between tools. The book always provides three, prefixed with u_ to make their nature obvious:</p>
+<ul>
+<li><b>u_time</b>: seconds since the shader started.</li>
+<li><b>u_resolution</b>: the canvas size, width and height, in pixels.</li>
+<li><b>u_mouse</b>: the mouse position in pixels.</li>
+</ul>
+<p>ShaderToy offers the same three under different names (iResolution, iMouse, iGlobalTime). The GPU also provides hardware-fast maths: sin, cos, tan, asin, acos, atan, pow, exp, log, sqrt, abs, sign, floor, ceil, fract, mod, min, max and clamp.</p>
+
+<figure class="glfig panel">
+<div class="ctl"><label>Red speed <input type="range" id="c2-sr" min="0" max="60" value="10"> <output id="c2-srv">1.0</output></label>
+<label>Green speed <input type="range" id="c2-sg" min="0" max="60" value="17"> <output id="c2-sgv">1.7</output></label>
+<label>Blue speed <input type="range" id="c2-sb" min="0" max="60" value="29"> <output id="c2-sbv">2.9</output></label></div>
+<canvas id="c2-time" data-shader-aspect="3" aria-label="Live shader output: the canvas colour pulses over time, each colour channel at its own speed"></canvas>
+<textarea class="glsrc" id="c2-time-src" spellcheck="false" aria-label="Editable GLSL source for the time-driven shader"></textarea>
+<p class="glerr" id="c2-time-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 3.</b> u_time at work: each channel follows a sine wave of time, squashed into the 0–1 range. The sliders set a fourth uniform, u_speed, from JavaScript, which is just what uniforms are for. Slow a channel until the change is barely visible, or speed it up until the screen flickers.</figcaption>
+</figure>
+
+<h2 id="c2-coord-s">gl_FragCoord: where am I?</h2>
+<p class="sub">Divide by the resolution and position becomes a colour.</p>
+<p>GLSL gives one default output, gl_FragColor, and one default input, <b>gl_FragCoord</b>: the screen coordinates of the pixel (the <b>fragment</b>) the current thread is working on. It differs from thread to thread, so it isn't a uniform but a <b>varying</b>. Divide its x and y by u_resolution and you get <b>normalised coordinates</b> from 0.0 to 1.0, conventionally called <span class="mono">st</span>. Send st.x to red and st.y to green, and you can see the coordinate system. (0, 0) is the <b>bottom-left</b> corner and comes out black. (1, 0) is bottom-right, red. (0, 1) is top-left, green. (1, 1) is top-right, yellow.</p>
+<p>Shaders have few debugging tools besides painting variables in strong colours and squinting at the result. The authors compare it to building ships in bottles: equally hard, beautiful and satisfying. Their exercises: work out where various coordinates land, use u_mouse (which is in pixels, not normalised) to move colours around, and combine time and mouse into something new.</p>
+
+<div class="glfig panel">
+<div class="glrow">
+<div><canvas id="c2-coord" data-shader-aspect="1" aria-label="Live shader output: a red-green gradient across the canvas with a white ring that follows the mouse"></canvas></div>
+<div><svg class="dg" id="c2-axes" role="img" aria-label="Diagram of normalised coordinates: (0,0) at the bottom-left is black, (1,0) bottom-right is red, (0,1) top-left is green, (1,1) top-right is yellow, (0.5,0.5) in the middle is olive"></svg></div>
+</div>
+<textarea class="glsrc" id="c2-coord-src" spellcheck="false" aria-label="Editable GLSL source for the coordinate shader"></textarea>
+<p class="glerr" id="c2-coord-err" aria-live="polite" hidden></p>
+<p class="cap" data-appearance="shader-spacing"><b>Figure 4.</b> Normalised coordinates made visible. Red grows to the right and green grows upward, so each corner has a predictable colour (right). Move the pointer over the canvas: u_mouse arrives in pixels, so the shader divides it by u_resolution before comparing it with st.</p>
+</div>
+
+<h2 id="c2-run-s">Running shaders outside the book</h2>
+<p class="sub">Same uniforms, different hosts.</p>
+<p>Once you've played in the browser, you'll want shaders in your own tools. The book's repository has full examples for three frameworks, all passing the same uniforms, so the book's shaders can be pasted straight in:</p>
+<ul>
+<li><b>three.js</b> (Ricardo Cabello, "MrDoob", and contributors), the best-known WebGL library. Put the fragment shader in a script tag. Draw a 2 × 2 plane with a <b>ShaderMaterial</b> in front of a camera so it covers the screen. Keep u_resolution in step with the canvas on resize, and advance u_time every animation frame.</li>
+<li><b>Processing</b> (Ben Fry and Casey Reas, 2001; Andres Colubri modernised its OpenGL support). Load a <b>PShader</b> from the sketch's data folder, set the three uniforms each frame from the window size, mouse and clock, then draw a full-window rectangle. Versions before 2.1 need an extra define at the top of the shader.</li>
+<li><b>openFrameworks</b>, the C++ toolkit the authors feel most at home in. Load an <b>ofShader</b>, set its uniforms between begin() and end(), and draw a full-screen rectangle.</li>
+<li><b>glslViewer</b>, the authors' terminal program for macOS and Raspberry Pi, runs the examples with no browser at all.</li>
+</ul>
+<p>The pattern is always the same: a host program draws one rectangle covering the screen, feeds in uniforms, and lets the fragment shader colour every pixel.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>main() must write a vec4 colour, red, green, blue and alpha from 0 to 1, into gl_FragColor.</li>
+<li>Write floats with a decimal point; GLSL may not convert integers for you. Set precision once at the top.</li>
+<li>Uniforms are read-only values sent from the CPU, identical for every thread: u_time, u_resolution, u_mouse, plus any of your own.</li>
+<li>gl_FragCoord is the pixel's own position (a varying). st = gl_FragCoord.xy / u_resolution normalises it to 0–1, with (0, 0) at the bottom-left.</li>
+<li>Debug by painting values as colours; host frameworks just draw a full-screen rectangle and pass uniforms.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../shaping-functions/">Chapter 3: Shaping functions</a>: bending the 0-to-1 line into steps, curves and waves.</p>
+<footer class="chapter-source">A standalone summary of "Hello World", "Uniforms", "gl_FragCoord" and "Running your shader" from <i>The Book of Shaders</i> by Patricio Gonzalez Vivo and Jen Lowe, written in new words with redrawn diagrams. Figures 2–4 are live WebGL shaders with my own code; none of the book's listings are reproduced.</footer>

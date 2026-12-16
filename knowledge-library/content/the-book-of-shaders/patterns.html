@@ -1,0 +1,85 @@
+<header class="reading-title">
+<p class="kick">Algorithmic drawing · Chapter 7 of 11</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 7</span>Patterns</h1>
+<p class="lead">A shader runs once per pixel however many times a shape repeats, so <b>repetition is free</b>. That makes fragment shaders natural tile-pattern machines. The trick is one line: scale the coordinates up and wrap them with <b>fract()</b>, so the canvas becomes a grid of little 0-to-1 spaces, each a fresh copy of the world from earlier chapters. <b>floor()</b> tells each cell where it is. From there, matrices rotate cells, odd rows shift into brick walls, and position-dependent rotations turn one simple tile into endless <b>Truchet</b> designs.</p>
+<p class="meta">About 5 minutes to read · 4 figures, 3 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-fract" role="img" aria-label="A line of st.x from 0 to 1, multiplied by 3 to give 0 to 3, then split by fract into three ramps from 0 to 1 and by floor into cell indices 0, 1 and 2. Below, the same on a 3 by 3 grid where each cell shows its own index pair"></svg></div>
+<figcaption><b>Figure 1.</b> Scale, then wrap. Multiplying st by 3 stretches 0–1 to 0–3. fract() keeps the part after the decimal point, giving three copies of 0–1. floor() keeps the whole-number part, telling each pixel which copy it's in. Do both axes and you have a grid of cells, each knowing its row and column.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c7-tile-s">Tiling with fract</a>
+<a href="#c7-mat-s">Matrices inside cells</a>
+<a href="#c7-brick-s">Offset patterns</a>
+<a href="#c7-truchet-s">Truchet tiles</a>
+<a href="#c7-rules-s">Your own rules</a>
+</nav>
+
+<h2 id="c7-tile-s">Tiling with fract()</h2>
+<p class="sub">Each cell becomes a small copy of normalised space.</p>
+<p>The book opens with a quotation from <i>10 PRINT</i> (MIT Press, 2013): grids offer a framework for intuition and invention, and patterns give order against nature's chaos. People have decorated with them from early pottery to Roman bath mosaics. In shaders, the tool is <b>fract()</b>, the fractional part of a number, which is the same as mod(x, 1.0). Applied to st alone it does nothing, since st is already between 0 and 1. But <b>multiply st by 3 first</b> and you get three runs from 0 to 1 along each axis: a 3 × 3 grid of small coordinate spaces. Draw a circle in "the" space and you get nine. Scaling x and y equally keeps the cells' aspect, so circles stay round.</p>
+<p>Exercises: scale by fractional numbers and by different amounts in x and y; make the tiling a reusable function; and use the row and column (floor of the scaled coordinates) to pick a different shape per cell, such as a game of <b>tic-tac-toe</b>.</p>
+
+<figure class="glfig panel">
+<div class="ctl"><label>Tiles <input type="range" id="c7-n" min="1" max="10" value="3"> <output id="c7-nv">3</output></label><label>Rotate cells <input type="range" id="c7-rot" min="0" max="90" value="0"> <output id="c7-rotv">0°</output></label>
+<div class="grp-b" role="group" aria-label="Motif"><button class="btn" data-mo="0" aria-pressed="false">Coordinates</button><button class="btn" data-mo="1" aria-pressed="true">Circle</button><button class="btn" data-mo="2" aria-pressed="false">Square</button><button class="btn" data-mo="3" aria-pressed="false">Tic-tac-toe</button></div></div>
+<canvas id="c7-tile" data-shader-aspect="2" aria-label="Live shader: the canvas tiled into a grid of cells, each drawing the chosen motif in its own small coordinate space"></canvas>
+<textarea class="glsrc" id="c7-tile-src" spellcheck="false" aria-label="Editable GLSL source for the tiling shader"></textarea>
+<p class="glerr" id="c7-tile-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 2.</b> fract() tiling (my own code). "Coordinates" paints each cell's local st as red and green. "Tic-tac-toe" uses floor() to give every cell an index and picks a nought, a cross or nothing from it. "Rotate cells" applies a rotation matrix inside each cell, about the cell's own centre.</figcaption>
+</figure>
+
+<h2 id="c7-mat-s">Matrices inside cells</h2>
+<p class="sub">Each cell is its own little world to transform.</p>
+<p>Since each cell is a miniature normalised space, the last chapter's matrices work inside it. The book tiles the canvas 4 × 4, rotates each cell's space 45° about its centre, and draws a square, giving a field of diamonds. Exercises: animate the pattern's colour, shape and motion in three different ways. Compose richer patterns from several shapes. Layer patterns to design your own <b>Scottish tartan</b>.</p>
+
+<h2 id="c7-brick-s">Offset patterns: brick walls</h2>
+<p class="sub">Shift every other row by half a tile.</p>
+<p>Look at a brick wall: every second row is offset by half a brick. To copy that, a cell must know whether its row is <b>odd or even</b>. Take <b>mod(y, 2.0)</b> after scaling. It's below 1 on even rows and 1 or more on odd rows, so <b>step(1.0, mod(y, 2.0))</b> is 0 or 1 (a ternary works too). Multiply that by 0.5 and add it to x <b>before</b> fract(), and odd rows slide half a tile. Divide st by a brick's proportions first (a modern metric brick is 215 × 65 mm on its face) and the tiles become brick-shaped. Exercises: animate the offset with time; send even rows one way and odd rows the other; do it with columns; combine x and y offsets.</p>
+
+<figure class="glfig panel">
+<div class="ctl"><label>Rows <input type="range" id="c7-rows" min="2" max="14" value="7"> <output id="c7-rowsv">7</output></label>
+<label><input type="checkbox" id="c7-shape" checked> Brick proportions</label>
+<div class="grp-b" role="group" aria-label="Motion"><button class="btn" data-bm="0" aria-pressed="true">Still</button><button class="btn" data-bm="1" aria-pressed="false">Slide odd rows</button><button class="btn" data-bm="2" aria-pressed="false">Rows in opposite directions</button></div></div>
+<canvas id="c7-brick" data-shader-aspect="2" aria-label="Live shader: a brick wall pattern where every odd row is offset by half a brick, optionally animated"></canvas>
+<textarea class="glsrc" id="c7-brick-src" spellcheck="false" aria-label="Editable GLSL source for the brick shader"></textarea>
+<p class="glerr" id="c7-brick-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 3.</b> A brick wall from one offset (my own code). Odd rows have step(1, mod(y, 2)) = 1 and shift by half a tile; even rows don't. The motion buttons replace the fixed half-tile with a time-varying offset, in one direction or in opposite directions for odd and even rows.</figcaption>
+</figure>
+
+<h2 id="c7-truchet-s">Truchet tiles</h2>
+<p class="sub">One element, four rotations, endless designs.</p>
+<p>Knowing a cell's row and column parity means one design element can be reused <b>differently depending on position</b>. A <b>Truchet tile</b>, a square split diagonally into a black and a white triangle, can be placed in four orientations. Arrange those orientations in different orders and you get an enormous range of designs. The book's function scales space by 2 and gives each of the four cells an <b>index</b> 0–3 from mod 2 of x and y. It then wraps each cell with fract and rotates it by 0°, 90°, −90° or 180° according to its index. The tile itself is just step(st.x, st.y). Nesting tile and rotate calls, some animated with time, builds more complex compositions.</p>
+
+<figure class="glfig panel">
+<div class="ctl"><label>Tiles <input type="range" id="c7-tz" min="1" max="8" value="3"> <output id="c7-tzv">3</output></label>
+<div class="grp-b" role="group" aria-label="Tile element"><button class="btn" data-te="0" aria-pressed="true">Triangles</button><button class="btn" data-te="1" aria-pressed="false">Quarter circles</button><button class="btn" data-te="2" aria-pressed="false">Diagonal lines</button></div>
+<label><input type="checkbox" id="c7-spin"> Animate a second rotation layer</label></div>
+<canvas id="c7-truchet" data-shader-aspect="2" aria-label="Live shader: Truchet tiles, one element rotated by 0, 90, minus 90 or 180 degrees depending on which of four sub-cells it falls in"></canvas>
+<textarea class="glsrc" id="c7-truchet-src" spellcheck="false" aria-label="Editable GLSL source for the Truchet shader"></textarea>
+<p class="glerr" id="c7-truchet-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 4.</b> Truchet tiles (my own code). Every tile holds the same element; only its rotation changes, chosen by the cell's index in each 2 × 2 block. Switch the element to quarter circles and the rotations link up into continuous curves; the animated layer rotates the whole tiled space before the Truchet step.</figcaption>
+</figure>
+
+<p>Exercises: change the triangle for half circles, rotated squares or lines; rotate other patterns by position; vary properties other than rotation by position; and apply the idea beyond patterns, such as to <b>I Ching hexagrams</b>.</p>
+
+<h2 id="c7-rules-s">Making your own rules</h2>
+<p class="sub">Finding minimal reusable elements is an ancient practice.</p>
+<p>Procedural patterning is the mental exercise of finding the smallest reusable element. It's very old. Greek meanders, Chinese lattices, Arabic geometric patterns and African textiles all balance the <b>predictability of order</b> against the <b>surprise of variation</b>. The authors recommend studying them; one example they show is Franz Sales Meyer's <i>Handbook of Ornament</i>. This closes the algorithmic drawing section. Next comes <b>entropy</b>: randomness and noise for generative designs.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Repetition costs nothing in a shader: per-pixel work is the same for 1 tile or 1,000.</li>
+<li>st × n, then fract(), turns the canvas into an n × n grid of 0–1 cells; floor() gives each cell its row and column.</li>
+<li>Matrices work inside each cell, so cells can rotate or scale independently.</li>
+<li>step(1.0, mod(y, 2.0)) detects odd rows; adding 0.5 × that to x before fract() makes a brick bond.</li>
+<li>Truchet tiles: one element, rotated by cell index, yields complex designs. Patterns balance order and variation.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../random/">Chapter 8: Random</a>: deterministic chaos from a sine wave and fract().</p>
+<footer class="chapter-source">A standalone summary of "Patterns", "Truchet Tiles" and "Making your own rules" from <i>The Book of Shaders</i> by Patricio Gonzalez Vivo and Jen Lowe, written in new words with redrawn diagrams. Figures 2–4 are live WebGL shaders with my own code.</footer>

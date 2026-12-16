@@ -1,0 +1,109 @@
+{
+  "title": "The Book of Shaders",
+  "libraryOrder": 7,
+  "author": "Patricio Gonzalez Vivo and Jen Lowe",
+  "edition": "PDF edition",
+  "subject": "Computer graphics",
+  "description": "A hands-on guide to fragment shaders, from GLSL uniforms and shaping functions through procedural textures and image processing.",
+  "theme": {
+    "accent": [
+      "#c2185b",
+      "#ff6fa6"
+    ],
+    "cover": [
+      "#2a2466",
+      "#231d55"
+    ],
+    "heading": [
+      "#2a2466",
+      "#c8bef9"
+    ],
+    "support": [
+      "#0f7c8c",
+      "#6fd3e0"
+    ],
+    "tint": [
+      "#e9e6f7",
+      "#262144"
+    ]
+  },
+  "chapters": [
+    {
+      "number": 1,
+      "slug": "what-a-fragment-shader-is",
+      "title": "What a fragment shader is",
+      "part": "Getting started",
+      "interactive": true
+    },
+    {
+      "number": 2,
+      "slug": "hello-world-and-uniforms",
+      "title": "Hello world and uniforms",
+      "part": "Getting started",
+      "interactive": true
+    },
+    {
+      "number": 3,
+      "slug": "shaping-functions",
+      "title": "Shaping functions",
+      "part": "Algorithmic drawing",
+      "interactive": true
+    },
+    {
+      "number": 4,
+      "slug": "colours",
+      "title": "Colours",
+      "part": "Algorithmic drawing",
+      "interactive": true
+    },
+    {
+      "number": 5,
+      "slug": "shapes",
+      "title": "Shapes",
+      "part": "Algorithmic drawing",
+      "interactive": true
+    },
+    {
+      "number": 6,
+      "slug": "2d-matrices",
+      "title": "2D matrices",
+      "part": "Algorithmic drawing",
+      "interactive": true
+    },
+    {
+      "number": 7,
+      "slug": "patterns",
+      "title": "Patterns",
+      "part": "Algorithmic drawing",
+      "interactive": true
+    },
+    {
+      "number": 8,
+      "slug": "random",
+      "title": "Random",
+      "part": "Generative designs",
+      "interactive": true
+    },
+    {
+      "number": 9,
+      "slug": "noise",
+      "title": "Noise",
+      "part": "Generative designs",
+      "interactive": true
+    },
+    {
+      "number": 10,
+      "slug": "fractal-brownian-motion",
+      "title": "Fractal Brownian motion",
+      "part": "Generative designs",
+      "interactive": true
+    },
+    {
+      "number": 11,
+      "slug": "textures-and-image-processing",
+      "title": "Textures and image processing",
+      "part": "Image processing",
+      "interactive": true
+    }
+  ]
+}

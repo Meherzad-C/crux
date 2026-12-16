@@ -1,0 +1,86 @@
+<header class="reading-title">
+<p class="kick">Algorithmic drawing · Chapter 5 of 11</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 5</span>Shapes</h1>
+<p class="lead">A shader can't "draw a rectangle"; it can only ask, for each pixel, "am I inside?". This chapter teaches how to ask. Rectangles come from <b>step()</b> on each edge, with multiplication as a logical AND. Circles come from <b>distance</b> to a centre. Generalising that idea gives the <b>distance field</b>, a map of how far every pixel is from a shape, which can be cut, outlined, blurred and combined. <b>Polar</b> tricks complete the set: modulate the radius by the angle for flowers and gears, or use the angle to build the field of any regular polygon.</p>
+<p class="meta">About 7 minutes to read · 4 figures, 3 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-four" role="img" aria-label="Four ways to test whether a pixel is inside a shape: a rectangle from four step tests multiplied together; a circle from the distance to a centre compared with a radius; a distance field drawn as contour rings; and a polar flower whose radius varies with the angle"></svg></div>
+<figcaption><b>Figure 1.</b> Four ways to ask "am I inside?". Each pixel answers for itself: multiply four edge tests, compare a distance with a radius, read a distance field, or compare its radius with a function of its angle.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c5-rect-s">Rectangles</a>
+<a href="#c5-circ-s">Circles</a>
+<a href="#c5-df-s">Distance fields</a>
+<a href="#c5-polar-s">Polar shapes</a>
+<a href="#c5-poly-s">Polygons</a>
+</nav>
+
+<h2 id="c5-rect-s">Rectangles: step, multiply, flip</h2>
+<p class="sub">Multiplication of 0s and 1s is a logical AND.</p>
+<p>On 10 × 10 grid paper you'd draw an 8 × 8 square by colouring everything except the outer rows and columns. A shader does the same, except each square of paper is a thread that knows only its own coordinates. In pseudocode: if x is past the left margin <i>and</i> y is past the bottom margin, paint white. In GLSL the <b>if</b> becomes <b>step(0.1, st.x)</b>, which is 1 past the margin and 0 before it. The <b>and</b> becomes <b>multiplication</b>, which is 1 only when both factors are. step() also accepts a vec2, testing both axes in one call.</p>
+<p>That gives two borders. For the other two, <b>flip the coordinates</b>: evaluate the same step on 1.0 − st, which makes the top-right corner the origin, like turning the paper round and repeating yourself. Multiply all four results together. Exercises: change the proportions; use smoothstep for soft or elegant edges; rewrite it with floor(); package it as a reusable, flexible function; draw just an outline; and place several rectangles to make a <b>Piet Mondrian</b> composition.</p>
+
+<figure class="glfig panel">
+<div class="ctl"><label>Left <input type="range" id="c5-l" min="0" max="45" value="10"></label><label>Bottom <input type="range" id="c5-b" min="0" max="45" value="10"></label><label>Right <input type="range" id="c5-r" min="0" max="45" value="10"></label><label>Top <input type="range" id="c5-t" min="0" max="45" value="10"></label><label>Softness <input type="range" id="c5-soft" min="0" max="30" value="0"></label></div>
+<div class="ctl"><div class="grp-b" role="group" aria-label="Which edge tests to show"><button class="btn" data-rv="0" aria-pressed="true">All four multiplied</button><button class="btn" data-rv="1" aria-pressed="false">Show each test</button></div></div>
+<canvas id="c5-rect" data-shader-aspect="2" aria-label="Live shader: a white rectangle made by multiplying four edge tests, or the four tests shown separately as coloured overlays"></canvas>
+<textarea class="glsrc" id="c5-rect-src" spellcheck="false" aria-label="Editable GLSL source for the rectangle shader"></textarea>
+<p class="glerr" id="c5-rect-err" aria-live="polite" hidden></p>
+<p class="log" id="c5-rlog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> A rectangle from four step tests (my own code). "Show each test" tints each test's zero region: the left and bottom tests use st, while the right and top tests use the flipped 1 − st. The white is where all four are 1. Softness swaps step for smoothstep.</figcaption>
+</figure>
+
+<h2 id="c5-circ-s">Circles: distance to a centre</h2>
+<p class="sub">The compass, done per pixel.</p>
+<p>Rectangles suit Cartesian tests; circles need a different idea. Think of a compass: a circle is every point a fixed distance from the centre. So each pixel computes its <b>distance to the centre</b>. There are three equivalent ways: <b>distance(st, centre)</b>; the <b>length</b> of the vector between them; or the square root of the sum of squared components. Painted as brightness, the result is a radial gradient, dark at the centre. Because the farthest edge of the canvas is only about 0.5 away, it never gets very bright.</p>
+
+<h2 id="c5-df-s">Distance fields</h2>
+<p class="sub">An altitude map you can cut at any height.</p>
+<p>Read that gradient as a height map: a cone, where every direction slopes away from the peak in the same way. Cutting the cone at a chosen height gives a circle, larger or smaller depending on where you cut. Reinterpreting space as distance-to-a-shape is called a <b>distance field</b>. It's used for everything from font outlines to 3D graphics. Exercises: cut with step to get a circle, invert it, soften it with smoothstep, colour it, make it beat like a heart, move it and place several. Then combine fields with <b>+</b>, <b>×</b>, <b>min</b>, <b>max</b> and <b>pow</b> to see what each operation does.</p>
+<p>A tip for the toolbox: sqrt is relatively expensive, so a circle can use the <b>dot product</b> of the offset with itself (the squared distance) instead. The edges then sit at different places, but the result is cheap.</p>
+<p>Once you have a shape's field, effects are easy: soft edges, multiple outlines, glows. That's why distance fields are popular for <b>font rendering</b>, for example in Mapbox map labels and Matt DesLauriers' material-design fonts. The book's demonstration first remaps space to −1…1 with the origin in the centre and corrects for the aspect ratio. It then defines a field with length(abs(st) − 0.3), which uses abs to mirror one quadrant into all four. Visualised with fract(d × 10), the field shows contour lines like a <b>raked Zen garden</b>. Variants with min and max inside the length give the inside and outside of a rounded rectangle. Then step, a band of two steps, or two smoothsteps draw a filled shape, an outline, or a soft ring from the same field.</p>
+
+<figure class="glfig panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Distance field"><button class="btn" data-df="0" aria-pressed="true">Circle</button><button class="btn" data-df="1" aria-pressed="false">Mirrored corners</button><button class="btn" data-df="2" aria-pressed="false">Rounded box</button><button class="btn" data-df="3" aria-pressed="false">min of two circles</button><button class="btn" data-df="4" aria-pressed="false">max of two circles</button></div>
+<div class="grp-b" role="group" aria-label="Drawing mode"><button class="btn" data-dv="0" aria-pressed="true">Contours</button><button class="btn" data-dv="1" aria-pressed="false">Cut with step</button><button class="btn" data-dv="2" aria-pressed="false">Outline</button><button class="btn" data-dv="3" aria-pressed="false">Soft ring</button></div>
+<label>Cut at <input type="range" id="c5-cut" min="5" max="80" value="30"> <output id="c5-cutv">0.30</output></label></div>
+<canvas id="c5-df" data-shader-aspect="2" aria-label="Live shader: a distance field shown as contour bands, or cut at a chosen distance to draw a filled shape, an outline or a soft ring"></canvas>
+<textarea class="glsrc" id="c5-df-src" spellcheck="false" aria-label="Editable GLSL source for the distance-field shader"></textarea>
+<p class="glerr" id="c5-df-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 3.</b> One field, four drawings (my own code). Contours show the field's shape; cutting at a distance draws the shape; a band around the cut draws its outline; two smoothsteps make a soft ring. Move the pointer over the canvas to drag the second circle in the min and max fields. min gives the union of the two circles and max their intersection.</figcaption>
+</figure>
+
+<h2 id="c5-polar-s">Polar shapes: radius as a function of angle</h2>
+<p class="sub">Shaping functions wrapped around a circle.</p>
+<p>From the colour chapter: the radius is length(pos) × 2 and the angle is atan(pos.y, pos.x). A circle is "radius less than a constant". Make that constant a <b>function of the angle</b> and the outline wobbles: cos(3a) gives a three-petal flower, abs(cos(3a)) six petals, and products of sines and cosines give gears, snowflakes and stars. Fill wherever the radius is below the function. The technique is simple but a little restrictive. Exercises: animate the shapes, combine functions to cut holes for flowers and gears, and use Chapter 3's plot() to draw only the outline.</p>
+
+<figure class="glfig panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Polar shape"><button class="btn" data-ps="0" aria-pressed="true">cos(3a)</button><button class="btn" data-ps="1" aria-pressed="false">|cos(3a)|</button><button class="btn" data-ps="2" aria-pressed="false">|cos(2.5a)|·0.5+0.3</button><button class="btn" data-ps="3" aria-pressed="false">gear</button><button class="btn" data-ps="4" aria-pressed="false">polygon</button></div>
+<label>Sides <input type="range" id="c5-n" min="3" max="12" value="5"> <output id="c5-nv">5</output></label>
+<label><input type="checkbox" id="c5-rot"> Rotate</label></div>
+<canvas id="c5-polar" data-shader-aspect="2" aria-label="Live shader: shapes made by letting the radius depend on the angle, or a regular polygon built from the angle"></canvas>
+<textarea class="glsrc" id="c5-polar-src" spellcheck="false" aria-label="Editable GLSL source for the polar shapes shader"></textarea>
+<p class="glerr" id="c5-polar-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 4.</b> Polar shapes (my own code). The first four buttons modulate the radius with a shaping function of the angle. "Polygon" uses the angle the other way round: it folds every direction into one sector and measures distance to a flat edge, giving a regular polygon with as many sides as the slider sets.</figcaption>
+</figure>
+
+<h2 id="c5-poly-s">Combining powers: polygons from angles</h2>
+<p class="sub">Andrew Baldwin's trick.</p>
+<p>The last technique, credited to Andrew Baldwin, mixes polar angles with distance fields to build a polygon with N sides. Divide the circle into N equal sectors of 2π/N. For each pixel, find the centre direction of its sector with floor, and take the cosine of the angle between the pixel and that direction, times its distance from the origin. That's the distance to a straight edge perpendicular to the sector's centre, so the field's contours are regular polygons. Cut with smoothstep for a triangle, square, pentagon, and so on. The exercise: wrap it as a function taking a position and a number of corners. With rectangles, circles, fields and polygons in hand, the next chapter moves, rotates and scales them.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Every shape is a per-pixel inside test. step on each edge, multiplied together, makes a rectangle; flip st to reach the far edges.</li>
+<li>A circle is distance from a centre compared with a radius: distance, length or a square root, or dot(v, v) to skip the sqrt.</li>
+<li>A distance field maps every pixel to its distance from a shape. Cut it to fill, band it to outline, smooth it to blur.</li>
+<li>Combine fields: min for union, max for intersection, and others for blends. Remap space to −1…1 and use abs to mirror.</li>
+<li>Polar shapes make the radius a function of the angle; Baldwin's sector trick turns angles into regular polygons.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../2d-matrices/">Chapter 6: 2D matrices</a>: moving the coordinate system instead of the shape.</p>
+<footer class="chapter-source">A standalone summary of "Shapes" from <i>The Book of Shaders</i> by Patricio Gonzalez Vivo and Jen Lowe, written in new words with redrawn diagrams. Figures 2–4 are live WebGL shaders with my own code.</footer>

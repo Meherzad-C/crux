@@ -1,0 +1,72 @@
+<header class="reading-title">
+<p class="kick">Algorithmic drawing · Chapter 4 of 11</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 4</span>Colours</h1>
+<p class="lead">In GLSL, a colour is just a vector, and that's a feature, not a footnote. The same four numbers can be read as x, y, z, w; as r, g, b, a; or as texture coordinates s, t, p, q. They can be shuffled freely with <b>swizzling</b>. <b>mix()</b> blends two colours by a 0-to-1 amount, either as a whole or channel by channel, so the shaping functions from Chapter 3 become gradients. Switching to <b>HSB</b> (hue, saturation, brightness), and laying it out in <b>polar coordinates</b>, gives the familiar colour wheel.</p>
+<p class="meta">About 6 minutes to read · 3 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-vec" role="img" aria-label="A vec4 drawn as four slots. Each slot can be named by index 0 to 3, as x y z w, as r g b a, or as s t p q. Below, a swizzle example: yellow with components red 1, green 1, blue 0 is read as yellow.rbg to give magenta, red 1, green 0, blue 1"></svg></div>
+<figcaption><b>Figure 1.</b> Four names for the same four numbers, and swizzling. Index, xyzw, rgba and stpq are just labels, so colour and space are interchangeable. Reading components in a new order (here .rbg) swaps channels: yellow becomes magenta in one expression.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c4-vec-s">Vectors are colours</a>
+<a href="#c4-mix-s">mix and gradients</a>
+<a href="#c4-hsb-s">HSB</a>
+<a href="#c4-polar-s">Polar coordinates</a>
+</nav>
+
+<h2 id="c4-vec-s">Vectors are colours, colours are vectors</h2>
+<p class="sub">Several names for each component, and swizzling.</p>
+<p>You can reach inside a vector the way you'd read fields of a C struct, but naming a colour's channels x, y and z is confusing. So GLSL gives each component <b>several names</b>: .x, .y, .z, .w; .r, .g, .b, .a; and .s, .t, .p, .q, which are mostly used for texture coordinates. Plain indices [0] to [3] work too. They're just ways to make code readable, and they invite you to think of colour and space interchangeably.</p>
+<p>Components can also be read and written in <b>any combination and order</b>, which is called <b>swizzling</b>. Set the r and g of a vec3 to 1 and its b to 0, and you have yellow. Read that yellow as .rbg (green and blue swapped) and you have magenta. Read it as .bgb and red and blue both take yellow's blue of 0, leaving pure green. Picking colours as numbers is unnatural, so the authors suggest training a colour-picker app to copy colours in vec3 or vec4 format.</p>
+
+<h2 id="c4-mix-s">mix() and gradients</h2>
+<p class="sub">Your fence practice pays off as blend amounts.</p>
+<p><b>mix(a, b, t)</b> blends a towards b by a fraction t from 0.0 to 1.0, the very range you practised in Chapter 3. Drive t with abs(sin(time)) and two colours pulse back and forth. The authors' exercise is emotional: pick a colour for a feeling, decide how it appears and fades, then transition to the colour of another feeling, shaping the timing with functions. Robert Penner's <b>easing functions</b>, a classic set from computer animation, are good research, but your own transitions will work best.</p>
+<p>mix() can do more: give it a <b>vec3</b> amount and each channel blends at its own rate. Tie the amount to st.x and plot each channel's curve as a thin red, green or blue line, then reshape them independently, say smoothstep for red, a sine arch for green, a square root for blue. Gradients appear that no single blend could make. Exercises: a William Turner sunset, an animated sunrise-to-sunset, a rainbow, and a flag made with step().</p>
+
+<figure class="glfig panel">
+<div class="ctl"><label>Colour A <input type="color" id="c4-ca" value="#2624e9"></label><label>Colour B <input type="color" id="c4-cb" value="#ffd439"></label>
+<div class="grp-b" role="group" aria-label="Per-channel shaping"><button class="btn" data-ch4="r" aria-pressed="false">Red: smoothstep</button><button class="btn" data-ch4="g" aria-pressed="false">Green: sine arch</button><button class="btn" data-ch4="b" aria-pressed="false">Blue: square root</button></div></div>
+<canvas id="c4-mix" data-shader-aspect="2" aria-label="Live shader: a gradient from colour A on the left to colour B on the right, with three thin lines plotting how much of B each channel uses across the width"></canvas>
+<textarea class="glsrc" id="c4-mix-src" spellcheck="false" aria-label="Editable GLSL source for the gradient shader"></textarea>
+<p class="glerr" id="c4-mix-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 2.</b> A gradient you can reshape channel by channel (my own code). With all three channels linear, it's a plain blend from A to B. Switch on a shaping function for one channel, and its curve (the coloured line) bends away from the others, tinting the middle of the gradient.</figcaption>
+</figure>
+
+<h2 id="c4-hsb-s">HSB: a friendlier colour space</h2>
+<p class="sub">Hue, saturation and brightness are how people think about colour.</p>
+<p>Red, green and blue is how screens make colour, but not how people choose it. <b>HSB</b> (also called HSV) arranges colour by <b>hue</b> (which colour), <b>saturation</b> (how pure) and <b>brightness</b> (how light). The book provides conversion functions both ways; the HSB-to-RGB one is by Iñigo Quilez. Map x to hue and y to brightness and the canvas becomes the whole visible spectrum, which is far easier to pick from than RGB.</p>
+
+<h2 id="c4-polar-s">HSB in polar coordinates: the colour wheel</h2>
+<p class="sub">Angle becomes hue, distance becomes saturation.</p>
+<p>HSB was designed for a <b>polar</b> layout, by angle and radius, rather than x and y. From the centre to each pixel, <b>length()</b> gives the radius and <b>atan(y, x)</b>, GLSL's version of the usual atan2, gives the angle. Both must be <b>remapped to 0–1</b>. The angle runs from −π to π, so divide by 2π and add 0.5. The radius from the centre peaks at 0.5, so double it. The whole game, the authors stress, is transforming ranges into the 0-to-1 range shaders love. Vectors behave as vectors even when they hold colours. GLSL also offers distance, dot, cross, normalize, faceforward, reflect and refract, plus comparisons such as lessThan and equal that work component by component.</p>
+
+<figure class="glfig panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Layout"><button class="btn" data-hl="0" aria-pressed="false">Hue × brightness</button><button class="btn" data-hl="1" aria-pressed="true">Colour wheel</button></div>
+<label>Spin <input type="range" id="c4-spin" min="0" max="40" value="0"> <output id="c4-spinv">0.0</output></label>
+<label>Hue boost <input type="range" id="c4-boost" min="0" max="100" value="0"> <output id="c4-boostv">0.00</output></label></div>
+<canvas id="c4-hsb" data-shader-aspect="2" aria-label="Live shader: the HSB colour space laid out either as hue across and brightness up, or as a colour wheel with hue around the circle and saturation outward"></canvas>
+<textarea class="glsrc" id="c4-hsb-src" spellcheck="false" aria-label="Editable GLSL source for the HSB shader"></textarea>
+<p class="glerr" id="c4-hsb-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 3.</b> HSB laid out two ways (my own conversion code). The wheel maps the angle around the centre to hue and the distance from it to saturation. "Spin" adds time to the hue for a waiting-cursor wheel. "Hue boost" passes the hue through a shaping function, widening the reds and squeezing the rest, as in one of the book's exercises.</figcaption>
+</figure>
+
+<p>More exercises: spin the wheel like a busy cursor; use a shaping function to expand one hue and shrink the rest; and match the <b>RYB</b> wheel of painters' colour pickers, where red's opposite is green rather than cyan, by reshaping the hue. A final note on functions: the <b>in</b> before an argument marks it read-only. <b>out</b> marks it write-only, and <b>inout</b> lets a function modify the caller's variable, much like passing by reference. With colours mastered, the next step is shapes.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Vector components have interchangeable names: xyzw, rgba, stpq, or indices. Colour and space are the same kind of thing.</li>
+<li>Swizzling reads or writes components in any order (.rbg, .bgr, .xx), which makes channel shuffles one-liners.</li>
+<li>mix(a, b, t) blends by t in 0–1; a vec3 t blends each channel separately, so shaping functions become gradients.</li>
+<li>HSB (hue, saturation, brightness) is easier to choose colours in; convert to RGB at the end.</li>
+<li>Polar coordinates (atan for angle, length for radius), remapped to 0–1, turn HSB into a colour wheel.</li>
+<li>Function arguments can be in (read-only), out (write-only) or inout (read-write).</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../shapes/">Chapter 5: Shapes</a>: rectangles, circles and distance fields drawn in parallel.</p>
+<footer class="chapter-source">A standalone summary of "Colors" from <i>The Book of Shaders</i> by Patricio Gonzalez Vivo and Jen Lowe, written in new words with redrawn diagrams. Figures 2 and 3 are live WebGL shaders with my own code.</footer>

@@ -1,0 +1,67 @@
+<header class="reading-title">
+<p class="kick">Getting started · Chapter 1 of 11</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 1</span>What a fragment shader is</h1>
+<p class="lead">A painter builds an image stroke after stroke; a printing press stamps a whole page at once. Patricio Gonzalez Vivo and Jen Lowe argue that <b>fragment shaders</b> are the printing press of computer graphics. A shader is one small program that the <b>GPU</b> runs for <b>every pixel at the same time</b>, taking a position and returning a colour. That parallelism makes shaders astonishingly fast, and it is also why they feel strange: each pixel's thread is <b>blind</b> to its neighbours and has <b>no memory</b> of what it did before.</p>
+<p class="meta">About 5 minutes to read · 3 figures, 1 interactive · includes the book's introduction</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-press" role="img" aria-label="Two ways to make an image. Left: drawing step by step, a pen draws a circle, then a rectangle, then a line, one instruction after another. Right: a shader, the same function f of position runs for every pixel of the grid at once and each returns its own colour"></svg></div>
+<figcaption><b>Figure 1.</b> Two ways to make a picture. Ordinary drawing code issues one instruction after another, like writing by hand. A shader is a single function from position to colour that every pixel runs at once, like a press stamping the whole page.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c1-who-s">Who it's for</a>
+<a href="#c1-what-s">A function of position</a>
+<a href="#c1-fast-s">Why so fast</a>
+<a href="#c1-pain-s">Why so painful</a>
+</nav>
+
+<h2 id="c1-who-s">Who the book is for, and what it covers</h2>
+<p class="sub">Creative coders who already program and remember some trigonometry.</p>
+<p>The authors open with two images: a Van Gogh built from hours of layered paint, and a print made in seconds by combining four grids of pixels, one each for cyan, magenta, yellow and black. The difference is that the second is made <b>non-serially</b>, all at once. The book is about the technique that does that for screens, and it is used everywhere from phone video filters to console games.</p>
+<p>The audience is creative coders, game developers and engineers who can already program and know basic linear algebra and trigonometry. Beginners are pointed to Processing first. Shaders are written in <b>GLSL</b>, the OpenGL Shading Language, so the skills carry over to anything built on OpenGL, OpenGL ES or WebGL: Processing sketches, openFrameworks apps, Cinder installations, three.js websites, mobile games.</p>
+<p>The plan is to define shaders, then build procedural shapes, patterns, textures and animations, then move on to image processing (image operations, convolutions, blurs, colour filters) and simulations. Every chapter has live examples you can edit, because the ideas are abstract and seeing them move is the fastest way in. Two things the book is <i>not</i>: an OpenGL or WebGL manual, and a maths textbook. It points to other books for both.</p>
+
+<h2 id="c1-what-s">A shader is a function from position to colour</h2>
+<p class="sub">Like movable type, the same program stamps every pixel.</p>
+<p>If you have drawn with code before, you know the routine: draw a circle, then a rectangle, then some lines, until the picture is done. That's like writing a letter by hand, one instruction after another. A shader is also a list of instructions, but the whole list runs <b>for every pixel on screen at once</b>. So the code can't say "draw a circle here". It has to answer, for whatever pixel it happens to be running on, "what colour should <i>I</i> be?" The program behaves like a mathematical function: <b>position in, colour out</b>. The authors compare this to the step from writing letter by letter, to movable type, to presses printing whole pages.</p>
+
+<h2 id="c1-fast-s">Why shaders are fast: thousands of tiny pipes</h2>
+<p class="sub">A CPU is a few big pipes; a GPU is a table full of small ones.</p>
+<p>Picture the CPU as a big industrial pipe that tasks flow through one at a time. Modern CPUs have a handful of these pipes, called <b>threads</b>. Graphics breaks that model through sheer volume. Each pixel is a small job, but every pixel needs one, every frame. An old 800 × 600 screen has 480,000 pixels; at 30 frames a second that's 14.4 million calculations a second. A 2880 × 1800 display at 60 frames a second needs about 311 million.</p>
+<p>The <b>graphics processing unit</b> (GPU) answers with <b>parallel processing</b>. Instead of a few powerful processors, it has very many tiny ones working side by side. In the authors' image, 14.4 million ping-pong balls a second would choke any single pipe, but a table of 800 × 600 little pipes taking 30 waves of balls a second copes easily. More parallel hardware handles bigger streams. GPUs also have hardware for common maths such as trigonometry and matrix operations, so those run about as fast as electricity allows.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Display"><button class="btn" data-res="0" aria-pressed="true">800 × 600 at 30 fps</button><button class="btn" data-res="1" aria-pressed="false">2880 × 1800 at 60 fps</button><button class="btn" data-res="2" aria-pressed="false">3840 × 2160 at 120 fps</button></div>
+<div class="grp-b"><button class="btn" id="c1-race">Race again</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-grid" role="img" aria-label="Two small pixel grids filling with colour. On the left, one pipe fills the pixels one at a time, slowly sweeping across the rows. On the right, many pipes fill every pixel in the same instant. Below, the number of pixel calculations per second for the chosen display"></svg></div>
+<p class="log" id="c1-glog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> The same 384 pixels, coloured by one pipe and by many. The serial side has to visit every pixel in turn; the parallel side finishes in one step. Real displays need hundreds of millions of these little jobs every second, which is exactly the shape of work a GPU is built for.</figcaption>
+</figure>
+
+<h2 id="c1-pain-s">Why shaders are famously painful</h2>
+<p class="sub">Every thread is blind and memoryless.</p>
+<p>GLSL is the shader language standardised for OpenGL by the Khronos Group; other platforms have their own, and OpenGL's history explains many of its odd conventions. The parallelism has a price. To run in parallel, every thread must be <b>independent</b>. A thread can't look at another thread's result, change the shared input, or pass its output to a neighbour, because that would risk corrupting the data. Data flows one way only. And because the GPU hands each free pipe the next job straight away, a thread can't know what it was doing a moment ago. It might have been drawing a button, then a patch of sky in a game, then part of an e-mail. So each thread is <b>blind</b> and <b>memoryless</b>.</p>
+<p>Add the abstraction of writing one function that must work for every position, and it's clear why shaders scare beginners. The authors promise to go step by step, with live examples throughout, and start in the next chapter with the simplest shader possible.</p>
+
+<figure>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-blind" role="img" aria-label="Three neighbouring pixel threads, each receiving the same uniform inputs from above and its own position, and each producing its own colour. Crossed-out arrows between them show they cannot read each other's results, and a crossed-out loop shows they cannot remember the previous frame"></svg></div>
+<figcaption><b>Figure 3.</b> What a thread can and can't do. It gets the shared inputs and its own position, and must return a colour. It can't peek at its neighbours (blind) or recall the last frame (memoryless). Every later trick in the book works within those two limits.</figcaption>
+</figure>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>A fragment shader is one function, position in and colour out, that the GPU runs for every pixel at once.</li>
+<li>It's fast because GPUs have huge numbers of small processors working in parallel, plus hardware for common maths.</li>
+<li>The scale is the reason: even an 800 × 600 screen at 30 fps needs 14.4 million pixel calculations a second.</li>
+<li>Threads are blind (they can't see other pixels) and memoryless (they can't recall the last frame).</li>
+<li>Shaders are written in GLSL and run wherever OpenGL, OpenGL ES or WebGL runs.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../hello-world-and-uniforms/">Chapter 2: Hello world and uniforms</a>: the smallest possible shader, and how time, mouse and position get into it.</p>
+<footer class="chapter-source">A standalone summary of the Introduction and "What is a fragment shader?" from <i>The Book of Shaders</i> by Patricio Gonzalez Vivo and Jen Lowe (thebookofshaders.com, PDF edition), written in new words with redrawn diagrams. Figure 2 is interactive.</footer>

@@ -1,0 +1,67 @@
+<header class="reading-title">
+<p class="kick">Generative designs · Chapter 10 of 11</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 10</span>Fractal Brownian motion</h1>
+<p class="lead">Noise can be read as a signal, and signals add. Sum sine waves of rising frequency and falling amplitude, as musicians do with <b>harmonics</b>, and a smooth curve gains ever finer detail. Do the same with noise and you get <b>fractal Brownian motion</b> (fBM): several <b>octaves</b> of noise, each twice the frequency and half the amplitude of the last, so there's detail at every scale. Coastlines, mountains, clouds and smoke share this property. Feed fBM into its own coordinates, Iñigo Quilez's <b>domain warping</b>, and the result swirls like marble or gas.</p>
+<p class="meta">About 4 minutes to read · 3 figures, 3 interactive</p>
+</header>
+
+<figure class="plate panel">
+<div class="ctl"><label>Octaves <input type="range" id="c10-oct" min="1" max="8" value="1"> <output id="c10-octv">1</output></label>
+<label>Gain <input type="range" id="c10-gain" min="20" max="80" value="50"> <output id="c10-gainv">0.50</output></label>
+<div class="grp-b" role="group" aria-label="Signal"><button class="btn" data-sig="0" aria-pressed="false">Sine harmonics</button><button class="btn" data-sig="1" aria-pressed="true">Noise octaves</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-1d" role="img" aria-label="Several thin curves, one per octave, each with double the frequency and a fraction of the amplitude of the one before, and a thick curve showing their sum"></svg></div>
+<p class="log" id="c10-1log" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> Octaves add up. Each thin curve is one octave: twice as fast as the previous one and scaled by the gain. The thick curve is their sum. With sines the result is regular; with noise it's a rough, natural-looking line whose detail keeps going as you add octaves.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c10-waves-s">Adding waves</a>
+<a href="#c10-fbm-s">Octaves of noise</a>
+<a href="#c10-warp-s">Domain warping</a>
+</nav>
+
+<h2 id="c10-waves-s">Adding waves</h2>
+<p class="sub">Amplitude, frequency and harmonics.</p>
+<p>Sound can be built by controlling the <b>amplitude</b> and <b>frequency</b> of sine waves, and waves have a useful property: they <b>add</b>. Picture the ocean surface, with swells of every height and rhythm passing through and interfering with one another. Musicians long ago found that certain frequencies sound good together; these are <b>harmonics</b>. In code, add sin(πx × i)/i for i = 1 to 5, then scale the sum to fit. Each term is faster and quieter. Raise the term count to 10, 20 or 50 and the curve breaks into finer, sharper fluctuations. Adding arbitrary waves gave chaos; adding harmonic ones gave a consistent, fractal shape.</p>
+
+<h2 id="c10-fbm-s">Octaves of noise</h2>
+<p class="sub">Double the frequency, halve the amplitude, repeat.</p>
+<p>Combine both ideas: add up <b>noise</b> in harmonic steps. Each layer is an <b>octave</b>. Its frequency is multiplied by the <b>lacunarity</b> (usually 2) and its amplitude by the <b>gain</b> (usually 0.5). The total has more detail and granularity at each step, and that fractal sum of noise is fBM. In 2D, the book's version uses a loop of five octaves. Each pass adds half the previous amplitude of noise, doubles the coordinates, and also <b>rotates and shifts</b> them, which reduces the axis-aligned artefacts of grid-based noise. Try 2, 3, up to 8 octaves and watch the texture sharpen. The authors animate a blend between plain noise and fBM to show the difference.</p>
+
+<figure class="glfig panel">
+<div class="ctl"><label>Octaves <input type="range" id="c10-o2" min="1" max="8" value="5"> <output id="c10-o2v">5</output></label>
+<label>Gain <input type="range" id="c10-g2" min="20" max="80" value="50"> <output id="c10-g2v">0.50</output></label>
+<label>Lacunarity <input type="range" id="c10-l2" min="15" max="30" value="20"> <output id="c10-l2v">2.0</output></label>
+<label><input type="checkbox" id="c10-rot" checked> Rotate each octave</label></div>
+<canvas id="c10-fbm" data-shader-aspect="2" aria-label="Live shader: two-dimensional fractal Brownian motion with adjustable number of octaves, gain and lacunarity, shaded like a terrain map"></canvas>
+<textarea class="glsrc" id="c10-fbm-src" spellcheck="false" aria-label="Editable GLSL source for the fBM shader"></textarea>
+<p class="glerr" id="c10-fbm-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 2.</b> 2D fBM (my own code), coloured like a relief map. One octave is smooth blobs; five give coastlines with bays inside bays. Higher gain keeps fine octaves loud for a rougher look; lower gain gives smooth hills. Untick the rotation and faint horizontal and vertical streaks from the noise grid can appear.</figcaption>
+</figure>
+
+<h2 id="c10-warp-s">Domain warping: fBM of fBM</h2>
+<p class="sub">Use noise to bend the coordinates of more noise.</p>
+<p>Iñigo Quilez describes building patterns by <b>adding successive fBMs</b> into each other's coordinates. Compute an fBM vector q from st. Compute another vector r from fBM at st + q, plus offsets and slow time drift. Finally evaluate f = fBM(st + r). Each level <b>warps the space</b> the next one reads, so simple noise turns into flowing, folded, marble- and smoke-like shapes. The book colours the result by mixing several colours according to f, the length of q and r.x. The fractal section then points to a list of fractal shaders on ShaderToy to explore.</p>
+
+<figure class="glfig panel">
+<div class="ctl"><label>Warp strength <input type="range" id="c10-w" min="0" max="40" value="10"> <output id="c10-wv">1.0</output></label><label>Speed <input type="range" id="c10-sp" min="0" max="30" value="10"> <output id="c10-spv">1.0</output></label>
+<div class="grp-b" role="group" aria-label="Show"><button class="btn" data-wv="0" aria-pressed="false">fBM only</button><button class="btn" data-wv="1" aria-pressed="false">one warp</button><button class="btn" data-wv="2" aria-pressed="true">two warps</button></div></div>
+<canvas id="c10-warp" data-shader-aspect="2" aria-label="Live shader: domain-warped fBM, where fBM values bend the coordinates of further fBM lookups, giving flowing marble-like shapes"></canvas>
+<textarea class="glsrc" id="c10-warp-src" spellcheck="false" aria-label="Editable GLSL source for the domain warping shader"></textarea>
+<p class="glerr" id="c10-warp-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 3.</b> Domain warping (my own code and palette). "fBM only" is the raw texture; each warp feeds the previous result into the coordinates of the next fBM. Warp strength scales that feedback; at zero all three settings look the same.</figcaption>
+</figure>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Waves add. Harmonics (faster, quieter copies) build fractal detail on a smooth base.</li>
+<li>fBM sums octaves of noise: each one × lacunarity (≈ 2) in frequency and × gain (≈ 0.5) in amplitude.</li>
+<li>More octaves give finer detail; gain sets roughness. Rotating each octave hides grid artefacts.</li>
+<li>Natural forms (coastlines, terrain, clouds) look this way because they have detail at every scale.</li>
+<li>Domain warping feeds fBM into the coordinates of more fBM, turning noise into marble, smoke and flow.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../textures-and-image-processing/">Chapter 11: Textures and image processing</a>: sampling images and treating them like stretchy fabric.</p>
+<footer class="chapter-source">A standalone summary of "Fractal Brownian Motion", "Using Fractal Brownian Motion" and "Fractals" from <i>The Book of Shaders</i> (early edition) by Patricio Gonzalez Vivo and Jen Lowe, written in new words with redrawn diagrams. All three figures are interactive; the code is my own.</footer>

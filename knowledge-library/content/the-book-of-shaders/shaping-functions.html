@@ -1,0 +1,86 @@
+<header class="reading-title">
+<p class="kick">Algorithmic drawing · Chapter 3 of 11</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 3</span>Shaping functions</h1>
+<p class="lead">Before working in two, three or four dimensions, master one. A <b>shaping function</b> takes a number from 0 to 1 and returns another, bending a straight line into curves, steps, bumps and waves. The authors call this chapter Mr. Miyagi's fence lesson from <i>The Karate Kid</i>: patient practice with a single line that pays off in every later shader. The tools are GLSL's hardware-fast functions, including <b>pow</b>, <b>step</b>, <b>smoothstep</b>, <b>sin</b> and <b>cos</b>, <b>fract</b>, <b>floor</b> and <b>abs</b>, and the habit of collecting your own.</p>
+<p class="meta">About 5 minutes to read · 3 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-gallery" role="img" aria-label="Six small plots of y against x from 0 to 1: a straight line, x to the fifth power, a step at 0.5, a smoothstep from 0.1 to 0.9, a bump made from two smoothsteps, and a sine wave"></svg></div>
+<figcaption><b>Figure 1.</b> One line, bent six ways. Each plot maps x from 0 to 1 onto a new value. The straight line is linear interpolation; the others are a power, a hard step, a smooth step, a bump made from two smooth steps, and a wave.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c3-fence-s">The fence</a>
+<a href="#c3-step-s">step and smoothstep</a>
+<a href="#c3-sin-s">Sine and cosine</a>
+<a href="#c3-more-s">More functions</a>
+</nav>
+
+<h2 id="c3-fence-s">The fence: visualising one number two ways</h2>
+<p class="sub">Brightness and a plotted line show the same value.</p>
+<p>In the last chapter, position (x, y) became colour (r, g, b, a): a function from two dimensions to four. Start simpler. The book's practice shader shows a single value two ways: as the <b>brightness</b> of the background, a gradient from black to white, and as a <b>green line</b> plotted where y equals the value. The plot helper draws a thin bright band wherever a pixel's y is close to the function's value. That's built from two smoothsteps, explained below.</p>
+<p>A small GLSL convenience: give a vec3 constructor one number and it fills all three channels with it, so a value becomes grey. A vec4 can be built from a vec3 plus an alpha. When y equals x, the relationship is <b>linear interpolation</b>. Now change it: y = x<sup>5</sup> curves the line down and the gradient darkens. Try exponents of 20, 2, 1, 0, 0.2 and 0.02 to see how the exponent reshapes the ramp. Then try exp, log and sqrt. A defined constant for π makes trigonometric experiments easier. The authors call this <b>data acupuncture</b>: small functions placed precisely to steer the flow of values. They're accelerated in hardware, so used with care they keep shaders fast.</p>
+
+<figure class="glfig panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Shaping function"><button class="btn" data-sf="0" aria-pressed="true">pow</button><button class="btn" data-sf="1" aria-pressed="false">step</button><button class="btn" data-sf="2" aria-pressed="false">smoothstep</button><button class="btn" data-sf="3" aria-pressed="false">bump</button><button class="btn" data-sf="4" aria-pressed="false">sin</button><button class="btn" data-sf="5" aria-pressed="false">abs(sin)</button><button class="btn" data-sf="6" aria-pressed="false">fract</button></div>
+<label>Parameter <input type="range" id="c3-k" min="0" max="100" value="50"> <output id="c3-kv">5.00</output></label></div>
+<canvas id="c3-fence" data-shader-aspect="2" aria-label="Live shader: a grey gradient whose brightness follows the chosen shaping function, with the same function plotted as a green line"></canvas>
+<textarea class="glsrc" id="c3-fence-src" spellcheck="false" aria-label="Editable GLSL source for the shaping-function fence"></textarea>
+<p class="glerr" id="c3-fence-err" aria-live="polite" hidden></p>
+<p class="log" id="c3-flog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> The fence, live (my own code). The background brightness and the green line show the same function of x. Pick a function and drag its parameter: the exponent of pow, the threshold of step, the width of smoothstep or the bump, or the frequency of the waves.</figcaption>
+</figure>
+
+<h2 id="c3-step-s">step and smoothstep</h2>
+<p class="sub">A hard switch and a soft one, both built into the hardware.</p>
+<p><b>step(edge, x)</b> returns 0.0 when x is below the edge and 1.0 at or above it: a switch. <b>smoothstep(a, b, x)</b> returns 0 below a and 1 above b, and in between rises along a smooth S-curve. The plot helper uses smoothstep too. Subtract one smoothstep from another, smoothstep(0.2, 0.5, x) − smoothstep(0.5, 0.8, x), and you get a bump: zero, rising to one at 0.5, then back to zero. Viewed as a background, the bump looks like a soft vertical line. That's exactly how the green plot line is drawn, using y instead of x.</p>
+
+<h2 id="c3-sin-s">Sine and cosine</h2>
+<p class="sub">The Swiss army knife of smooth motion.</p>
+<p>For a given angle in radians, <b>cos</b> and <b>sin</b> give the x and y of a point on a circle of radius 1. Because they swing smoothly between −1 and 1, they're ideal for animating, shaping and blending. The authors' exercises reshape a sine wave step by step:</p>
+<ul>
+<li><b>Add time</b> to x before taking the sine, and the wave travels sideways.</li>
+<li><b>Multiply x by π</b> and the cycles shrink, so each repeats every 2 units.</li>
+<li><b>Multiply x by time</b> and the waves compress more and more, which becomes unreadable as time grows.</li>
+<li><b>Add 1.0</b> to shift the wave to between 0 and 2; <b>multiply by 2.0</b> to double its height.</li>
+<li><b>abs(sin(x))</b> looks like the path of a bouncing ball; <b>fract(sin(x))</b> keeps only the fractional part.</li>
+<li><b>ceil(sin(x)) + floor(sin(x))</b> gives a digital wave of +1 and −1.</li>
+</ul>
+
+<figure class="panel">
+<div class="ctl"><label>Angle <input type="range" id="c3-ang" min="0" max="628" value="100"> <output id="c3-angv">1.00 rad</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-circle" role="img" aria-label="A unit circle with a point at the chosen angle; its horizontal position is the cosine and its vertical position the sine. To the right, the sine wave is drawn with the current angle marked, linked to the point's height"></svg></div>
+<p class="log" id="c3-clog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Where sine and cosine come from. As the angle sweeps round the unit circle, the point's height traces the sine wave and its horizontal position is the cosine. Both stay between −1 and 1 and repeat every 2π radians.</figcaption>
+</figure>
+
+<h2 id="c3-more-s">More functions, and building your own collection</h2>
+<p class="sub">Search "generative art" to see why this matters.</p>
+<p>The authors' next exercise uncomments functions one at a time to learn how each behaves:</p>
+<ul>
+<li><b>mod(x, n)</b>: the remainder after dividing by n.</li>
+<li><b>fract(x)</b>: the fractional part.</li>
+<li><b>ceil</b> and <b>floor</b>: round up and down.</li>
+<li><b>sign(x)</b>: −1, 0 or 1.</li>
+<li><b>abs(x)</b>: the absolute value.</li>
+<li><b>clamp(x, lo, hi)</b>: limit x to a range.</li>
+<li><b>min</b> and <b>max</b>: the smaller and the larger of two values.</li>
+</ul>
+<p>All of this is still the fence: mastering up-and-down movement in one dimension before moving into two, three and four. For more, the authors point to <b>Golan Levin</b>'s collections of polynomial, exponential, circular and elliptical, and Bézier-style shaping functions. Porting them to GLSL is a smart way to build your own library. Like chefs collecting spices, creative coders collect shaping functions. Iñigo Quilez offers more: impulse, cubic pulse, exponential step, parabola and power curve. When porting such C code, remember the decimal points and GLSL's names (pow, not powf). For practice, rebuild Kynd's table of combined functions. Handy tools: macOS Grapher, Quilez's GraphToy, and Toby Schachman's Shadershop, which teaches how complex functions are built from simple ones.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Most shaders are built from one-dimensional functions that map 0–1 to 0–1; practise them like Miyagi's fence.</li>
+<li>Visualise a value twice, as brightness and as a plotted line, to see what a function does.</li>
+<li>pow bends a ramp; step switches hard at an edge; smoothstep switches softly between two edges.</li>
+<li>Subtracting two smoothsteps makes a bump, which is how thin lines are drawn.</li>
+<li>sin and cos give circular, smoothly repeating motion between −1 and 1. Shift, scale, abs, fract, floor and ceil reshape it.</li>
+<li>Collect shaping functions (Golan Levin's are a good start) and use them like spices.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../colours/">Chapter 4: Colours</a>: mixing, gradients and the HSB colour wheel.</p>
+<footer class="chapter-source">A standalone summary of "Shaping functions" from <i>The Book of Shaders</i> by Patricio Gonzalez Vivo and Jen Lowe, written in new words with redrawn diagrams. Figures 2 and 3 are interactive; the shader code is my own.</footer>

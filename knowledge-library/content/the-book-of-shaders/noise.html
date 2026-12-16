@@ -1,0 +1,72 @@
+<header class="reading-title">
+<p class="kick">Generative designs · Chapter 9 of 11</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 9</span>Noise</h1>
+<p class="lead">Go for a walk: roads, rocks, bark and clouds all look random, but not like TV static. In 1982 Ken Perlin faced the same puzzle while making more realistic textures for Disney's <i>Tron</i>. His answer, which later won an Oscar, was <b>noise</b>: randomness with memory. This chapter builds the simplest version, <b>value noise</b>. Give each integer a random value and blend smoothly between neighbours. In 2D, blend the four corners of each grid square. Combine it with stripes and a rotation, and you get a convincing <b>wood grain</b> from a few lines of code.</p>
+<p class="meta">About 4 minutes to read · 3 figures, 3 interactive</p>
+</header>
+
+<figure class="plate panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Interpolation"><button class="btn" data-ip="0" aria-pressed="false">Step (floor only)</button><button class="btn" data-ip="1" aria-pressed="false">Linear mix</button><button class="btn" data-ip="2" aria-pressed="true">Smooth (cubic)</button></div>
+<label>Seed <input type="range" id="c9-seed" min="0" max="30" value="4"> <output id="c9-seedv">4</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-1d" role="img" aria-label="One-dimensional value noise. Dots mark random values at each integer of x. The curve between them is a flat step, straight-line segments, or a smooth cubic blend, depending on the chosen interpolation"></svg></div>
+<p class="log" id="c9-1log" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> Value noise in one dimension. Each integer i gets random(i) (the dots); f = fract(x) says how far x is towards the next integer. Linear mixing gives corners at the dots. The cubic f²(3 − 2f), the same curve as smoothstep, has zero slope at both ends, so the curve flows smoothly through every dot.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c9-walk-s">Randomness with memory</a>
+<a href="#c9-2d-s">2D noise</a>
+<a href="#c9-wood-s">Using noise: wood</a>
+</nav>
+
+<h2 id="c9-walk-s">Randomness with memory</h2>
+<p class="sub">Interpolate between random values at the integers.</p>
+<p>Start from the cells of the last chapter, in one dimension: <b>i = floor(x)</b> gives the integer and random(i) a value that's constant across the cell, a staircase. To make it continuous, let <b>f = fract(x)</b> measure progress through the cell and <b>mix</b> from random(i) to random(i + 1) by f. That's a jagged line with corners at every integer. Better: mix by <b>smoothstep(0, 1, f)</b>, or by the identical cubic <b>f × f × (3 − 2f)</b> that many implementations write out. The book notes this isn't Perlin's own algorithm, just the easiest way in. Now neighbouring values are related: noise has memory.</p>
+
+<h2 id="c9-2d-s">2D noise: blend four corners</h2>
+<p class="sub">Each grid square interpolates its corners' random values.</p>
+<p>In two dimensions each grid square has <b>four corners</b>, each with a random value from random(i), random(i + (1, 0)), random(i + (0, 1)) and random(i + (1, 1)). Smooth both fractional coordinates with the cubic, then blend the four values: first along x, then between those results along y. The book uses a compact form credited to Morgan McGuire. Scale the coordinates by 5 and add u_time to drift through the pattern.</p>
+<p>Exercises: change the multiplier and animate it. At what zoom does noise start looking random again (too small to see blending), and when does it vanish (too large to see change)? Drive the offset with the mouse instead of time. Compose rectangles, colours and noise into something with the soft texture of a <b>Mark Rothko</b> painting.</p>
+
+<figure class="glfig panel">
+<div class="ctl"><label>Zoom <input type="range" id="c9-z" min="1" max="120" value="6"> <output id="c9-zv">6</output></label>
+<label><input type="checkbox" id="c9-grid"> Show grid and corners</label><label><input type="checkbox" id="c9-move" checked> Drift with time</label>
+<div class="grp-b" role="group" aria-label="Blend"><button class="btn" data-nb="0" aria-pressed="false">Linear blend</button><button class="btn" data-nb="1" aria-pressed="true">Cubic blend</button></div></div>
+<canvas id="c9-noise" data-shader-aspect="2" aria-label="Live shader: two-dimensional value noise, optionally showing the grid squares whose corner values are being blended"></canvas>
+<textarea class="glsrc" id="c9-noise-src" spellcheck="false" aria-label="Editable GLSL source for the value noise shader"></textarea>
+<p class="glerr" id="c9-noise-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 2.</b> 2D value noise (my own code). Show the grid to see the corners whose random values are being blended. With a linear blend, the grid shows through as creases and diamond shapes; the cubic hides it. Zoom to 100 and the blending is too small to notice, so it looks like random static again.</figcaption>
+</figure>
+
+<h2 id="c9-wood-s">Using noise: a wood texture</h2>
+<p class="sub">Stripes, rotated by noise, stretched along the grain.</p>
+<p>Noise was designed to add a natural touch to digital textures. The book's capstone combines everything so far: 2D random, 2D noise, a <b>stripe</b> pattern from a sine wave, a <b>rotation matrix</b>, and a brown <b>colour gradient</b>. The steps:</p>
+<ol>
+<li>Start with a plain gradient along x, mapped to dark and light wood colours.</li>
+<li>Replace it with evenly spaced stripes.</li>
+<li>Rotate the stripes by an angle taken from noise at each point. Straight lines now wander like growth rings.</li>
+<li>Stretch the noise, sampling it at (2x, 0.5y), so the wobbles run along the grain.</li>
+</ol>
+<p>From nothing to procedural wood. Further exercises: wrap the pattern in sin or fract for different looks; invent granite, marble, magma or water; and apply random and noise to <b>motion</b>, such as making the cross from the matrices chapter wander. Noise means different things to different people: audio hiss to musicians, interference to communications engineers, the cosmic microwave background to astrophysicists. The next chapter borrows ideas from signals and sound.</p>
+
+<figure class="glfig panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Wood construction step"><button class="btn" data-wd="0" aria-pressed="false">1 Gradient</button><button class="btn" data-wd="1" aria-pressed="false">2 Stripes</button><button class="btn" data-wd="2" aria-pressed="false">3 Noise-rotated</button><button class="btn" data-wd="3" aria-pressed="true">4 Stretched</button><button class="btn" data-wd="4" aria-pressed="false">sin variant</button><button class="btn" data-wd="5" aria-pressed="false">fract variant</button></div></div>
+<canvas id="c9-wood" data-shader-aspect="2" aria-label="Live shader: a procedural wood texture built in steps from a gradient, stripes, noise-driven rotation and stretched noise"></canvas>
+<textarea class="glsrc" id="c9-wood-src" spellcheck="false" aria-label="Editable GLSL source for the wood shader"></textarea>
+<p class="glerr" id="c9-wood-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 3.</b> Procedural wood in four steps, plus two variants (my own code). Each step changes one line: what feeds the colour gradient. The noise-rotated stripes already look organic; stretching the noise along one axis lines the wobbles up into grain.</figcaption>
+</figure>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Noise is randomness with memory: random values at integer points, smoothly interpolated between them.</li>
+<li>Interpolate with the cubic f²(3 − 2f) (smoothstep) rather than linearly, to hide the grid.</li>
+<li>2D value noise blends the random values of a cell's four corners, along x then y.</li>
+<li>Zoom controls character: too fine looks random again, too coarse looks flat.</li>
+<li>Noise feeding other functions (here, rotating stripes) creates natural textures such as wood, marble and water.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../fractal-brownian-motion/">Chapter 10: Fractal Brownian motion</a>: stacking octaves of noise for detail at every scale.</p>
+<footer class="chapter-source">A standalone summary of "Noise", "2D Noise" and "Using 2D Noise" from <i>The Book of Shaders</i> (early edition) by Patricio Gonzalez Vivo and Jen Lowe, written in new words with redrawn diagrams. All three figures are interactive; the shader and plotting code is my own.</footer>

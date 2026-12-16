@@ -1,0 +1,84 @@
+<header class="reading-title">
+<p class="kick">Generative designs · Chapter 8 of 11</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 8</span>Random</h1>
+<p class="lead">After so much order, some chaos. GLSL has no random-number generator, and a shader thread couldn't keep one's state anyway. So randomness is <b>manufactured</b>: take a sine wave, multiply it by a huge number, and keep only the fractional part. The wave shatters into values that look random but are completely <b>deterministic</b>: the same input always gives the same output. A dot product extends this to 2D. Combine it with floor() and each grid cell gets its own random value, which can pick colours, orientations and timings. Random's weakness, that nothing in it relates to anything else, sets up noise in the next chapter.</p>
+<p class="meta">About 5 minutes to read · 4 figures, 3 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-shatter" role="img" aria-label="Four plots of y equals fract of sine of x times a multiplier: with multiplier 1 it is a smooth folded wave; with 10 the wave repeats faster; with 1000 the pieces are short; with 100000 it looks like random scatter"></svg></div>
+<figcaption><b>Figure 1.</b> How a sine wave becomes "random". fract(sin(x) × k) is smooth for small k. As k grows, the fractional part changes faster than the wave itself, and by about 100,000 the line looks like random scatter. It's still a fixed function of x, though: deterministic, or pseudo-random.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c8-1d-s">Breaking a sine wave</a>
+<a href="#c8-dist-s">Controlling chaos</a>
+<a href="#c8-2d-s">2D random</a>
+<a href="#c8-cells-s">Using the chaos</a>
+<a href="#c8-ikeda-s">Mastering random</a>
+</nav>
+
+<h2 id="c8-1d-s">Breaking a sine wave</h2>
+<p class="sub">Randomness as maximal entropy, faked with fract.</p>
+<p>How do you get randomness inside rigid, predictable code? Start with <b>fract(sin(x))</b>. The sine swings between −1 and 1, and fract keeps only what's after the decimal point, so the result stays between 0 and 1. Now multiply the sine by larger and larger numbers before taking fract. The wave breaks into ever finer pieces, and at <b>100,000</b> you can't recognise the sine at all. The fractional granularity has corrupted the smooth flow into <b>pseudo-random chaos</b>.</p>
+
+<h2 id="c8-dist-s">Controlling chaos</h2>
+<p class="sub">Too chaotic, and sometimes not random enough.</p>
+<p>Random is hard to use: it's both too chaotic and, oddly, not random enough. Plot many values of this rand() and you'll see slight <b>clustering</b>: the sine lingers near its crests at ±π/2, so some values come up more often. The distribution can be <b>reshaped</b> by passing the result through functions. Squaring pushes values towards 0, a square root towards 1, and other functions bunch them in the middle or at the edges. The book borrows these from an article by Pixelero. One difference: Pixelero used ActionScript's Math.random(), which is <b>non-deterministic</b> and gives a new value every call. Our rand(1.0) returns the same number every time.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Distribution"><button class="btn" data-dist="0" aria-pressed="true">rand</button><button class="btn" data-dist="1" aria-pressed="false">rand²</button><button class="btn" data-dist="2" aria-pressed="false">√rand</button><button class="btn" data-dist="3" aria-pressed="false">rand³ (more extreme)</button><button class="btn" data-dist="4" aria-pressed="false">average of two</button></div>
+<label>Multiplier <input type="range" id="c8-k" min="0" max="5" value="5"> <output id="c8-kv">100,000</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-hist" role="img" aria-label="On the left, a scatter of rand values for 600 consecutive inputs; on the right, a histogram of 20,000 values in 20 bins showing how the chosen shaping changes the distribution"></svg></div>
+<p class="log" id="c8-hlog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Shaping a random distribution, computed in your browser with the same sine-and-fract trick (in double precision, so a little smoother than a GPU's). Lower the multiplier and the scatter turns back into a visible wave. Each button reshapes the values; the histogram shows where they land.</figcaption>
+</figure>
+
+<h2 id="c8-2d-s">2D random: dot product to one number</h2>
+<p class="sub">Collapse a vec2 to a float, then shatter it.</p>
+<p>For two dimensions you need to turn a vec2 into one float first. The <b>dot product</b> with a fixed vector of awkward numbers does this. Feed the result through the sine-and-fract trick and every pixel gets an apparently random grey: <b>TV static</b>. The exercises: change the constant vector and multiplier and watch the pattern change (some choices show visible structure), and hook the function to u_mouse and u_time to see how it responds.</p>
+
+<h2 id="c8-cells-s">Using the chaos: one random value per cell</h2>
+<p class="sub">floor() gives a cell an identity; random gives it a personality.</p>
+<p>Static is a hard raw material. Make it useful with a grid. Scale st by 10, split it into <b>ipos = floor(st)</b>, the integer cell coordinates, and <b>fpos = fract(st)</b>, the position inside the cell. Pass <b>ipos</b> to random. Because random is deterministic, every pixel in a cell gets the same value, so the canvas becomes a mosaic of random squares. fpos still works as a coordinate system for drawing inside each cell.</p>
+<p>The book's showpiece reuses the Truchet idea from the last chapter. Each cell's random value picks one of four flips of the tile, and the tile draws a diagonal line, so the grid becomes a <b>random maze</b>. The same principle underlies the famous 10 PRINT one-liner. Swap the line for quarter-circle arcs and you get winding tubes; scroll or zoom the coordinates over time to animate it.</p>
+
+<figure class="glfig panel">
+<div class="ctl"><label>Cells <input type="range" id="c8-n" min="2" max="40" value="10"> <output id="c8-nv">10</output></label>
+<div class="grp-b" role="group" aria-label="Use of the random value"><button class="btn" data-ru="0" aria-pressed="false">Raw (per pixel)</button><button class="btn" data-ru="1" aria-pressed="false">Per cell</button><button class="btn" data-ru="2" aria-pressed="true">Maze</button><button class="btn" data-ru="3" aria-pressed="false">Tubes</button></div>
+<label>Seed <input type="range" id="c8-seed" min="0" max="50" value="0"> <output id="c8-seedv">0</output></label>
+<label><input type="checkbox" id="c8-scroll"> Scroll</label></div>
+<canvas id="c8-cells" data-shader-aspect="2" aria-label="Live shader: pseudo-random values per pixel, per grid cell, or used to orient Truchet tiles into a maze or tubes"></canvas>
+<textarea class="glsrc" id="c8-cells-src" spellcheck="false" aria-label="Editable GLSL source for the random cells shader"></textarea>
+<p class="glerr" id="c8-cells-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 3.</b> Random per pixel, per cell, and as a maze (my own code). The seed shifts the input to random, giving a different but equally repeatable maze; set it back and the same maze returns. That's determinism at work.</figcaption>
+</figure>
+
+<h2 id="c8-ikeda-s">Mastering random</h2>
+<p class="sub">Ryoji Ikeda, and why random isn't natural.</p>
+<p>The Japanese composer and visual artist <b>Ryoji Ikeda</b> is the book's model: his random sound and image aren't irritating noise but a mirror of technological complexity. The exercises draw on his style: rows of cells moving in opposite directions, showing only the brightest random values, with speeds that change over time; then rows at different speeds, with the mouse setting the brightness threshold.</p>
+
+<figure class="glfig panel">
+<div class="ctl"><label>Threshold <input type="range" id="c8-th" min="0" max="100" value="55"> <output id="c8-thv">0.55</output></label><label>Rows <input type="range" id="c8-rows" min="4" max="60" value="24"> <output id="c8-rowsv">24</output></label></div>
+<canvas id="c8-ikeda" data-shader-aspect="2" aria-label="Live shader: rows of random cells scrolling left and right at varying speeds, showing only cells brighter than the threshold"></canvas>
+<textarea class="glsrc" id="c8-ikeda-src" spellcheck="false" aria-label="Editable GLSL source for the scrolling data rows shader"></textarea>
+<p class="glerr" id="c8-ikeda-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 4.</b> Ikeda-style data rows (my own code). Each row gets a random speed and direction from its index, so rows drift independently. Each cell's random value is compared with the threshold, and only brighter cells are shown. Raise the threshold to thin the stream.</figcaption>
+</figure>
+
+<p>Random is too chaotic for natural-looking scenes, though. Rain and stock charts are random-ish, yet look nothing like TV static. The reason: pure random values have <b>no correlation</b> with their neighbours, while natural patterns carry a <b>memory</b> of the previous state. The smooth, natural kind of computed chaos is <b>noise</b>.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Shader randomness is pseudo-random: fract(sin(x) × large number) is chaotic-looking but deterministic.</li>
+<li>For 2D, collapse the vector with a dot product against fixed constants, then apply the same trick.</li>
+<li>The distribution isn't perfectly even; reshape it with pow, sqrt, or averages.</li>
+<li>random(floor(st × n)) gives one value per cell; fract(st × n) still draws inside it. Random tile flips make mazes.</li>
+<li>Random has no correlation between neighbours, so it looks unnatural. Noise fixes that.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../noise/">Chapter 9: Noise</a>: smooth randomness, from interpolated random values to a procedural wood texture.</p>
+<footer class="chapter-source">A standalone summary of "Random" from <i>The Book of Shaders</i> by Patricio Gonzalez Vivo and Jen Lowe, written in new words with redrawn diagrams. Figures 2–4 are interactive; the shader and plotting code is my own.</footer>
