@@ -1,0 +1,125 @@
+<header class="reading-title">
+<p class="kick">Perception · Chapter 21 of 26 (by Erik Reinhard)</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 21</span>Tone reproduction</h1>
+<p class="lead">Real scenes, renderers and multi-exposure photographs produce <b>high dynamic range</b> (HDR) images. Displays and prints show only about 2 log units. <b>Tone reproduction</b> (tonemapping) compresses the range while preserving what matters: contrast, detail, brightness or appearance. The chapter covers:</p>
+<ul>
+<li>how to measure dynamic range;</li>
+<li>how to handle colour;</li>
+<li>the image-formation view that separates illumination from reflectance;</li>
+<li>a classification of operators: frequency-based, gradient-domain, and spatial (global or local; division or sigmoid; logarithmic; histogram);</li>
+<li>simulating night vision.</li>
+</ul>
+<p class="meta">About 10 minutes to read · 4 figures, 4 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl"><label>Exposure <input type="range" id="c21-ev" min="-100" max="60" value="0"> <output id="c21-evv">0 stops</output></label></div>
+<canvas id="c21-exp" class="rtcv" width="640" height="360" aria-label="A synthetic high dynamic range scene of a room with a sunlit window, a lamp and a shiny ball, displayed at an adjustable photographic exposure"></canvas>
+<p class="log" id="c21-elog"></p>
+<figcaption><b>Figure 1.</b> One scene, too much range. This synthetic HDR image (my own, in cd/m²) has a dim corner near 1, walls around 50, a sky near 5000, and a sun and highlight near 10⁵: five orders of magnitude. Any single exposure, like a photograph, shows either the room or the view, never both. Slide the exposure to see what each setting loses.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c21-dr-s">Dynamic range and the goal</a>
+<a href="#c21-cl-s">Colour and image formation</a>
+<a href="#c21-fq-s">Frequency and gradient operators</a>
+<a href="#c21-sp-s">Spatial operators: division and sigmoids</a>
+<a href="#c21-ot-s">Logarithms, histograms and night</a>
+</nav>
+
+<h2 id="c21-dr-s">Dynamic range and the goal</h2>
+<p class="sub">Map floating-point radiance to bytes so the display looks like the scene.</p>
+<p>At any moment, people see detail over about 4–5 log units (100,000 : 1), and adaptation extends that further. Images that match this are <b>high dynamic range</b>. Simulations produce them naturally. Aligned multiple exposures capture them (Debevec and Malik, 1997), for video too, and future cameras may record them directly. Each pixel is best thought of as three floating-point numbers. Most monitors and printers, however, manage about 2 log units, and most stored images use one byte per channel, matched to the display rather than the scene. So a room with a sunlit window forces a photographer to expose for one or the other.</p>
+<p>There are two remedies: build HDR displays, or prepare HDR images for ordinary ones. Print will always be low dynamic range, so range compression will not disappear even as displays improve. <b>Linear scaling</b> fails beyond a small range, because small differences quantise to the same value. <b>Clamping</b> above a chosen maximum resists outliers but discards the highlights. Good tonemapping compresses while preserving some attribute: contrast, visible detail, brightness or appearance. The ideal is that the tonemapped display, placed in the scene, looks transparent.</p>
+<p>Operators could be classified by goal or task. The chapter instead classifies them by technique, rooted in two disciplines. <b>Perception</b>: the retina maps a vast range of light onto a small range of nerve-pulse rates, solving tonemapping effortlessly, so imitating it is promising. <b>Physics</b>: for diffuse scenes, luminance is illuminance times reflectance. Reflectance is low dynamic range (about 0.005–1, and never above 1), so the range comes from illuminance. Separate the two, compress the illuminance, and recombine. Highlights and visible light sources break the diffuse assumption, but splitting an image into a high-range <b>base</b> layer and a low-range <b>detail</b> layer still works, even when the layers have no physical meaning.</p>
+<p>An 8-bit channel has 256 levels. HDR encodings offer a larger maximum, smaller steps, and bigger files. OpenEXR compresses them well. Another scheme stores a tonemapped JPEG plus a subsampled ratio image in its header, so old viewers show the JPEG and new ones rebuild the HDR (Ward and Simmons). An image's own dynamic range is the ratio of its brightest to darkest pixels, more robustly measured ignoring a small percentage at each end, or as a log difference. A night scene needn't have a smaller range than a day scene. Since noise limits the useful range, a signal-to-noise ratio in decibels is a better measure.</p>
+
+<h2 id="c21-cl-s">Colour and image formation</h2>
+<p class="sub">Compress luminance, keep (or tame) colour ratios; work in the log domain.</p>
+<p>Operators usually compress luminance L<sub>v</sub> to display luminance L<sub>d</sub>, then rebuild colour by keeping the channel ratios: I<sub>d</sub> = (I/L<sub>v</sub>)<sup>s</sup> L<sub>d</sub> (Schlick). With s = 1 the results often look <b>oversaturated</b>, because the viewer is adapted to the dim room, not the bright scene, and colour perception isn't linear in luminance. A smaller s desaturates. Fuller solutions borrow from colour appearance models.</p>
+<p>When a reference image with the right look exists, <b>colour transfer</b> applies its palette. Convert both images to a decorrelated opponent space, where the channels can be treated independently. Then shift and scale each channel of the target to match the source's mean and standard deviation, convert back, and clamp negatives. This can change the dynamic range, so it is best done on HDR data before tonemapping.</p>
+<p>Under the diffuse assumption, L<sub>v</sub> = r E<sub>v</sub>, reflectance times illuminance. In logs, D = log L<sub>v</sub> = log r + log E<sub>v</sub>, so the two parts add. Photographic film records <b>density</b>, logarithmic in luminance, hence the name D. Separating the two parts is underconstrained and possible only approximately, but operators exploit it.</p>
+
+<h2 id="c21-fq-s">Frequency and gradient operators</h2>
+<p class="sub">Illumination is smooth, reflectance is edgy: compress the low frequencies or the big gradients.</p>
+<p>Reflectance changes quickly, through texture and edges, while illumination varies slowly. The first digital tone reproduction operator (Oppenheim et al., 1968) Fourier-transformed the log image and attenuated the low frequencies, compressing illumination while leaving reflectance largely untouched. Modern versions use <b>edge-preserving</b> smoothing:</p>
+<ol>
+<li>A <b>bilateral</b> or trilateral filter (Durand and Dorsey; Choudhury and Tumblin) blurs the log image into a base layer that keeps sharp edges.</li>
+<li>Dividing the image by the base (subtracting in logs) leaves a detail layer.</li>
+<li>Compress the base, add the detail back, and exponentiate.</li>
+</ol>
+<p>For diffuse scenes the layers resemble illuminance and reflectance; with highlights they don't, but the method still works. The same filters can also supply local adaptation levels for spatial operators.</p>
+<p>The <b>gradient</b> view uses the same reasoning. Reflectance gives sparse large gradients at edges; illumination gives small gradients everywhere. Horn (1974) estimated lightness in "Mondrian" worlds by discarding small gradients and re-integrating, which means solving a Poisson equation by full multigrid. Real HDR images contain light sources and highlights, whose large gradients <i>create</i> the range. So Fattal et al. instead <b>attenuate large gradients</b> and integrate the compressed field, which works beyond diffuse scenes.</p>
+
+<h2 id="c21-sp-s">Spatial operators: division and sigmoids</h2>
+<p class="sub">Global curves anchored to the log average; local ones use a neighbourhood average.</p>
+<p>Spatial operators work directly on pixels. <b>Global</b> operators apply the same function to every pixel, usually anchored by the <b>log average</b> L̄<sub>v</sub> = exp(mean of log(δ + L<sub>v</sub>)), which is mapped to a chosen display value; the small δ guards against black pixels. <b>Local</b> operators modulate the function by a neighbourhood, because a bright pixel among bright pixels looks different from one among dark pixels. They compress more, at higher cost. Most operators use one of two forms, with f either a constant (global) or a per-pixel function (local):</p>
+<ul>
+<li><b>Division</b>: L<sub>d</sub> = L<sub>v</sub>/f.</li>
+<li><b>Sigmoid</b>: L<sub>d</sub> = L<sub>v</sub>/(L<sub>v</sub> + f<sup>n</sup>), which is S-shaped on a log axis and fits the measured responses of photoreceptors.</li>
+</ul>
+<p><b>Division</b> by a constant is just linear scaling, though psychophysics can choose the constant (Ward; Ferwerda et al.). Dividing by a <b>Gaussian-blurred</b> image (Chiu; Rahman et al., the basis of some appearance models) makes it local. Small kernels produce <b>halos</b> around high-contrast edges. Large kernels, at least a quarter of the image, suppress them, but in the limit the operator becomes global and the extra compression is lost: an awkward trade-off.</p>
+<p><b>Sigmoids</b> are linear for small values, preserving dark contrast, and approach 1, so the output is always bounded. f is the <b>semi-saturation constant</b>: with n = 1, input equal to f maps to 0.5, so f picks which luminances get the most contrast.</p>
+<ul>
+<li>The simplest choice, f = L̄<sub>v</sub>/k, maps the log average to the "key" k, typically 0.18 (Reinhard et al., 2002).</li>
+<li>Interpolating, f = aL<sub>v</sub> + (1 − a)L̄<sub>v</sub>, trades contrast against detail in a cheap way between global and local.</li>
+<li>Applying the same idea per channel, with a second parameter c that blends each channel with luminance, adds a simple chromatic adaptation.</li>
+<li>Electrophysiology puts n between 0.2 and 0.9; an empirical formula estimates it from L̄<sub>v</sub>, L<sub>min</sub> and L<sub>max</sub>.</li>
+</ul>
+
+<figure class="panel">
+<div class="ctl"><label>Exponent n <input type="range" id="c21-n" min="20" max="100" value="100"> <output id="c21-nv">1.00</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c21-curve" role="img" aria-label="Sigmoid tone curves on a logarithmic input axis for semi-saturation constants 1, 10 and 100, over a histogram of the scene's log luminance"></svg></div>
+<p class="log" id="c21-clog"></p>
+<figcaption><b>Figure 2.</b> Sigmoids L/(L + fⁿ) on a log axis for f = 1, 10 and 100, over the histogram of Figure 1's luminances (grey). Each curve is steepest around its own f, so f decides which band of the scene gets the display's contrast. Lowering n flattens the curves, which squeezes more decades in at the cost of contrast.</figcaption>
+</figure>
+
+<p>For very high ranges, a <b>local sigmoid</b> uses a blurred image as f. Unlike division, it needs <b>small</b> kernels: a few pixels suppress the worst artefacts, and the remaining small halos read as local contrast enhancement. They are cheap, too, with no Fourier transform needed. Blurring still crosses strong edges, which causes halos. One fix chooses, for each pixel, the largest Gaussian that contains no strong edge, by comparing differences of Gaussians across a stack of scales. The photographic operator does this, using L<sub>d</sub> = L/(1 + L<sub>blur</sub>), and so does Ashikhmin's. The other fix is an edge-preserving filter (bilateral, trilateral, SUSAN, LCIS or mean shift) to compute the local average.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Operator"><button class="btn" data-op="0" aria-pressed="false">Linear</button><button class="btn" data-op="1" aria-pressed="false">Clamp</button><button class="btn" data-op="2" aria-pressed="true">Global sigmoid</button><button class="btn" data-op="3" aria-pressed="false">Local sigmoid</button><button class="btn" data-op="4" aria-pressed="false">Divide by blur</button><button class="btn" data-op="5" aria-pressed="false">Bilateral base + detail</button><button class="btn" data-op="6" aria-pressed="false">Adaptive log</button><button class="btn" data-op="7" aria-pressed="false">Histogram adjustment</button></div></div>
+<div class="ctl"><label>Key k <input type="range" id="c21-key" min="5" max="50" value="18"> <output id="c21-keyv">0.18</output></label><label>Blur σ (pixels) <input type="range" id="c21-sig" min="1" max="40" value="3"> <output id="c21-sigv">3</output></label><label>Saturation s <input type="range" id="c21-sat" min="30" max="100" value="70"> <output id="c21-satv">0.70</output></label></div>
+<canvas id="c21-tm" class="rtcv" width="640" height="360" aria-label="The high dynamic range room scene tonemapped by the chosen operator: linear scaling, clamping, global or local sigmoid, division by a blurred image, bilateral base and detail separation, adaptive logarithm, or histogram adjustment"></canvas>
+<p class="log" id="c21-tlog"></p>
+<figcaption><b>Figure 3.</b> Eight operators on the same HDR scene, computed live at 320 × 180. <b>Linear</b> shows only the sun. <b>Clamp</b> burns out the window. The <b>global sigmoid</b> shows both room and sky. The <b>local sigmoid</b> adds local contrast; try a large σ to see halos. <b>Divide by blur</b> needs a large σ, or halos ring every edge. <b>Bilateral</b> compresses only the edge-preserving base. The <b>adaptive log</b> varies the logarithm's base with luminance. <b>Histogram adjustment</b> spends display range where the pixels are, never exaggerating contrast. Key k sets overall brightness, and s sets colour saturation.</figcaption>
+</figure>
+
+<h2 id="c21-ot-s">Logarithms, histograms and night</h2>
+<p class="sub">Two more families, a scotopic simulation, and advice.</p>
+<p><b>Logarithmic</b> compression maps L<sub>d</sub> = log<sub>b</sub>(1 + L<sub>v</sub>)/log<sub>b</sub>(1 + L<sub>max</sub>). Drago et al. vary the base b smoothly from 10 for dark pixels to 2 for bright ones, using Perlin and Hoffert's <b>bias</b> function, bias<sub>p</sub>(x) = x<sup>log p / log ½</sup>. A starting value of p = 0.85 works well. <b>Histogram equalisation</b> uses the cumulative histogram of log luminance as the tone curve, so every output level is equally used. Ward Larson et al.'s <b>histogram adjustment</b> limits the curve's slope so contrast is never exaggerated; this is linear clamping of the histogram's bins.</p>
+<p>Almost all operators assume <b>photopic</b> viewing. In <b>scotopic</b> scenes we see less contrast, less detail and a bluish cast. To show a night scene to a viewer in a lit room, simulate those losses:</p>
+<ol>
+<li>Compute scotopic luminance V = Y[1.33(1 + (Y + Z)/X) − 1.68] from XYZ.</li>
+<li>Scale V and multiply by a bluish grey.</li>
+<li>Blend with the photopic image according to V wherever pixels are in the photopic range.</li>
+<li>Model lost acuity with a bilateral filter rather than a blur, since a plain blur looks wrongly out of focus.</li>
+</ol>
+<p>Colour transfer from a real night photograph is an alternative.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Scene illumination <input type="range" id="c21-ill" min="-50" max="0" value="-30"> <output id="c21-illv">× 10⁻³</output></label><label><input type="checkbox" id="c21-acu" checked> Simulate lost acuity</label></div>
+<canvas id="c21-night" class="rtcv" width="640" height="360" aria-label="The room scene dimmed to night levels and rendered with a scotopic simulation that desaturates, blue-shifts and softens fine detail as illumination falls"></canvas>
+<p class="log" id="c21-nlog"></p>
+<figcaption><b>Figure 4.</b> Night tonemapping. The scene is dimmed by the chosen factor. Each pixel's scotopic luminance V is computed from XYZ and shown as a bluish grey, blended with the photopic colour according to its luminance (fully scotopic below about 0.01 cd/m², fully photopic above about 3). Lost acuity is imitated by an edge-preserving smoothing of the dark regions. As the light falls, colour drains away first from the darkest areas.</figcaption>
+</figure>
+
+<p>Global illumination produces HDR, so never show it by scaling or clamping: <b>any</b> tone operator is better than none.</p>
+<ul>
+<li>Real-time use calls for a fast global <b>sigmoid</b>, whose quality is usually good enough; histogram adjustment may also be fast enough.</li>
+<li>Very high ranges benefit from <b>local</b> operators, at higher cost. The <b>bilateral</b> filter is among the fastest of these, used alone or to supply adaptation levels. Respecting strong edges is what keeps halos down; scale selection is the slower alternative.</li>
+</ul>
+<p>Despite many operators, few approaches are fundamentally different. Frequency and gradient methods come from image formation. Spatial methods, global or local, usually come from the visual system.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Scenes span 4–5 or more log units and displays about 2. Tonemapping compresses luminance while preserving contrast, detail or appearance; linear scaling and clamping lose information.</li>
+<li>Rebuild colour from luminance with ratios (I/L)<sup>s</sup>, using s &lt; 1 to avoid oversaturation. Colour transfer matches means and standard deviations in a decorrelated space.</li>
+<li>Image formation: log L = log r + log E. Illumination is smooth and high-range, reflectance is detailed and low-range. Compress the base layer (Fourier, bilateral) or the large gradients (Fattal).</li>
+<li>Global operators are anchored to the log average. Division by blur needs large kernels to avoid halos; sigmoids L/(L + fⁿ) work with small ones. f = L̄/k with key k ≈ 0.18.</li>
+<li>Also: adaptive logarithms, histogram adjustment with limited slope, and night simulation with scotopic V, blue shift and edge-preserving blur.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../implicit-modeling/">Chapter 22: Implicit modeling</a>: shapes defined by fields, blobs and their polygonization.</p>
+<footer class="chapter-source">A standalone summary of Chapter 21 (by Erik Reinhard) of <i>Fundamentals of Computer Graphics</i>, 4th edition, written in new words. The HDR scene and all operators are my own implementations on a synthetic image.</footer>

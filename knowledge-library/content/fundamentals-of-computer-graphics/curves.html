@@ -1,0 +1,160 @@
+<header class="reading-title">
+<p class="kick">Advanced techniques · Chapter 15 of 26 (by Michael Gleicher)</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 15</span>Curves</h1>
+<p class="lead">A curve is what a pen traces over an interval of time. Named shapes such as lines and circles are easy, but free-form curves need a representation. Graphics mostly uses <b>piecewise polynomials</b>, or splines, controlled by points. The chapter builds the vocabulary first: parameterisation and arc length, continuity (C<sup>n</sup> and G<sup>n</sup>), and polynomials written through <b>constraint and basis matrices</b> and <b>blending functions</b>. It then works through the families. Interpolating polynomials wiggle, and natural cubics aren't local. <b>Hermite</b> and <b>cardinal (Catmull–Rom)</b> cubics interpolate locally with C¹. <b>Bézier</b> curves bring the de Casteljau algorithm. <b>B-splines</b> (uniform, nonuniform, repeated knots, Cox–de Boor) give smoothness, and <b>NURBS</b> handle exact conics.</p>
+<p class="meta">About 15 minutes to read · 6 figures, 5 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c15-cont" role="img" aria-label="Two curve segments meeting at a joint, drawn five ways: C0 with a sharp corner; C1 with matching tangent vectors; G1 with tangents in the same direction but different lengths; C2 with matching second derivatives; and G2 with matching curvature"></svg></div>
+<figcaption><b>Figure 1.</b> Kinds of smoothness at a joint. C⁰: the pieces meet. C¹: their first derivatives (arrows) match exactly. G¹: the directions match but the lengths may differ, the same shape at a different speed. C² and G²: second derivatives or curvature also match. A missing C¹ shows as a corner; a missing C² is sometimes visible, and matters for motion.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c15-par-s">Curves and parameterisations</a>
+<a href="#c15-poly-s">Polynomial pieces and basis matrices</a>
+<a href="#c15-join-s">Putting pieces together</a>
+<a href="#c15-cub-s">Cubics</a>
+<a href="#c15-bez-s">Bézier curves</a>
+<a href="#c15-bsp-s">B-splines and NURBS</a>
+</nav>
+
+<h2 id="c15-par-s">Curves and parameterisations</h2>
+<p class="sub">The same set of points can be traced at many speeds.</p>
+<p>Mathematically, a curve is the image of an interval under a continuous map into space; this chapter means the point set, not the timing. Every point has two neighbours, except the endpoints. Infinite or closed curves have no endpoints. There are three ways to specify a curve:</p>
+<ul>
+<li><b>Implicit</b>: f(x, y) = 0 tests whether a point lies on it.</li>
+<li><b>Parametric</b>: (x, y) = f(t) says where the pen is at time t.</li>
+<li><b>Generative</b>: procedures such as subdivision or fractals.</li>
+</ul>
+<p>Curves and their representations are often conflated. Parametric forms dominate in graphics because they're easy to draw.</p>
+<p>Any curve has infinitely many <b>parameterisations</b>: substitute u = g(t). (u, u), (u², u²) and (u⁵, u⁵) are the same diagonal segment traced at different speeds, so u = 0.5 isn't halfway along in each. An <b>arc-length</b> parameterisation moves at constant speed, so the parameter s measures distance. Finding it means inverting s = ∫‖f′(t)‖ dt, usually numerically. Complex curves are built <b>piecewise</b>, for example f(u) = f₁(2u) for u ≤ ½ and f₂(2u − 1) after, which trades fidelity against piece complexity against piece count. Draughtsmen once bent a thin strip of metal, a <b>spline</b>, to draw smooth curves. The modern meaning is simply any piecewise polynomial.</p>
+<p><b>Local</b> properties (position, direction, curvature, continuity) can be judged from where you stand on the curve, like a train track in fog. <b>Global</b> ones (closedness, self-crossing, length) can't. A curve <b>interpolates</b> a point if it passes through it; the parameter value there is the <b>site</b>. Joints between pieces need <b>continuity</b>. C<sup>n</sup> requires derivatives up to n to match; this is parametric continuity, so differing speeds break it. G<sup>n</sup> only requires them to match under a common (arc-length) parameterisation, so directions agree while magnitudes may differ, as in f₁′(1) = k f₂′(0). Turbulent flow over a wing or hull can even care about fourth and fifth derivatives.</p>
+
+<h2 id="c15-poly-s">Polynomial pieces and basis matrices</h2>
+<p class="sub">Choose convenient controls, solve for the coefficients once.</p>
+<p>A polynomial f(u) = Σ a<sub>i</sub>u<sup>i</sup> in <b>canonical form</b> has awkward coefficients, so we use controls instead, such as positions or derivatives at chosen u. Each control is a linear equation in the a's, so the controls p = C a for a <b>constraint matrix</b> C. Inverting gives the <b>basis matrix</b> B = C⁻¹, and the curve is f(u) = u B p, with u = (1, u, u², …). A segment through p₀ at u = 0 and p₁ at u = 1 has B = [[1, 0], [−1, 1]]. Putting p₀ at the <i>middle</i> (u = 0.5) instead gives B = [[2, −1], [−2, 2]]. A quadratic through its start, middle and end has B = [[1, 0, 0], [−3, 4, −1], [2, −4, 2]]. Derivatives work as controls too, as long as everything stays linear (lengths and angles wouldn't). The cubic <b>Hermite</b> form specifies position and derivative at both ends.</p>
+<p>Multiplying out <b>b</b>(u) = u B gives the <b>blending functions</b>: f(u) = Σ b<sub>i</sub>(u) p<sub>i</sub>. For any fixed u, the curve point is a weighted average of the controls, whatever polynomials lie inside. A degree-n polynomial can <b>interpolate</b> n + 1 points at chosen sites, elegantly via the <b>Lagrange</b> form b<sub>i</sub>(t) = Π<sub>j≠i</sub>(t − t<sub>j</sub>)/(t<sub>i</sub> − t<sub>j</sub>). But high-degree interpolants overshoot and wiggle, and adding one point reshapes everything, so splines are preferred.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Curve form"><button class="btn" data-bf="0" aria-pressed="false">Line</button><button class="btn" data-bf="1" aria-pressed="false">Quadratic (start, mid, end)</button><button class="btn" data-bf="2" aria-pressed="true">Hermite cubic</button><button class="btn" data-bf="3" aria-pressed="false">Bézier cubic</button><button class="btn" data-bf="4" aria-pressed="false">Catmull–Rom</button><button class="btn" data-bf="5" aria-pressed="false">Uniform cubic B-spline</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c15-basis" role="img" aria-label="For the chosen curve form: its constraint matrix C, its basis matrix B equal to C inverse computed numerically, and a plot of its blending functions against u from 0 to 1"></svg></div>
+<p class="log" id="c15-blog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> From constraints to blending functions, computed live. Each row of C says what one control means (a position or derivative at some u). B = C⁻¹ (inverted numerically here), and the columns of u B are the blending functions. Bézier and B-spline matrices are listed directly, since B-splines come from the Cox–de Boor recurrence, not constraints. Note which blending functions are 1 at an end (interpolating) and which sum to 1 everywhere (translation-safe).</figcaption>
+</figure>
+
+<h2 id="c15-join-s">Putting pieces together</h2>
+<p class="sub">Knots, shared points and locality.</p>
+<p>Each piece applies over a parameter range; the values where pieces start and end are <b>knots</b>, collected into a <b>knot vector</b>. A chain of n pieces can be run over [0, n] with the parameter shifted for each piece. Pieces can be joined in three ways:</p>
+<ul>
+<li><b>Share points</b>: one control is both the end of a piece and the start of the next.</li>
+<li><b>Dependencies</b>: copy values from one piece to the next.</li>
+<li><b>Explicit constraints</b>: solve for agreement numerically.</li>
+</ul>
+<p>Both sharing and dependencies leave fewer than (pieces × controls) free controls. A chain of line segments with shared endpoints is <b>local</b>: moving a point changes at most two segments. The same chain parameterised by start point and midpoint, with dependency propagation, changes <i>every later</i> segment. Locality is a convenience of control, not of expressiveness, and the two schemes can describe the same shapes.</p>
+
+<h2 id="c15-cub-s">Cubics</h2>
+<p class="sub">Interpolation, locality, C², cubic pieces: pick any three.</p>
+<p>Cubics dominate graphics for several reasons:</p>
+<ul>
+<li>They allow C², enough for most visual purposes, whereas quadratics manage only C¹.</li>
+<li>The smoothest interpolant through a set of points (minimum curvature) is a piecewise cubic.</li>
+<li>Position and derivative can be specified symmetrically at both ends.</li>
+<li>They balance smoothness against numerical cost.</li>
+</ul>
+<p>But no piecewise-cubic scheme has all four of: cubic pieces, interpolation, local control and C². Each family gives up one:</p>
+<ul>
+<li><b>Natural cubics</b> interpolate and are C², by passing position, first and second derivative from each segment to the next. They aren't local, are ill-conditioned (small early changes grow), and allow derivative control only at the start.</li>
+<li><b>Hermite cubics</b> take position and derivative at both ends. Sharing them gives C¹ and local control, but users need a way to edit derivatives, for example handles at the tips of the derivative vectors.</li>
+<li><b>Cardinal cubics</b> interpolate p₂ and p₃ of each four-point window, with end derivatives (1 − t)(p₃ − p₁)/2 and (1 − t)(p₄ − p₂)/2. The <b>tension</b> t ∈ [0, 1) controls how tightly they bend; t = 0 gives <b>Catmull–Rom</b>. They're local and C¹ but can kink, and they skip the first and last points unless extra points are added. Compared with one big interpolating polynomial, they don't overshoot, and each point depends on only four controls.</li>
+<li><b>B-splines</b> give up interpolation and keep the other three.</li>
+</ul>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Curve type"><button class="btn" data-ct="0" aria-pressed="false">Interpolating polynomial</button><button class="btn" data-ct="1" aria-pressed="true">Cardinal / Catmull–Rom</button><button class="btn" data-ct="2" aria-pressed="false">Bézier (one piece, all points)</button><button class="btn" data-ct="3" aria-pressed="false">Uniform B-spline</button></div>
+<label>Tension t <input type="range" id="c15-ten" min="0" max="95" value="0"> <output id="c15-tenv">0.00</output></label><label>B-spline order k <input type="range" id="c15-k" min="2" max="6" value="4"> <output id="c15-kv">4</output></label><label><input type="checkbox" id="c15-ticks"> Ticks: even u vs even arc length</label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c15-lab" data-diagram-interactive role="img" aria-label="A curve laboratory with seven draggable control points and the curve of the chosen type drawn through or near them, with its control polygon; optional tick marks compare equal parameter steps with equal arc-length steps"></svg></div>
+<p class="log" id="c15-llog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> One set of control points, four kinds of curve (drag the points). The interpolating polynomial hits every point but overshoots wildly, and moving one point disturbs all of it. Catmull–Rom interpolates locally, with tension tightening it. A single Bézier hugs the polygon but is global. B-splines of order k are C<sup>k−2</sup>, local and approximating. Ticks show that equal steps in u are not equal steps along the curve.</figcaption>
+</figure>
+
+<h2 id="c15-bez-s">Bézier curves</h2>
+<p class="sub">Approximate the interior points, interpolate the ends, cut corners.</p>
+<p>Interpolation often behaves badly between points, so <b>approximating</b> curves, which are only steered by their controls, are usually preferred, with better behaviour and local control. (To hit given points anyway, solve for controls that do.) <b>Bézier curves</b>, named after Pierre Bézier and developed independently by several groups, are everywhere: Illustrator, PostScript fonts. A degree-d curve has d + 1 controls:</p>
+<ul>
+<li>It interpolates the first and last control points.</li>
+<li>Its end derivatives are d times the first and last legs of the control polygon; the cubic's are f′(0) = 3(p₁ − p₀) and f′(1) = 3(p₃ − p₂).</li>
+<li>Its n-th derivative at an end depends only on the first (or last) n + 1 points.</li>
+</ul>
+<p>The cubic's basis matrix leads to the <b>Bernstein polynomials</b> b<sub>k,n</sub>(u) = C(n, k) u<sup>k</sup>(1 − u)<sup>n−k</sup>.</p>
+<p>Properties:</p>
+<ul>
+<li>The curve stays inside the <b>convex hull</b> of its controls.</li>
+<li><b>Variation diminishing</b>: no line crosses the curve more often than it crosses the control polygon, so no wiggles appear that the polygon lacks.</li>
+<li>Reversing the points gives the same curve backwards.</li>
+<li>It's <b>affine invariant</b>: transforming the points transforms the curve.</li>
+<li>It can be split efficiently into Bézier pieces.</li>
+</ul>
+<p>Joined segments share endpoints automatically; smoothness comes from placing the neighbouring controls. Collinear with the joint gives G¹, collinear and equally spaced gives C¹, and more points give higher orders.</p>
+<p>Geometrically, Bézier curves are the limit of <b>corner cutting</b>, a subdivision scheme. Repeatedly halving the edges of a three-point polygon and moving the corner to the midpoint of the midpoints converges to the quadratic (1 − u)²p₀ + 2u(1 − u)p₁ + u²p₂. The <b>de Casteljau algorithm</b> generalises this. Linearly interpolate each leg by u, then interpolate those points, and repeat until one point is left: that's f(u). The intermediate points are exactly the control points of the two halves, so the same procedure <b>subdivides</b>. That enables divide-and-conquer algorithms. To draw, flatten until the hull is nearly straight; to intersect, recurse on overlapping hulls. Other representations are often converted to Bézier form for exactly this.</p>
+
+<figure class="panel">
+<div class="ctl"><label>u <input type="range" id="c15-u" min="0" max="100" value="50"> <output id="c15-uv">0.50</output></label><label><input type="checkbox" id="c15-split" checked> Show the two halves</label><span class="mono" data-appearance="control-note">Drag the four points.</span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c15-dec" data-diagram-interactive role="img" aria-label="The de Casteljau construction on a cubic Bezier curve: the three legs of the control polygon interpolated at u, then the two resulting legs, then the final point on the curve; the intermediate points split the curve into two smaller Bezier curves drawn in different colours"></svg></div>
+<p class="log" id="c15-dlog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> de Casteljau at work: three rounds of linear interpolation by u. The first point on each level (A, AB, AC, AD) and the last (AD, BD, CD, D) are the control polygons of the left and right halves, which together trace exactly the original curve. The book's exercise case, (0, 0), (0, 1), (1, 1), (1, 0), gives (0.5, 0.75) at u = 0.5.</figcaption>
+</figure>
+
+<h2 id="c15-bsp-s">B-splines and NURBS</h2>
+<p class="sub">Smooth, local, approximating, and with knots you can place.</p>
+<p><b>B-splines</b> (basis splines) write the curve as Σ p<sub>i</sub> b<sub>i,k</sub>(t), where each basis function is itself a spline. With n controls and order k (degree k − 1), the curve:</p>
+<ul>
+<li>is C<sup>k−2</sup>;</li>
+<li>depends at any point on only <b>k</b> controls;</li>
+<li>lies in their convex hull;</li>
+<li>diminishes variation;</li>
+<li>generally doesn't interpolate.</li>
+</ul>
+<p>Each basis function spans k + 1 knots and is zero outside them. The whole spline has n + k knots, and the basis functions <b>sum to 1</b> between knots k and n + 1, so translating the controls translates the curve. Between consecutive knots the curve is a single degree-(k − 1) polynomial. Examples with uniform knots (shifted copies of one shape, "periodic" B-splines):</p>
+<ul>
+<li>k = 2 gives hat functions, linear interpolation of the controls.</li>
+<li>k = 3 gives quadratics (½u², −u² + u + ½, ½(1 − u)²).</li>
+<li>k = 4 gives the familiar <b>cubic</b> B-spline, with basis matrix (1/6)[[−1, 3, −3, 1], [3, −6, 3, 0], [−3, 0, 3, 0], [1, 4, 1, 0]] in the book's layout.</li>
+</ul>
+<p>Raising k smooths the curve but shrinks its valid parameter range.</p>
+<p><b>Nonuniform B-splines</b> allow any non-decreasing knot vector. That controls which parameter range each control affects, so points can be inserted without moving the curve's ends (for example [1, 2, 3, 3.5, 4, 5, 6] instead of renumbering). It also allows <b>repeated knots</b>. The <b>Cox–de Boor recurrence</b> defines the basis for any knots: b<sub>i,1</sub> is 1 on [t<sub>i</sub>, t<sub>i+1</sub>) and 0 elsewhere, and b<sub>i,k</sub> blends b<sub>i,k−1</sub> and b<sub>i+1,k−1</sub> with linear weights (t − t<sub>i</sub>)/(t<sub>i+k−1</sub> − t<sub>i</sub>) and (t<sub>i+k</sub> − t)/(t<sub>i+k</sub> − t<sub>i+1</sub>). If all the interior knots of one basis function coincide, the curve <b>interpolates</b> that control, at the cost of smoothness there. Repeating the first and last k knots, as in [0, 0, 0, 1, …, 6, 6, 6], gives <b>endpoint-interpolating</b> B-splines, where losing smoothness doesn't matter. Polynomials can't represent conic sections exactly, so <b>NURBS</b> (nonuniform rational B-splines) attach a weight h<sub>i</sub> to each control: f = Σh<sub>i</sub>p<sub>i</sub>b<sub>i</sub> / Σh<sub>i</sub>b<sub>i</sub>. They're the workhorse of geometric modelling.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Knot vector"><button class="btn" data-kv="0" aria-pressed="true">Uniform</button><button class="btn" data-kv="1" aria-pressed="false">Endpoint-interpolating</button><button class="btn" data-kv="2" aria-pressed="false">Repeated interior knot</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c15-knots" role="img" aria-label="Quadratic B-spline basis functions computed by the Cox-de Boor recurrence for the chosen knot vector, plotted against t, with the knot positions marked; beside them the resulting curve for seven control points"></svg></div>
+<p class="log" id="c15-klog" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> Knots shape the basis (quadratic, k = 3, seven controls, evaluated with Cox–de Boor). Uniform knots give identical shifted bumps, and the curve touches no control. Repeating the end knots makes the curve start and end exactly on the first and last points. Doubling an interior knot (as in the book's example) makes the curve pass through one interior control, with a corner in its derivative there.</figcaption>
+</figure>
+
+<figure class="panel">
+<div class="ctl"><label>Middle weight h <input type="range" id="c15-w" min="100" max="3000" value="707"> <output id="c15-wv">0.707</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c15-nurbs" role="img" aria-label="A quarter circle and a rational quadratic Bezier curve with control points at (1,0), (1,1) and (0,1) whose middle point has weight h; at h equals the square root of two over two the curve lies exactly on the circle"></svg></div>
+<p class="log" id="c15-nlog" aria-live="polite"></p>
+<figcaption><b>Figure 6.</b> Why NURBS exist. A quadratic with controls (1, 0), (1, 1), (0, 1) can't be a circular arc, but making it rational with middle weight h = √2/2 ≈ 0.707 lands every point exactly on the unit circle (maximum error shown in the log). Larger weights pull the curve towards the middle control; h = 1 is an ordinary Bézier curve.</figcaption>
+</figure>
+
+<p><b>Summary and notes.</b> Cardinal splines interpolate locally; Bézier curves approximate, with great algorithms; B-splines are general, smooth and well behaved. Curves are the gateway to <b>geometric modelling</b> of surfaces and solids. The notes recommend Mortenson, Bartels–Beatty–Barsky, Farin, Cohen–Riesenfeld–Elber and De Boor. The field's history is tangled: ideas arose independently in several disciplines, and notation varies.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>A curve is a point set; parameterisations are timings. Arc length gives constant speed. C<sup>n</sup> matches derivatives; G<sup>n</sup> matches only shape.</li>
+<li>Write controls as constraints p = C a, invert to the basis matrix B = C⁻¹, and evaluate f(u) = u B p. Blending functions u B weight the controls.</li>
+<li>Cubic splines can't be interpolating, local and C² at once: natural (not local), Hermite and Catmull–Rom (C¹), B-spline (approximating).</li>
+<li>Bézier: Bernstein basis, endpoint interpolation with derivatives d × the end legs, convex hull, variation diminishing; de Casteljau evaluates and subdivides.</li>
+<li>B-splines (order k): C<sup>k−2</sup>, local to k controls, sum to 1. Knots via Cox–de Boor, with repeats for interpolation; NURBS add weights for exact conics.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../computer-animation/">Chapter 16: Computer animation</a>: keyframes, interpolation, deformation, characters and physics.</p>
+<footer class="chapter-source">A standalone summary of Chapter 15 (by Michael Gleicher) of <i>Fundamentals of Computer Graphics</i>, 4th edition, written in new words with redrawn diagrams. All curves are evaluated live by my own code.</footer>

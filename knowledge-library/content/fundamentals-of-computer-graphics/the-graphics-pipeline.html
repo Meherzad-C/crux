@@ -1,0 +1,126 @@
+<header class="reading-title">
+<p class="kick">Core rendering · Chapter 8 of 26</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 8</span>The graphics pipeline</h1>
+<p class="lead">Object-order rendering visits each primitive once and finds the pixels it covers. That's <b>rasterisation</b>, and the chain of steps from objects to pixels is the <b>graphics pipeline</b>. A single, coherent pass over the scene is why it's so fast and why it powers both GPUs and film renderers. This chapter covers the rasteriser itself (midpoint lines, triangles via barycentric coordinates, and the tie rule for shared edges), then clipping. It adds what happens before and after: the minimal 3D pipeline, the painter's algorithm and the <b>z-buffer</b>, per-vertex versus per-fragment shading, texture lookups, shading frequency, antialiasing, and culling.</p>
+<p class="meta">About 13 minutes to read · 6 figures, 5 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-stages" role="img" aria-label="The stages of a graphics pipeline: the application sends a command stream to vertex processing, which sends transformed geometry to rasterisation, which produces fragments for fragment processing, whose output goes to blending and the framebuffer image shown on the display"></svg></div>
+<figcaption><b>Figure 1.</b> Four stages. Vertices are transformed; the rasteriser turns each primitive into fragments (one per covered pixel, each with interpolated attributes); fragments are shaded; and blending combines the fragments that land on each pixel, most often by keeping the nearest.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c8-line-s">Line drawing</a>
+<a href="#c8-tri-s">Triangle rasterisation</a>
+<a href="#c8-clip-s">Clipping</a>
+<a href="#c8-z-s">From 2D drawing to the z-buffer</a>
+<a href="#c8-shade-s">Shading: per vertex, per fragment, textures</a>
+<a href="#c8-aa-s">Antialiasing and culling</a>
+</nav>
+
+<p>Pipelines differ: hardware pipelines behind OpenGL and Direct3D must hit real-time rates, while production pipelines like RenderMan trade time for quality on enormous scenes. They still share a lot, and the chapter follows the hardware style. Every system has primitive types it draws directly, overwhelmingly triangles, and converts everything else into them. Rasterisation-based systems are also called <b>scanline renderers</b>.</p>
+
+<h2 id="c8-line-s">Line drawing: the midpoint algorithm</h2>
+<p class="sub">One pixel per column, and a sign test to decide when to step up.</p>
+<p>A line command takes two screen-space endpoints and should light a "reasonable" set of pixels, for any endpoints rather than just integers. The <b>midpoint algorithm</b> (Pitteway 1967; van Aken and Novak 1985) draws the same lines as Bresenham's but is simpler to explain. It uses the implicit line from Chapter 2, f(x, y) = (y₀ − y₁)x + (x₁ − x₀)y + x₀y₁ − x₁y₀. Order the endpoints so x₀ ≤ x₁. For slopes in (0, 1], the thinnest gap-free line has exactly one pixel per column (diagonal steps don't count as gaps). So walk x from x₀ to x₁ and decide each time whether y goes up by one.</p>
+<p>The decision looks at the <b>midpoint</b> (x + 1, y + 0.5) between the two candidate pixel centres. Because x₁ − x₀ &gt; 0, f grows with y and is positive above the line. If f(midpoint) &lt; 0, the line passes above the midpoint, so step up. It's made <b>incremental</b> by noting that moving right adds y₀ − y₁ to f, and moving right and up adds (y₀ − y₁) + (x₁ − x₀). The loop is then one comparison and one addition per pixel. Accumulated error is negligible for lines a few thousand pixels long. The other three slope ranges are symmetric variants, and a downward-pointing y-axis changes nothing in the algebra.</p>
+
+<figure class="panel">
+<div class="ctl"><label>x₁ <input type="range" id="c8-lx" min="4" max="20" value="14"> <output id="c8-lxv">14</output></label><label>y₁ <input type="range" id="c8-ly" min="0" max="10" value="5"> <output id="c8-lyv">5</output></label><label><input type="checkbox" id="c8-lmid" checked> Show midpoints and decisions</label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-line" role="img" aria-label="A pixel grid with a line from (0, 0) to the chosen endpoint. The pixels chosen by the midpoint algorithm are filled; at each column the midpoint between the two candidate pixels is marked, coloured by the sign of the implicit function there"></svg></div>
+<p class="log" id="c8-llog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> The midpoint algorithm, step by step (my own code). Each column gets one pixel. The small diamond is the midpoint between the two candidates above the last pixel: orange means f &lt; 0 there, so the line passes above it and y steps up; blue means it stays. Steeper slopes would swap the roles of x and y.</figcaption>
+</figure>
+
+<h2 id="c8-tri-s">Triangle rasterisation</h2>
+<p class="sub">Draw a pixel when its centre is inside; break ties with an off-screen point.</p>
+<p>For a 2D triangle p₀, p₁, p₂, barycentric coordinates give everything at once. A pixel is drawn if its centre is inside (all three coordinates in (0, 1)), and vertex attributes blend with the same weights: c = αc₀ + βc₁ + γc₂. That colour blend is <b>Gouraud interpolation</b> (Gouraud, 1971). Drawing each triangle's outline with the line algorithm and filling the inside would make adjacent triangles both draw their shared edge, so the result would depend on drawing order. The <b>pixel-centre rule</b> avoids that and leaves no holes. The practical algorithm (after Pineda, 1988) has four parts:</p>
+<ol>
+<li>Loop only over the triangle's <b>bounding box</b>.</li>
+<li>Compute each coordinate as an edge function scaled by its value at the opposite vertex, for example α = f₁₂(x, y)/f₁₂(x₀, y₀).</li>
+<li>Draw when all three are positive. Positive is enough, since they sum to 1.</li>
+<li>Make it incremental: each edge function is Ax + By + C, so stepping x adds A, and the colours change by constant amounts per pixel too.</li>
+</ol>
+<p>Early exits (stop if α &lt; 0) may help, but profile, because branches can hurt pipelining. Degenerate, zero-area triangles divide by zero and need a test.</p>
+<p><b>Pixels exactly on a shared edge</b> must go to exactly one triangle. Skipping them leaves holes, and drawing them twice double-blends transparent surfaces. The trick is to pick an off-screen point such as (−1, −1). It lies on one side of the shared edge, and of the two triangles' opposite vertices, exactly one is on that same side; that triangle gets the edge pixels. In code, a coordinate that is exactly zero passes only if f<sub>α</sub> · f₁₂(−1, −1) &gt; 0, and likewise for β and γ. It's imperfect (the edge's line could pass through the off-screen point), it assumes both triangles evaluate the identical edge equation, and the bounding-box setup must handle edges that hit pixel centres exactly.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Edge rule"><button class="btn" data-er="0" aria-pressed="false">Draw if ≥ 0 (both)</button><button class="btn" data-er="1" aria-pressed="false">Draw if &gt; 0 (neither)</button><button class="btn" data-er="2" aria-pressed="true">Off-screen point rule</button></div>
+<label><input type="checkbox" id="c8-gour" checked> Gouraud colours</label><label>Shift vertices <input type="range" id="c8-tsh" min="0" max="10" value="0"> <output id="c8-tshv">0.0</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-tri" role="img" aria-label="Two triangles sharing a diagonal edge rasterised on a pixel grid with their bounding boxes; pixel centres inside are filled with interpolated colour; pixels on the shared edge are marked as drawn twice, never, or once depending on the edge rule"></svg></div>
+<p class="log" id="c8-tlog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Two triangles sharing an edge whose line passes exactly through several pixel centres (my own rasteriser). Counting zero as inside draws those pixels twice (outlined white); excluding zero leaves holes (dark crosses); the off-screen-point rule awards each edge pixel to exactly one triangle. "Shift" moves the vertices off the grid so centres no longer land on the edge.</figcaption>
+</figure>
+
+<h2 id="c8-clip-s">Clipping</h2>
+<p class="sub">Cut away what's behind the eye before rasterising.</p>
+<p>Transform-then-rasterise fails for primitives that reach <b>behind the eye</b>. Perspective sends a vertex with z &gt; 0 to a nonsensical spot beyond the far plane, so a triangle with one vertex behind the camera is drawn wrongly. Rasterisation must therefore be preceded by <b>clipping</b>. It's always safe to clip against all six faces of the view volume, though many systems clip only against the near plane. For each plane: if the triangle is entirely outside, drop it; if it spans the plane, cut it; if a quadrilateral remains, split it into two triangles. The planes can be clipped against in two places:</p>
+<ul>
+<li>In <b>world space</b>, using the six frustum planes, found by pushing the canonical volume's corners back through the inverse transforms.</li>
+<li>Usually, in <b>homogeneous space before the divide</b>, where the planes are the simple −x + lw = 0, x − rw = 0 and so on.</li>
+</ul>
+<p>Clipping a segment from a to b against a plane n · p + D = 0 (a line in 2D or a hyperplane in 4D) is a sign test on both ends. If they differ, the intersection is at t = (n · a + D)/(n · (a − b)). Industrial-strength clippers are covered in Blinn's <i>A Trip Down the Graphics Pipeline</i>.</p>
+
+<h2 id="c8-z-s">From 2D drawing to the z-buffer</h2>
+<p class="sub">The painter's algorithm fails; a per-pixel depth test always works.</p>
+<p>The simplest pipeline does nothing at the vertex and fragment stages and just overwrites pixels. That's the classic 2D API for user interfaces and plots. A <b>minimal 3D pipeline</b> adds one matrix multiply per vertex (modelling × camera × projection × viewport). But then nearer objects only cover farther ones if they're drawn later. Sorting back to front is the <b>painter's algorithm</b>. It's valid but fails for triangles that intersect, and for <b>occlusion cycles</b> where three triangles each overlap the next, and sorting large scenes is slow and disrupts data flow.</p>
+<p>The <b>z-buffer</b> instead stores a depth per pixel, initialised to the far plane. A fragment's depth is just another interpolated attribute. In the blending stage, a fragment nearer than the stored depth overwrites colour and depth; otherwise it's discarded. The result is independent of drawing order (except for exact ties). It solves visibility only where it's needed, at pixel samples, which is why it dominates in hardware and in software (Pixar's film renderer is a z-buffer variant).</p>
+<p><b>Precision.</b> Depths are stored as b-bit integers, giving B = 2<sup>b</sup> bins of size Δz = (f − n)/B in post-perspective depth. Since z′ = n + f − fn/z<sub>w</sub>, the equivalent world-space bin is roughly z<sub>w</sub>²Δz/(fn). The largest, at the far plane, is about fΔz/n. So n = 0 is disastrous (infinitely large bins), and n should be as large and f as small as the scene allows. The non-uniformity can even help when distant geometry is coarser anyway.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Visibility"><button class="btn" data-zv="0" aria-pressed="false">Painter: no depth test</button><button class="btn" data-zv="1" aria-pressed="true">z-buffer</button><button class="btn" data-zv="2" aria-pressed="false">Show depth buffer</button></div>
+<div class="grp-b" role="group" aria-label="Draw order"><button class="btn" data-zo="0" aria-pressed="true">Draw A, B, C</button><button class="btn" data-zo="1" aria-pressed="false">Draw C, B, A</button></div></div>
+<canvas id="c8-zb" class="rtcv" width="640" height="260" data-appearance="pixelated" aria-label="A software rasteriser drawing three triangles that cyclically overlap, plus one that pierces another, with or without a z-buffer and in either drawing order"></canvas>
+<p class="log" id="c8-zlog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Painter versus z-buffer (my own software rasteriser at 160 × 65 pixels). The three bars on the left form an occlusion cycle, and the pair on the right intersect, so no back-to-front order exists for either group. Without a depth test, whatever is drawn last wins and the image changes with the order; with the z-buffer both orders give the same, correct picture.</figcaption>
+</figure>
+
+<h2 id="c8-shade-s">Shading: per vertex, per fragment, and textures</h2>
+<p class="sub">Where you evaluate lighting decides what detail survives.</p>
+<p><b>Per-vertex (Gouraud) shading.</b> The application supplies vertex normals and the lights. The vertex stage evaluates Chapter 4's lighting equation at each vertex, and the rasteriser interpolates the resulting colours. Shade in world or eye space: angles must be measured in an orthonormal space, and non-uniform modelling scales or the perspective projection don't preserve them. Eye space has the camera conveniently at the origin. The drawback is that nothing smaller than a triangle can appear. A room floor of two triangles lit from the middle is shaded only at its corners, so the centre comes out too dark, and specular highlights need finely tessellated surfaces.</p>
+<p><b>Per-fragment shading</b> (confusingly also called <b>Phong shading</b>, unrelated to the Phong lighting model) interpolates the geometry instead, such as the eye-space normal and position, and evaluates lighting for every fragment. <b>Texture mapping</b> slots in here: when shading reads, say, the diffuse colour, it looks it up from an image at interpolated <b>texture coordinates</b>, usually just another vertex attribute (Chapter 11).</p>
+<p><b>Shading frequency</b> ties it together. Slowly varying effects like diffuse light on curved surfaces can be computed sparsely and interpolated. Sharp highlights and fine textures need at least one shading sample per pixel. Games, with triangles covering many pixels, shade per fragment. RenderMan instead <b>dices</b> surfaces into pixel-sized <b>micropolygons</b> and shades per vertex, reaching high frequency that way.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Shading frequency"><button class="btn" data-sf="0" aria-pressed="false">Flat (per triangle)</button><button class="btn" data-sf="1" aria-pressed="true">Per vertex (Gouraud)</button><button class="btn" data-sf="2" aria-pressed="false">Per fragment</button></div>
+<label>Tessellation <input type="range" id="c8-tess" min="4" max="32" value="8"> <output id="c8-tessv">8 × 4</output></label><label>Shininess <input type="range" id="c8-shin" min="5" max="300" value="80"> <output id="c8-shinv">80</output></label><label><input type="checkbox" id="c8-wire"> Edges</label></div>
+<canvas id="c8-sph" class="rtcv" width="640" height="280" aria-label="A tessellated sphere drawn by a software rasteriser with flat, per-vertex or per-fragment Blinn-Phong shading"></canvas>
+<p class="log" id="c8-slog" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> Same triangles, three shading frequencies (my own software rasteriser with a z-buffer). With coarse tessellation, per-vertex shading smears or loses the highlight, which can only appear where a vertex happens to catch it; per-fragment shading keeps it round and sharp. Raise the tessellation and the gap closes, which is the micropolygon strategy.</figcaption>
+</figure>
+
+<h2 id="c8-aa-s">Antialiasing and culling</h2>
+<p class="sub">Partial coverage smooths edges; skipping invisible geometry saves time.</p>
+<p>All-or-nothing coverage produces jaggies: the fragments of standard (aliased) rasterisation are exactly the pixels a one-ray-per-pixel ray tracer would assign. The remedy is to let pixels be <b>partly covered</b> (Crow, 1978), for example setting each to the average colour over its square, a <b>box filter</b>, which treats a line as a thin rectangle. Better filters exist, but the box suffices for most uses. The easy implementation is <b>supersampling</b>: render at higher resolution and average. A 1.2-pixel line in a 256² image becomes a 4.8-pixel line in a 1024² image, then averaged over 4 × 4 blocks. Supersampling is expensive, and jaggies come mostly from primitive edges rather than shading. So systems sample <b>visibility</b> more finely than <b>shading</b>: RenderMan rasterises at high resolution and interpolates colours cheaply, while hardware uses <b>multisample antialiasing</b>, one colour per fragment plus a coverage mask and several depths. Antialiasing isn't always better; some screen fonts are deliberately crisp.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Samples per pixel <input type="range" id="c8-ss" min="1" max="6" value="4"> <output id="c8-ssv">4 × 4</output></label><label>Line angle <input type="range" id="c8-la" min="0" max="80" value="18"> <output id="c8-lav">18°</output></label></div>
+<canvas id="c8-aa" class="rtcv" width="640" height="200" data-appearance="pixelated" aria-label="A thin line and a triangle edge rendered at 24 by 15 pixels, without antialiasing on the left and with box-filtered supersampling on the right, magnified so the pixels are visible"></canvas>
+<p class="log" id="c8-alog" aria-live="polite"></p>
+<figcaption><b>Figure 6.</b> Supersampling approximates the box filter. Each pixel tests n × n sub-sample positions for coverage and averages them. One sample per pixel is the aliased staircase; 4 × 4 already gives smooth, partially covered edge pixels.</figcaption>
+</figure>
+
+<p>Object order's single pass over everything is wasteful when most of a huge scene can't be seen, so pipelines <b>cull</b>:</p>
+<ul>
+<li><b>View-volume (frustum) culling</b> drops geometry outside the view. It's most effective with a bounding volume per object. A sphere of radius r around a thousand triangles is entirely outside a clipping plane if its centre's signed distance (c − a) · n/‖n‖ exceeds r. The test is conservative, and works hierarchically with Chapter 12's structures.</li>
+<li><b>Occlusion culling</b> drops geometry hidden behind nearer objects (see Akenine-Möller et al.).</li>
+<li><b>Backface culling</b> drops triangles facing away from the eye on closed models with outward normals, since front faces will always cover them.</li>
+</ul>
+<p>Non-triangle polygons are usually split into triangles. Scene graphs and matrix stacks wait for Chapter 12.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Pipeline: vertex processing → rasterisation (fragments with interpolated attributes) → fragment processing → blending.</li>
+<li>Midpoint lines: one pixel per column, step up when f(x + 1, y + ½) &lt; 0, updated incrementally.</li>
+<li>Triangles: loop over the bounding box, compute barycentrics from edge functions, draw when all are &gt; 0, and give shared-edge pixels to one triangle using an off-screen point.</li>
+<li>Clip before the divide so geometry behind the eye can't wrap around. The z-buffer beats painter's sorting, and bigger n with smaller f means better depth precision.</li>
+<li>Shade per vertex (Gouraud) for slowly varying effects, per fragment for highlights and textures. Supersample or multisample to antialias; cull what can't be seen.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../signal-processing/">Chapter 9: Signal processing</a>: convolution, filters, sampling and why aliasing happens.</p>
+<footer class="chapter-source">A standalone summary of Chapter 8 of <i>Fundamentals of Computer Graphics</i>, 4th edition, by Steve Marschner and Peter Shirley, written in new words with redrawn diagrams. All rasterisers in the figures are my own small JavaScript implementations.</footer>

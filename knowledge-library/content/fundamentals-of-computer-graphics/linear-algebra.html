@@ -1,0 +1,111 @@
+<header class="reading-title">
+<p class="kick">Core rendering · Chapter 5 of 26</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 5</span>Linear algebra</h1>
+<p class="lead">Matrices that transform points and vectors are the most universal tool in a graphics program. Before using them as transformations (Chapter 6), this chapter reviews linear algebra geometrically, for the small 2D and 3D cases graphics actually needs. A <b>determinant</b> is a signed area or volume. Matrix multiplication is dot products of rows with columns. An <b>inverse</b> is the adjoint over the determinant, and <b>Cramer's rule</b> solves small linear systems. Symmetric matrices split into rotations and scalings (<b>eigen-decomposition</b>), and every matrix does in the <b>singular value decomposition</b> (SVD).</p>
+<p class="meta">About 9 minutes to read · 5 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-det" role="img" aria-label="Three facts about the 2D determinant drawn as parallelograms: the determinant of a and b is the signed area of the parallelogram they span; scaling one side by k scales the area by k; shearing one side along the other leaves the area unchanged"></svg></div>
+<figcaption><b>Figure 1.</b> The determinant as signed area. |ab| is the area of the parallelogram on a and b, positive when b is counterclockwise from a. Scaling a side scales it; shearing one side along the other doesn't change it. Those two rules, plus additivity, are enough to derive the formula x<sub>a</sub>y<sub>b</sub> − y<sub>a</sub>x<sub>b</sub>.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c5-det-s">Determinants</a>
+<a href="#c5-mat-s">Matrices and their arithmetic</a>
+<a href="#c5-comp-s">Computing determinants, inverses and solutions</a>
+<a href="#c5-eig-s">Eigenvalues and diagonalisation</a>
+<a href="#c5-svd-s">Singular value decomposition</a>
+</nav>
+
+<h2 id="c5-det-s">Determinants: signed area and volume</h2>
+<p class="sub">Another way to multiply vectors.</p>
+<p>Rather than starting from equation solving, the book treats a determinant as a <b>product of vectors</b>. For 2D vectors, |ab| is the area of the parallelogram they span. It's <b>signed</b>: positive when a and b are right-handed (turning a counterclockwise through the smaller angle reaches b) and negative otherwise, so |ab| = −|ba|. For three 3D vectors, |abc| is the signed volume of the parallelepiped, a sheared box. Three geometric rules pin it down:</p>
+<ul>
+<li><b>Scaling</b> one side scales the area: |(ka)b| = k|ab|.</li>
+<li><b>Shearing</b> one side along the other leaves it unchanged: |(a + kb)b| = |ab|.</li>
+<li><b>Additivity</b>: |a(b + c)| = |ab| + |ac|, since one parallelogram can slide over to join the other.</li>
+</ul>
+<p>Expanding a and b in Cartesian coordinates, and using |vv| = 0, |xy| = 1 and |yx| = −1, gives |ab| = x<sub>a</sub>y<sub>b</sub> − y<sub>a</sub>x<sub>b</sub>. The 3D expansion has six terms and gets uglier with each dimension. Determinants also appear when writing one vector as a combination of two others. If c = a<sub>c</sub>a + b<sub>c</sub>b, shearing shows |(b<sub>c</sub>b)a| = |ca|, so b<sub>c</sub> = |ca|/|ba| and a<sub>c</sub> = |bc|/|ba|. That's Cramer's rule in 2D, derived from pictures.</p>
+
+<h2 id="c5-mat-s">Matrices and their arithmetic</h2>
+<p class="sub">Rows times columns, so that transforms compose.</p>
+<p>A matrix is an array of numbers with arithmetic rules. Scaling and addition work element by element. The <b>product</b> AB has element p<sub>ij</sub> = Σ<sub>k</sub> a<sub>ik</sub>b<sub>kj</sub>, a row of A dotted with a column of B, and requires A's column count to equal B's row count. It's associative and distributive but generally <b>not commutative</b> (AB ≠ BA), and AB = AC doesn't imply B = C. The rule is engineered so that M₂(M₁a) = (M₂M₁)a: one composite matrix can then transform many vectors. That's why the element-wise product, though perfectly valid, isn't the useful one.</p>
+<p>The <b>identity</b> I (ones on the diagonal) plays the role of 1. The <b>inverse</b> A⁻¹ satisfies AA⁻¹ = A⁻¹A = I. For example, the inverse of [[1, 2], [3, 4]] is [[−2, 1], [1.5, −0.5]]. The <b>transpose</b> Aᵀ swaps rows and columns. Both reverse order over products: (AB)⁻¹ = B⁻¹A⁻¹ and (AB)ᵀ = BᵀAᵀ. A square matrix's determinant is the determinant of its columns, with |AB| = |A||B|, |A⁻¹| = 1/|A| and |Aᵀ| = |A|.</p>
+<p><b>Vectors as matrices.</b> Graphics now mostly uses <b>column vectors multiplied on the right</b> (Ax). Older books and systems use row vectors on the left, which just means transposing every matrix. The dot product is aᵀb, a 1 × 1 matrix. The <b>outer product</b> abᵀ is the matrix of all pairwise products. A product can be read several ways, and each can unlock geometric insight:</p>
+<ul>
+<li>y = Ax is the dot products of x with each <b>row</b> of A.</li>
+<li>Equally, it's the <b>columns</b> of A weighted by x's entries.</li>
+<li>AB is A applied to each column of B, or each row of A times B.</li>
+<li>AB is also a sum of outer products of A's columns with B's rows.</li>
+</ul>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-mult" role="img" aria-label="Two readings of a matrix times a vector. Row view: each output entry is the dot product of a row of A with x. Column view: the output is the sum of the columns of A weighted by the entries of x, drawn as arrows added head to tail"></svg></div>
+<figcaption><b>Figure 2.</b> Two readings of y = Ax, with A = [[2, −1], [1, 1]] and x = (1, 2). Row view: y₁ = (2, −1)·(1, 2) = 0 and y₂ = (1, 1)·(1, 2) = 3. Column view: y = 1 × (2, 1) + 2 × (−1, 1) = (0, 3). The column view says the matrix's columns are where the basis vectors land.</figcaption>
+</figure>
+
+<p><b>Special matrices.</b></p>
+<ul>
+<li><b>Diagonal</b>: non-zero entries only on the diagonal.</li>
+<li><b>Symmetric</b>: equal to its own transpose.</li>
+<li><b>Orthogonal</b>: columns (and therefore rows) form an orthonormal set. The name is unfortunate, since "orthonormal" would fit better. Orthogonal matrices have determinant ±1 and are their own inverse's transpose, RᵀR = RRᵀ = I, because the entries of RᵀR are dot products of orthonormal columns.</li>
+</ul>
+<p>So diag(8, 2, 9) is diagonal and symmetric but not orthogonal (its columns aren't unit length), and the cyclic permutation [[0, 1, 0], [0, 0, 1], [1, 0, 0]] is orthogonal but neither diagonal nor symmetric.</p>
+
+<h2 id="c5-comp-s">Computing determinants, inverses and solutions</h2>
+<p class="sub">Cofactor expansion, the adjoint, and Cramer's rule: fine at graphics sizes.</p>
+<p>A 2D determinant |(a, b) (A, B)| = aB − Ab is unchanged by transposing. So every parallelogram has a differently shaped "sibling" with the same area: (3, 1) and (2, 4) span area 10, and so do (3, 2) and (1, 4). The 3D determinant reads geometrically too. The plane through three points is the set of (x, y, z) for which the vectors from each point to (x, y, z) span zero volume.</p>
+<p>The bookkeeping is handled by <b>Laplace (cofactor) expansion</b>. The cofactor of an element is the determinant left after deleting its row and column, with a sign from a +/− checkerboard. The determinant is the sum, along any row or column, of elements times their cofactors, applied recursively. For example, |[[0, 1, 2], [3, 4, 5], [6, 7, 8]]| = 0(32 − 35) − 1(24 − 30) + 2(21 − 24) = 0. The columns are linearly dependent (row 1 + row 3 = 2 × row 2), so the parallelepiped is flat.</p>
+<p><b>Inverses</b>: A⁻¹ = adj(A)/|A|, where the <b>adjoint</b> is the transpose of the matrix of cofactors. It works because multiplying a row of A by its own cofactors gives |A|, while multiplying it by another row's cofactors computes the determinant of a matrix with two equal rows, which is zero. That's hopeless for big matrices but fine for 3 × 3 and 4 × 4. The book's example inverts [[1, 1, 2], [1, 3, 4], [0, 2, 5]] (determinant 6) to (1/6)[[7, −1, −2], [−5, 5, −2], [2, −2, 2]].</p>
+<p><b>Linear systems</b> Ax = b with n ≤ 4 are common in graphics, and <b>Cramer's rule</b> suits them. Each unknown is a ratio of determinants: |A| in the denominator, and in the numerator |A| with that unknown's column replaced by b. If |A| = 0, A is <b>singular</b> and there's no unique solution.</p>
+
+<figure class="panel">
+<div class="ctl"><label>b₁ <input type="range" id="c5-b1" min="-10" max="10" value="4"> <output id="c5-b1v">4</output></label><label>b₂ <input type="range" id="c5-b2" min="-10" max="10" value="-1"> <output id="c5-b2v">−1</output></label><label>b₃ <input type="range" id="c5-b3" min="-10" max="10" value="1"> <output id="c5-b3v">1</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-cramer" role="img" aria-label="Cramer's rule for the system 3x plus 7y plus 2z equals b1, 2x minus 4y minus 3z equals b2, 5x plus 2y plus z equals b3: the coefficient matrix and its determinant, the three matrices with one column replaced by b, their determinants, and the resulting x, y and z"></svg></div>
+<p class="log" id="c5-clog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Cramer's rule on the book's example system (the default right-hand side is (4, −1, 1)). Each unknown replaces its own column with b; the highlighted column shows which. The log checks the answer by multiplying back.</figcaption>
+</figure>
+
+<h2 id="c5-eig-s">Eigenvalues and diagonalisation</h2>
+<p class="sub">Directions a matrix only stretches.</p>
+<p>An <b>eigenvector</b> a of a square matrix A keeps its direction: Aa = λa, with <b>eigenvalue</b> λ as the stretch factor. Rewriting this as (A − λI)a = 0 means A − λI must be singular, so |A − λI| = 0. For 2 × 2 that's the quadratic λ² − (a₁₁ + a₂₂)λ + (a₁₁a₂₂ − a₁₂a₂₁) = 0, with two roots that may be repeated or complex. An n × n matrix gives a degree-n polynomial. Polynomials above degree 4 have no general closed-form roots, so only matrices up to 4 × 4 can be solved analytically; larger ones need numerical methods.</p>
+<p><b>Symmetric</b> matrices are the friendly case. Their eigenvalues are real, eigenvectors for distinct eigenvalues are orthogonal, and they diagonalise as A = QDQᵀ, with the eigenvectors in the orthogonal Q and the eigenvalues on the diagonal of D. For example, A = [[2, 1], [1, 1]] has λ² − 3λ + 1 = 0, so λ = (3 ± √5)/2 ≈ 2.618 and 0.382, with unit eigenvectors ≈ (0.851, 0.526) and (−0.526, 0.851). Geometrically, it stretches by 2.618 and 0.382 along two perpendicular axes.</p>
+
+<figure class="panel">
+<div class="ctl"><label>a₁₁ <input type="range" id="c5-m11" min="-30" max="30" value="20"> <output id="c5-m11v">2.0</output></label><label>a₁₂ <input type="range" id="c5-m12" min="-30" max="30" value="10"> <output id="c5-m12v">1.0</output></label><label>a₂₁ <input type="range" id="c5-m21" min="-30" max="30" value="10"> <output id="c5-m21v">1.0</output></label><label>a₂₂ <input type="range" id="c5-m22" min="-30" max="30" value="10"> <output id="c5-m22v">1.0</output></label>
+<div class="grp-b" role="group" aria-label="Presets"><button class="btn" data-pre="0" aria-pressed="false">Symmetric [[2,1],[1,1]]</button><button class="btn" data-pre="1" aria-pressed="false">Shear [[1,1],[0,1]]</button><button class="btn" data-pre="2" aria-pressed="false">Rotate 45°</button><button class="btn" data-pre="3" aria-pressed="false">Singular</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-play" role="img" aria-label="A 2 by 2 matrix applied to the unit square and the unit circle: the square becomes a parallelogram whose signed area is the determinant, the circle becomes an ellipse whose semi-axes are the singular values, and real eigenvector directions are drawn as lines that the matrix only stretches"></svg></div>
+<p class="log" id="c5-plog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> A 2 × 2 matrix, seen geometrically. The unit square (dashed) maps to the orange parallelogram, whose signed area is the determinant. The unit circle maps to an ellipse whose half-axes are the singular values σ₁ and σ₂. Blue lines are real eigenvector directions, which the matrix only stretches; a rotation has none. Drag a₂₁ away from a₁₂ to break symmetry and watch the eigenvectors stop being perpendicular.</figcaption>
+</figure>
+
+<h2 id="c5-svd-s">Singular value decomposition</h2>
+<p class="sub">Rotate, scale along axes, rotate: every matrix does just that.</p>
+<p>Most graphics matrices aren't symmetric, and non-symmetric eigen-decomposition is awkward, often involving complex numbers. The <b>SVD</b> generalises the symmetric case to any matrix, even a non-square one: A = USVᵀ, where U and V are orthogonal (but no longer the same matrix) and S is diagonal with the non-negative <b>singular values</b>. For symmetric A with non-negative eigenvalues, the SVD and the eigen-decomposition coincide. One way to compute it, though not how robust libraries do it: M = AAᵀ is symmetric, and AAᵀ = US²Uᵀ. So the singular values are the <b>square roots of the eigenvalues of AAᵀ</b>, U holds its eigenvectors, and V comes from AᵀA, or from V = (S⁻¹UᵀA)ᵀ.</p>
+<p>The book's example is the shear A = [[1, 1], [0, 1]]. Its AAᵀ is exactly the symmetric matrix above, so σ = √2.618 ≈ 1.618 and √0.382 ≈ 0.618 (the golden ratio and its reciprocal). That resolves a common confusion: eigenvalues and singular values coincide only for symmetric matrices with non-negative eigenvalues. When someone says one is the square of the other, they're talking about two different matrices, A and AAᵀ.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-svd" role="img" aria-label="The SVD of the shear matrix shown as three steps acting on a unit circle with a marked point: V transpose rotates it, S stretches it along the axes by 1.618 and 0.618, and U rotates the result, which equals applying the shear directly"></svg></div>
+<figcaption><b>Figure 5.</b> A shear is secretly rotate–stretch–rotate. Reading A = USVᵀ right to left: Vᵀ rotates, S scales x by 1.618 and y by 0.618, then U rotates again. The final ellipse is exactly the sheared circle in the last panel. Chapter 6 uses this to take apart any transform.</figcaption>
+</figure>
+
+<p>The notes credit Hausner's <i>A Vector Space Approach to Geometry</i> for determinants as volumes, Farin and Hansford for the geometric Cramer's rule, Strang for eigenvalues and singular values, and Salomon for the shear's SVD.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>A determinant is a signed area (2D) or volume (3D). It's zero exactly when the vectors are dependent, i.e. the matrix is singular.</li>
+<li>Matrix products are rows dotted with columns, defined so transforms compose: M₂(M₁a) = (M₂M₁)a. They don't commute, and inverses and transposes reverse order.</li>
+<li>Columns of A are where the basis vectors go; Ax is a weighted sum of columns. Orthogonal matrices satisfy RᵀR = I.</li>
+<li>Small inverses: adjoint (transposed cofactors) over |A|. Small systems: Cramer's rule, one determinant ratio per unknown.</li>
+<li>Eigenvectors are only stretched (Av = λv). Symmetric A = QDQᵀ; any A = USVᵀ, with singular values the square roots of AAᵀ's eigenvalues.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../transformation-matrices/">Chapter 6: Transformation matrices</a>: scale, shear, rotate, reflect, translate, and homogeneous coordinates.</p>
+<footer class="chapter-source">A standalone summary of Chapter 5 of <i>Fundamentals of Computer Graphics</i>, 4th edition, by Steve Marschner and Peter Shirley, written in new words with redrawn diagrams. All numerical examples are recomputed live or checked.</footer>

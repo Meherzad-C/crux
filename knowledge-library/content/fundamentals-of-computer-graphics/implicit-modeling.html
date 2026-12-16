@@ -1,0 +1,138 @@
+<header class="reading-title">
+<p class="kick">Advanced techniques · Chapter 22 of 26 (by Brian Wyvill)</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 22</span>Implicit modeling</h1>
+<p class="lead">An implicit model defines a shape as a level set of a scalar field: the points where f(p) equals some iso-value. Finding the surface takes searching, but much else becomes easy: blending, the set operations of constructive solid geometry (CSG), composition with other functions, warping, and inside/outside tests. The chapter surveys the family (skeletal primitives, distance fields and R-functions, level sets, variational and convolution surfaces). It then builds <b>skeletal implicit models</b> in detail: fall-off filters, rendering by ray tracing or <b>polygonization</b>, blends, CSG, warps, precise contact, the <b>BlobTree</b>, and sketch-based modelling.</p>
+<p class="meta">About 11 minutes to read · 4 figures, 4 interactive (1 live shader)</p>
+</header>
+
+<figure class="plate glfig">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Warps"><button class="btn" data-wp="0" aria-pressed="false">Blend only</button><button class="btn" data-wp="1" aria-pressed="false">Twist</button><button class="btn" data-wp="2" aria-pressed="false">Twist + taper</button><button class="btn" data-wp="3" aria-pressed="true">Twist + taper + bend</button></div><label>Strength <input type="range" id="c22-amt" min="0" max="100" value="70"> <output id="c22-amtv">0.70</output></label></div>
+<canvas id="c22-warp" data-shader-aspect="2" aria-label="Live shader: three blended implicit cylinders, ray traced, with Barr twist, taper and bend warps applied to space before the field is evaluated; drag to turn the model"></canvas>
+<textarea class="glsrc" id="c22-warp-src" spellcheck="false" aria-label="Editable GLSL source for the warped implicit cylinders"></textarea>
+<p class="glerr" id="c22-warp-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 1.</b> Three line-segment primitives with the Wyvill fall-off, summed so they blend, then warped. Each warp moves the <i>query point</i>, so the field at p is the original field at w(p), and the shape deforms in the opposite sense. Twist rotates about the axis by an angle proportional to height, taper scales the cross-section with height, and bend curves the axis. The model is ray traced directly: march to a sign change, refine by bisection, take normals from central differences. Move the pointer to turn it.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c22-fn-s">Fields, skeletons and fall-off filters</a>
+<a href="#c22-fam-s">The wider family</a>
+<a href="#c22-poly-s">Rendering and polygonization</a>
+<a href="#c22-bl-s">Blending and CSG</a>
+<a href="#c22-wp-s">Warps, contact and the BlobTree</a>
+</nav>
+
+<h2 id="c22-fn-s">Fields, skeletons and fall-off filters</h2>
+<p class="sub">Distance to a skeleton, passed through a fall-off filter, summed over primitives.</p>
+<p>A circle can be written implicitly as f(x, y) = x² + y² − r² = 0: negative inside, positive outside, zero on the curve. In 3D, the same idea gives a <b>scalar field</b> whose contour at a chosen value is a closed surface. Finding the points that satisfy the equation means searching space, which is why parametric methods came first. Still, implicit methods have a long history:</p>
+<ul>
+<li>Ricci (1973), who also introduced CSG;</li>
+<li>Blinn's <b>Blobby molecules</b> (contours of electron density), and his "Blobby Man" (1980), the first rendering of a non-algebraic implicit model;</li>
+<li>Nishimura's <b>Metaballs</b> and Wyvill's <b>Soft Objects</b> (both mid-1980s).</li>
+</ul>
+<p>A skeletal primitive's field is f<sub>i</sub>(p) = g<sub>i</sub>(d<sub>i</sub>(p)): the distance d from p to a <b>skeleton</b> (a point, line, polygon and so on), passed through a <b>fall-off filter</b> g. Think of a star warming space. g is 1 on the skeleton and decays with distance, and the surface is where the field equals an iso-value between 0 and 1. The classic filters, with r the radius of influence:</p>
+<ul>
+<li><b>Blinn</b>: a Gaussian, e<sup>−kd²</sup>, which never reaches zero;</li>
+<li><b>Metaballs</b>: piecewise quadratic, zero beyond r;</li>
+<li><b>Soft objects</b>: 1 − (4/9)(d/r)⁶ + (17/9)(d/r)⁴ − (22/9)(d/r)²;</li>
+<li><b>Wyvill</b>: (1 − d²/r²)³.</li>
+</ul>
+<p>Summing primitives, f = Σ f<sub>i</sub>, is the simplest and most efficient <b>blend</b>: as two primitives approach, their surfaces bulge towards each other and merge. The filters "blur" the primitives together, much as image filters do. With finite support, distant primitives contribute exactly zero and can be skipped.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Fall-off filter"><button class="btn" data-ff="0" aria-pressed="false">Blinn (Gaussian)</button><button class="btn" data-ff="1" aria-pressed="false">Metaball</button><button class="btn" data-ff="2" aria-pressed="false">Soft objects</button><button class="btn" data-ff="3" aria-pressed="true">Wyvill</button></div><label>Separation <input type="range" id="c22-sep" min="20" max="200" value="110"> <output id="c22-sepv">1.10</output></label><label>Iso-value <input type="range" id="c22-iso" min="10" max="90" value="50"> <output id="c22-isov">0.50</output></label></div>
+<canvas id="c22-fall" class="rtcv" width="640" height="300" aria-label="On the left a plot of the chosen fall-off filter against distance; on the right the summed field of two point primitives shaded in grey with the iso-contour in orange"></canvas>
+<p class="log" id="c22-flog"></p>
+<figcaption><b>Figure 2.</b> Fall-off filters and summation blending. Left: the filter's profile g(d) for radius of influence 1. Right: the summed field of two point primitives (grey, brighter for higher values) and its iso-contour (orange). Bring the points together and the contours bulge, form a neck, then fuse. The filters differ in how soon that happens and in how smooth the waist is. The Gaussian's field never reaches zero, so every primitive affects every point.</figcaption>
+</figure>
+
+<p>Continuity matters for shading. The field's gradient, ∇f = (∂f/∂x, ∂f/∂y, ∂f/∂z), normalised, gives the surface normal. It points outwards for the circle, but inwards for fields that are high inside, so its sign must be flipped there. If all three partial derivatives are continuous, the field is C¹, and the normal varies smoothly. A raw distance field isn't C¹ on its skeleton, but a suitable fall-off fixes that. Combining C¹ fields doesn't guarantee a C¹ result: min and max make sharp CSG creases. Sometimes creases are exactly what's wanted, as on a cube's edges, and then the operator itself must introduce the discontinuity.</p>
+
+<h2 id="c22-fam-s">The wider family</h2>
+<p class="sub">Distance fields, R-functions, level sets, variational and convolution surfaces.</p>
+<ul>
+<li><b>Distance fields</b>: F(T, p) is the distance from p to an object T (a point, curve, surface or solid), and is zero on T. Procedural modelling with them began with Ricci.</li>
+<li><b>R-functions</b> (Rvachev) have a sign that changes only when an argument's sign changes. They give a rigorous framework for Boolean composition, with C<sup>n</sup> CSG operators. Adding an offset turns them into blends (Pasko et al.). The HyperFun system describes such <b>F-reps</b> in a C-like language.</li>
+<li><b>Level sets</b> store the field on a regular or adaptive grid and evolve it with curvature-dependent speeds (Osher and Sethian). Interactive modellers exist. A grid unifies many representations, but needs a reconstruction filter (Chapter 9), which trades speed against smoothness. Grid size limits fine detail, and smoothing filters can't make sharp edges. Schmidt et al. use grids as caches for BlobTree nodes: trilinear interpolation for values, and slower triquadratic interpolation for gradients, because the eye notices normal errors more.</li>
+<li><b>Variational implicit surfaces</b> interpolate or approximate scattered points with weighted sums of radial basis functions. The C² thin-plate spline, which minimises curvature, is the usual choice. The results are smooth and free of self-intersections, but they have no creases (except with anisotropic bases) and are hard to control. Compactly supported bases cut the cost but bring stray extra contours.</li>
+<li><b>Convolution surfaces</b> (Bloomenthal and Shoemake) integrate a kernel along a whole skeleton: points, lines, arcs, triangles and polygons, later volumes. Joining skeletons then produces no bulges: the surface is a constant offset around convex parts and a fillet in concave ones. A hand can be built from 14 such primitives. Blinn's molecules are the point-skeleton special case.</li>
+</ul>
+<p>To evaluate a skeletal primitive, a renderer needs the distance to its skeleton (and ideally the gradient) at many points. For a line segment AB, project P onto AB, clamp to the segment, and measure; the clamped ends give hemispherical caps. Different radii at the two ends give cones. Triangles can be offset using edge cylinders plus the distance to the plane. Disks, tori, cones and rounded boxes follow similar recipes.</p>
+
+<h2 id="c22-poly-s">Rendering and polygonization</h2>
+<p class="sub">Ray trace for quality; for speed, follow the surface through a lattice of cubes.</p>
+<p>A parametric surface can be drawn by stepping its parameters. An implicit one must be <b>found</b>. For final images, <b>ray tracing</b> the field directly gives excellent results (Kalra and Barr; Hart's sphere tracing). For interaction, the surface is converted to triangles, a process called <b>polygonization</b> or <b>surface tiling</b>. Approaches either partition space into cubes or work without partitioning (marching triangles, shrinkwrap). The original <b>space-partitioning</b> method (Wyvill et al., 1986), and its volume-visualisation sibling <b>marching cubes</b> (Lorensen and Cline, 1987), went like this.</p>
+<p>Evaluating every cell of a full lattice wastes effort on cells far from the surface, and storing them wastes memory. Instead, <b>numerical continuation</b> follows the surface:</p>
+<ol>
+<li>Start at a primitive and step along an axis until an edge has one vertex inside (f ≥ iso) and one outside. That edge's cube is the <b>seed</b>.</li>
+<li>Keep a FIFO queue of cubes. For each, check its six faces, and enqueue unvisited neighbours across any face that the surface crosses.</li>
+<li>Store vertices (and their field values) in a <b>hash table</b> keyed by lattice indices i, j, k. Bits from each index make the hash. Only cubes near the surface ever get stored.</li>
+<li>Start a search from <b>every</b> primitive, or disconnected pieces will be missed. Negative primitives need a cleverer seed search.</li>
+</ol>
+<p>Each cube is then triangulated from a table. The eight vertices' inside/outside bits form an index into 256 cases, and each case lists the edges to cut and the triangles to build. The crossing point on an edge can come from linear interpolation of the field values: fast, but it jitters in animation. A root finder such as regula falsi is better. Gradients for shading come from finite differences, with steps of about 0.01 of a cube side. A second hash table of edges avoids recomputing shared intersections and produces a connected mesh.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Cell size <input type="range" id="c22-cs" min="8" max="40" value="20"> <output id="c22-csv">20 px</output></label><label><input type="checkbox" id="c22-mid" checked> Resolve saddles with a centre sample</label><label><input type="checkbox" id="c22-all" checked> Seed from every primitive</label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c22-march" role="img" aria-label="A 2D version of surface-following polygonization: a lattice of square cells over a field made of point primitives, the cells visited by the continuation search shaded, the extracted contour segments drawn, and the exact contour dashed for comparison"></svg></div>
+<p class="log" id="c22-mlog"></p>
+<figcaption><b>Figure 3.</b> Continuation polygonization in 2D (marching squares). A seed cell is found by walking from a primitive. A queue then visits only cells whose edges change sign; they are shaded, and the rest are never evaluated. Each cell is replaced by segments from a 16-case table, with crossings found by linear interpolation; the exact contour is dashed. Turn off "seed from every primitive" and the isolated blob on the right is missed. Coarse cells miss thin necks entirely: an undersampling error no lookup table can fix. Saddle cells are ambiguous; a centre sample decides which way to join them.</figcaption>
+</figure>
+
+<p>Two problems remain. An <b>ambiguous</b> face, with diagonally opposite corners of the same sign, could be two separate sheets or one saddle; a sample at the face centre resolves it. <b>Undersampling</b> is different: features smaller than a cell can vanish, and no table can fix that without knowing the surface's curvature. Ambiguity disappears if each cube is split into <b>tetrahedra</b>, using a 16-entry table at the cost of about twice the triangles. Five or six tetrahedra per cube are possible. Six keeps the face diagonals consistent between neighbours and gives higher resolution. Uniform cells don't adapt to curvature. Bloomenthal's restricted octree does, with neighbouring cells allowed to differ by at most one level to avoid cracks, but it is slower and more complex in practice.</p>
+
+<h2 id="c22-bl-s">Blending and CSG</h2>
+<p class="sub">Ricci's super-elliptic blend runs from sum to union; min and max give exact Booleans.</p>
+<p>Ricci generalised the blend to (f<sub>A</sub><sup>n</sup> + f<sub>B</sub><sup>n</sup>)<sup>1/n</sup>. At n = 1 this is the ordinary sum. As n → ∞ it tends to max, the union, and as n → −∞ to min. It is associative, so it extends to n-ary nodes. Ricci's operators are <b>closed</b>: they produce a new field that can be combined again, so exact unions of arbitrarily complex volumes are trivial, a striking contrast with Boolean operations on boundary meshes. Pasko's blend, f<sub>A</sub> + f<sub>B</sub> + √(f<sub>A</sub>² + f<sub>B</sub>²), adjusted by a parameter α in [−1, 1], ranges from union to intersection, but it isn't associative.</p>
+<p>Implicit models are really <b>volumes</b>, so CSG fits naturally. For skeletal fields that are high inside, the operators are:</p>
+<ul>
+<li><b>union</b> = max;</li>
+<li><b>intersection</b> = min;</li>
+<li><b>difference</b> = min(f<sub>0</sub>, 2·iso − max of the others), which reflects the subtracted fields about the iso-value.</li>
+</ul>
+<p>These create the desired <b>creases</b> where the fields are equal. But the C¹ break also runs through the field away from the surface. Blending another primitive into a union then shows an unwanted shading crease. Smoother CSG operators (Pasko et al.; Barthe et al.) confine the discontinuity to the surface itself.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Operator"><button class="btn" data-bo="0" aria-pressed="true">Sum (blend)</button><button class="btn" data-bo="1" aria-pressed="false">Ricci blend</button><button class="btn" data-bo="2" aria-pressed="false">Union (max)</button><button class="btn" data-bo="3" aria-pressed="false">Intersection (min)</button><button class="btn" data-bo="4" aria-pressed="false">Difference A − B</button><button class="btn" data-bo="5" aria-pressed="false">Union, then blend a third</button></div><label>Ricci n <input type="range" id="c22-rn" min="10" max="120" value="30"> <output id="c22-rnv">3.0</output></label></div>
+<canvas id="c22-blend" class="rtcv" width="640" height="300" aria-label="Two overlapping implicit primitives combined by the chosen operator, shown as field contour bands with the surface contour highlighted; creases appear as kinks in the contours"></canvas>
+<p class="log" id="c22-blog"></p>
+<figcaption><b>Figure 4.</b> Operators on two overlapping primitives: a point (left) and a line segment (right). Thin lines are field contours, and orange is the surface. Sum blends smoothly with a bulge. Ricci's n slides from the sum (n = 1) towards the exact union. Max, min and the reflected difference give sharp Boolean results, and their contours keep a kink along the whole line where the two fields are equal, not just at the surface. The last option blends a third point into the union: where it meets that kink, the blended surface inherits an unwanted crease.</figcaption>
+</figure>
+
+<h2 id="c22-wp-s">Warps, contact and the BlobTree</h2>
+<p class="sub">Deform space, deform on contact, and organise it all as a tree.</p>
+<p>A <b>warp</b> w maps space to space, like Sederberg's analogy of objects embedded in flexible plastic. A warped primitive is f<sub>i</sub>(p) = g<sub>i</sub>(d<sub>i</sub>(w<sub>i</sub>(p))): to evaluate at P, warp it to Q and return f(Q), so a circle can become an ellipse. Normals can't be warped the same way (compare Chapter 13's instancing). Use finite differences, or the Jacobian for exact results. Barr's deformations, all easy to apply to implicit surfaces, are:</p>
+<ul>
+<li><b>twist</b> about z by θ(z): a rotation of (x, y) that varies with height;</li>
+<li><b>taper</b> along an axis: x and z scaled by a linear function s(y), though quadratic and cubic tapers are possible;</li>
+<li><b>bend</b> at rate k radians per unit length: the axis curves around a centre at distance 1/k.</li>
+</ul>
+<p>They can be nested.</p>
+<p><b>Precise contact modelling</b> (Gascuel, 1993) deforms colliding objects so that they share an exact, C¹ contact surface without interpenetrating. After a bounding-box test detects a likely collision, each object's field gets a deformation term s<sub>i</sub>:</p>
+<ul>
+<li>In the <b>interpenetration</b> region, s<sub>i</sub> compresses the object so both share the surface where each field equals the iso-value. The deeper the penetration, the greater the compression.</li>
+<li>In a surrounding <b>propagation</b> region of user-set width w<sub>i</sub>, s<sub>i</sub> follows a two-piece cubic in the distance r from the contact boundary (found by following the gradient). The bulge peaks at a user-controlled height M<sub>i</sub>, proportional to the deepest compression, and decays to zero. Its initial slope matches the field's directional derivative, keeping the join C¹.</li>
+</ul>
+<p>It's an approximation, but simple, like a sea anemone settling against a rock.</p>
+<p>The <b>BlobTree</b> (Wyvill, Galin and Guy, 1999) extends the CSG tree to include blends, Ricci blends, warps, affine transforms (making it a scene graph too), instancing, texturing, contact and animation. Primitives are the leaves. Evaluating a point is a recursive traversal:</p>
+<ul>
+<li>a primitive returns its field;</li>
+<li>a warp node evaluates its child at w(p);</li>
+<li>a blend adds its children's values;</li>
+<li>union takes the max, and intersection the min;</li>
+<li>difference takes min(f<sub>L</sub>, −f<sub>R</sub>) in the book's sketch.</li>
+</ul>
+<p>The chapter's spiral staircase combines cylinders, tori, tapered polygon offsets, CSG and instancing. N-ary nodes are more efficient than binary ones.</p>
+<p>Sketch-based modelling made implicit modelling interactive. Teddy inflated strokes into meshes. <b>ShapeShop</b> (Schmidt et al.) builds <b>implicit sweep surfaces</b> from 2D strokes and keeps the BlobTree hierarchy, so a few strokes, inflations and CSG differences yield complex models of any topology. Its speed comes partly from caching a grid of field values at each BlobTree node, interpolated instead of re-traversing unchanged subtrees.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>A surface is the set f(p) = iso. A skeletal primitive is g(distance to skeleton), and summing primitives blends them. Blinn, metaball, soft-object and Wyvill filters differ in support and smoothness.</li>
+<li>The normal is ±∇f/|∇f|. min and max make creases, both wanted and unwanted, because the C¹ break extends through the field.</li>
+<li>Render by direct ray tracing (root finding) or by continuation polygonization: seed cube, queue, hash table, 256-case table, regula falsi crossings. Face-centre samples or tetrahedra resolve ambiguity; undersampling remains.</li>
+<li>Ricci blend (f<sup>n</sup> + g<sup>n</sup>)<sup>1/n</sup> runs from sum (n = 1) to union (n → ∞). CSG is union = max, intersection = min, difference = min(f, 2·iso − g).</li>
+<li>Warps evaluate f(w(p)) (Barr's twist, taper and bend); PCM deforms on contact. The BlobTree is a CSG tree plus blends, warps and a scene graph, evaluated by recursive traversal.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../global-illumination/">Chapter 23: Global illumination</a>: solving the rendering equation with particle tracing and path tracing.</p>
+<footer class="chapter-source">A standalone summary of Chapter 22 (by Brian Wyvill) of <i>Fundamentals of Computer Graphics</i>, 4th edition, written in new words with redrawn diagrams. All fields, operators, the polygonizer and the ray tracer are my own code.</footer>

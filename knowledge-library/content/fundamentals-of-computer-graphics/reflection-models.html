@@ -1,0 +1,110 @@
+<header class="reading-title">
+<p class="kick">Advanced techniques · Chapter 24 of 26</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 24</span>Reflection models</h1>
+<p class="lead">The BRDF of Chapter 18 summarises how a surface reflects, and this chapter fills it in with models of real materials. It sorts materials by behaviour: smooth dielectrics and metals, rough surfaces, diffuse, translucent and layered. It lists what a practical model needs: energy conservation, reciprocity, a clean split between diffuse and specular, intuitive parameters, and easy Monte Carlo sampling. It then builds three models: <b>Schlick's Fresnel</b> approximation, the reciprocal <b>coupled</b> model for smooth polished surfaces, and the anisotropic <b>Ashikhmin–Shirley</b> model for rough layered ones, with its sampling recipe.</p>
+<p class="meta">About 9 minutes to read · 3 figures, 3 interactive (1 live shader)</p>
+</header>
+
+<figure class="plate glfig">
+<div class="ctl"><label>n<sub>u</sub> <input type="range" id="c24-nu" min="0" max="400" value="300"> <output id="c24-nuv">1000</output></label><label>n<sub>v</sub> <input type="range" id="c24-nv" min="0" max="400" value="100"> <output id="c24-nvv">10</output></label><label>Specular R<sub>s</sub> <input type="range" id="c24-rs" min="0" max="100" value="60"> <output id="c24-rsv">0.60</output></label><label>Diffuse R<sub>d</sub> <input type="range" id="c24-rd" min="0" max="100" value="20"> <output id="c24-rdv">0.20</output></label></div>
+<canvas id="c24-gl" data-shader-aspect="2" aria-label="Live shader: a sphere on a checkered floor shaded with the anisotropic Ashikhmin-Shirley BRDF, with separate roughness exponents along and across a brushing direction, lit by a light that follows the pointer"></canvas>
+<textarea class="glsrc" id="c24-gl-src" spellcheck="false" aria-label="Editable GLSL source for the anisotropic BRDF demo"></textarea>
+<p class="glerr" id="c24-gl-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 1.</b> The Ashikhmin–Shirley BRDF evaluated per pixel (my own GLSL). Its specular lobe has two exponents: n<sub>u</sub> along the sphere's horizontal "brushing" direction and n<sub>v</sub> across it. Unequal values stretch highlights like brushed metal; equal values give a round Phong-like spot; huge values approach a mirror. The diffuse term fades near grazing angles, where Fresnel reflection takes the energy. Move the pointer to move the key light.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c24-mat-s">Real-world materials</a>
+<a href="#c24-imp-s">What a reflection model needs</a>
+<a href="#c24-spec-s">Specular reflection and the coupled model</a>
+<a href="#c24-rough-s">The rough-layered (anisotropic Phong) model</a>
+<a href="#c24-faq-s">Practice</a>
+</nav>
+
+<h2 id="c24-mat-s">Real-world materials</h2>
+<p class="sub">Structure you can see is geometry; structure you can't see is the BRDF.</p>
+<p>Visible structure, such as carpet pile, belongs in the geometric model. Structure invisible at normal viewing distance that still sets the overall look, such as paper fibres, belongs in the material. The line is somewhat arbitrary but useful. The chapter's categories:</p>
+<ul>
+<li><b>Smooth dielectrics and metals.</b> Only two properties matter: how much light is reflected at each angle and wavelength (the <b>Fresnel</b> equations), and how fast light is absorbed inside (Beer's law, Chapter 13). The rest is transmitted. Metals absorb almost immediately, so only very thin metal films are transparent. Fresnel reflectance rises towards grazing angles: glass reflects about 5% head-on but most light at grazing incidence. Light bounces repeatedly inside a pane, though usually only one or two images are visible.</li>
+<li><b>Rough surfaces.</b> Slight roughness, too coarse for diffraction, acts like <b>microfacets</b> (Cook and Torrance) that spread the reflection: brushed steel, or the dull side of foil. Scratched glass blurs what it reflects and transmits; heavily scratched, it is called translucent rather than transparent.</li>
+<li><b>Diffuse</b> (matte) materials, such as stone, paper and raw wood, are roughly Lambertian, but grow somewhat specular at grazing angles, a subtle but realistic effect.</li>
+<li><b>Translucent</b> thin objects, such as leaves and paper, reflect and transmit diffusely. They can tint transmitted light the same way they tint reflected light, so the transmission coefficient should be the same in both directions.</li>
+<li><b>Layered</b> materials have a clear coat over a scattering substrate: plastics, varnished wood. The coat reflects specularly, following Fresnel. Light that enters scatters in the substrate and partly escapes, forming the diffuse part. Fresnel reflection traps more of it as the angle grows, so the diffuse term should vanish near grazing, not stay constant.</li>
+</ul>
+
+<h2 id="c24-imp-s">What a reflection model needs</h2>
+<p class="sub">Physics, clean structure, usable knobs, and a sampling distribution.</p>
+<p>Real BRDFs can't be derived from first principles. They are measured and fitted, or approximated empirically, which is still a research area. A good empirical model has these properties:</p>
+<ul>
+<li><b>Energy conservation</b>: R(k<sub>i</sub>) = ∫ ρ cos θ<sub>o</sub> dσ<sub>o</sub> ≤ 1 for every incoming direction.</li>
+<li><b>Reciprocity</b>: ρ(k<sub>i</sub>, k<sub>o</sub>) = ρ(k<sub>o</sub>, k<sub>i</sub>).</li>
+<li><b>A clear split between diffuse and specular</b>, since ideal specular components are delta functions that code must treat as special cases.</li>
+<li><b>Intuitive parameters</b>, the main reason Phong has lasted, since its constants map to colour and highlight size.</li>
+<li><b>Monte Carlo friendliness</b>: the estimate (1/N) Σ ρ L<sub>f</sub> cos θ/p converges for any p that is nonzero where the integrand is, but converges well only if p is shaped roughly like ρ cos θ. A Lambertian surface ideally uses p = cos θ/π (normalised so it integrates to 1), but the uniform 1/(2π) also works. Many densities are acceptable as long as p never gets too small where the integrand is large.</li>
+</ul>
+
+<h2 id="c24-spec-s">Specular reflection and the coupled model</h2>
+<p class="sub">Schlick's Fresnel curve, and a matte term that only gets what the coat lets through.</p>
+<p>For a metal, specify the normal-incidence reflectance R₀(λ), from data or by eye. <b>Schlick's approximation</b>, R(θ) = R₀ + (1 − R₀)(1 − cos θ)⁵, then follows Fresnel closely. For a dielectric, R₀ = ((n − 1)/(n + 1))², with n about 1.33 for water, 1.4–1.7 for glass and 2.4 for diamond. n can vary with wavelength when dispersion matters.</p>
+<p>Polished materials such as plastic or varnished wood are often given a linear mix, R<sub>d</sub>/π plus R<sub>s</sub> times a specular delta, with R<sub>d</sub> + R<sub>s</sub> ≤ 1 (Ward). A constant R<sub>s</sub> misses the key real-world behaviour: the specular-to-matte balance shifts with viewing angle. Damping the matte term by (1 − R<sub>f</sub>(θ)) captures that, but breaks reciprocity, since swapping θ and θ′ changes the value. That can make some rendering methods ill-defined.</p>
+<p>The <b>coupled model</b> (Shirley, Smits, Hu and Lafortune, 1997) keeps the physical Fresnel specular term R<sub>f</sub>(θ)ρ<sub>s</sub> and makes the matte term separable, and therefore reciprocal: k R<sub>m</sub> f(θ)f(θ′). Here R<sub>m</sub>(λ) is a matte reflectance in [0, 1], kept apart from k because that is easier to set by hand. Energy balance for R<sub>m</sub> = 1 forces f ∝ 1 − R<sub>f</sub>. Using Schlick's form gives a matte term proportional to [1 − (1 − cos θ)⁵][1 − (1 − cos θ′)⁵]. Requiring that it return exactly the light the coat transmits fixes the constant at k = 21(1 − R₀)/(20π). Figure 2 checks this numerically.</p>
+<p>The model reproduces what photographs of polished tiles show. From above, the specular reflection almost disappears; at low angles it dominates and the matte appearance fades. With realistic refractive indices, R₀ lies between about 0.03 and 0.06 (0.05 is typical). That makes the model easier to use hands-off than Phong's R<sub>s</sub>, which must be retuned per viewpoint or camera move.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Material"><button class="btn" data-mat="0" aria-pressed="false">Water (n = 1.33)</button><button class="btn" data-mat="1" aria-pressed="true">Polish or glass (n = 1.5)</button><button class="btn" data-mat="2" aria-pressed="false">Diamond (n = 2.4)</button><button class="btn" data-mat="3" aria-pressed="false">Metal (R₀ = 0.8)</button></div><label>Matte reflectance R<sub>m</sub> <input type="range" id="c24-rm" min="0" max="100" value="100"> <output id="c24-rmv">1.00</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c24-fres" role="img" aria-label="Plots against incident angle of exact Fresnel reflectance, Schlick's approximation, the coupled model's matte reflectance and the total, which stays at or below one"></svg></div>
+<p class="log" id="c24-flog"></p>
+<figcaption><b>Figure 2.</b> Fresnel and the coupled model against incident angle. The dashed curve is the exact unpolarised Fresnel reflectance of a dielectric; Schlick's curve is solid. The green curve is the coupled model's matte reflectance (its matte BRDF integrated over the hemisphere), and the top curve is the total. With R<sub>m</sub> = 1 the total is exactly 1 at every angle: the matte term takes precisely what the coat transmits, so the diffuse look fades exactly as the specular grows. For metals there is no matte term.</figcaption>
+</figure>
+
+<h2 id="c24-rough-s">The rough-layered (anisotropic Phong) model</h2>
+<p class="sub">A Fresnel-weighted, anisotropic Phong lobe with a matching non-Lambertian diffuse term.</p>
+<p>Real coats aren't perfectly smooth, so the specular term needs spread. Ashikhmin and Shirley (2000) set out to build a model that is:</p>
+<ul>
+<li><b>plausible</b>: energy-conserving and reciprocal, in Lewis's sense;</li>
+<li><b>anisotropic</b>, as brushed metal is;</li>
+<li><b>intuitive</b>: substrate R<sub>d</sub>, normal specular reflectance R<sub>s</sub>, and two roughness exponents n<sub>u</sub> and n<sub>v</sub>;</li>
+<li><b>Fresnel-aware</b>: more specular towards grazing angles;</li>
+<li><b>non-Lambertian</b> in its diffuse term, to conserve energy;</li>
+<li><b>Monte Carlo friendly</b>.</li>
+</ul>
+<p>The BRDF is a sum ρ = ρ<sub>s</sub> + ρ<sub>d</sub>.</p>
+<p>The <b>specular</b> term is built around the half vector h. It is √((n<sub>u</sub> + 1)(n<sub>v</sub> + 1))/(8π) × (n·h)<sup>n<sub>u</sub>cos²φ + n<sub>v</sub>sin²φ</sup> / [(h·k) max(cos θ<sub>i</sub>, cos θ<sub>o</sub>)] × F(k·h), with φ the azimuth of h. F is Schlick's term R<sub>s</sub> + (1 − R<sub>s</sub>)(1 − k·h)⁵. Since k<sub>i</sub>·h = k<sub>o</sub>·h, the form is reciprocal. The exponent needs no trigonometry: it equals (n<sub>u</sub>(h·u)² + n<sub>v</sub>(h·v)²)/(1 − (h·n)²) for tangent directions u and v. Alone, it models metals well: as the exponents rise from 10 to 10,000, spheres go from rough to nearly mirror, and from strongly anisotropic to Phong-like.</p>
+<p>The <b>diffuse</b> term replaces Lambert with one that respects the energy the specular coat takes: ρ<sub>d</sub> = (28R<sub>d</sub>/(23π))(1 − R<sub>s</sub>)[1 − (1 − cos θ<sub>i</sub>/2)⁵][1 − (1 − cos θ<sub>o</sub>/2)⁵]. Diffuse colour disappears near grazing angles, where specular reflectance approaches 1, a well-known effect that Lambertian models miss.</p>
+<p>For <b>sampling</b>, generate half vectors from the density p<sub>h</sub>(h) = √((n<sub>u</sub> + 1)(n<sub>v</sub> + 1))/(2π) (n·h)<sup>n<sub>u</sub>cos²φ + n<sub>v</sub>sin²φ</sup>:</p>
+<ul>
+<li>φ = arctan(√((n<sub>u</sub> + 1)/(n<sub>v</sub> + 1)) tan(πξ₁/2));</li>
+<li>cos θ = (1 − ξ₂)<sup>1/(n<sub>u</sub>cos²φ + n<sub>v</sub>sin²φ + 1)</sup>.</li>
+</ul>
+<p>That covers one quadrant. Mapping four sub-ranges of ξ₁ to the four quadrants covers the hemisphere and stratifies it. Reflect to get k<sub>o</sub> = −k<sub>i</sub> + 2(k<sub>i</sub>·h)h. The density of k<sub>o</sub> is <b>not</b> p<sub>h</sub>, because the measures differ: p(k<sub>o</sub>) = p<sub>h</sub>(h)/(4 k<sub>i</sub>·h). Samples that land below the surface get zero weight. That is the model's main energy loss, and it shrinks as the exponents grow. The diffuse part is sampled with a cosine distribution. Undersampling where the integrand is large is a serious error; oversampling where it is small is harmless.</p>
+
+<figure class="panel">
+<div class="ctl"><label>n<sub>u</sub> <input type="range" id="c24-su" min="0" max="300" value="150"> <output id="c24-suv">32</output></label><label>n<sub>v</sub> <input type="range" id="c24-sv" min="0" max="300" value="60"> <output id="c24-svv">4</output></label><label>Incident angle θ<sub>i</sub> <input type="range" id="c24-ti" min="0" max="85" value="45"> <output id="c24-tiv">45°</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c24-samp" role="img" aria-label="A top-down view of the hemisphere showing 600 sampled half vectors and the resulting reflected directions for an anisotropic Phong lobe, with directions that fall below the horizon marked"></svg></div>
+<p class="log" id="c24-slog"></p>
+<figcaption><b>Figure 3.</b> Sampling the anisotropic lobe, seen from above the surface (the circle is the horizon). Left: half vectors drawn with the φ and cos θ formulas, elongated along the axis with the smaller exponent. Right: the reflected directions k<sub>o</sub>, centred on the mirror direction (+). Red marks samples that land below the horizon and get zero weight, so energy is lost; the loss grows at grazing incidence and with smaller exponents. The log also checks the density: the Monte Carlo estimate of the specular albedo using p<sub>h</sub>/(4 k·h) matches a brute-force uniform-sampling estimate.</figcaption>
+</figure>
+
+<h2 id="c24-faq-s">Practice</h2>
+<p class="sub">BRDFs cover the invisible scale; textures cover the visible one.</p>
+<ul>
+<li>Images look too smooth even with a fancy BRDF? A BRDF only captures detail below the eye's resolution. Visible variation, such as skin wrinkles, needs textures or displacement.</li>
+<li>Any BRDF parameter (colours, exponents, R<sub>s</sub>) can and should be texture-mapped.</li>
+<li>Material classes are the ugly part of every renderer. The author uses a shader architecture (Hanrahan and Lawson) in which the material carries much of the rendering algorithm.</li>
+</ul>
+<p>Other models in the notes include Cook–Torrance, He et al., Ward, Oren–Nayar, Schlick, Lafortune, Stam, Ashikhmin–Premože–Shirley, Ershov et al., measured data (Matusik et al.), Lawrence et al. and Stark et al., with Lewis on making shaders physically plausible. The exercises ask for the normalising constant of a C cos<sup>a</sup>θ<sub>i</sub> BRDF, how to make it reciprocal, and a reciprocal, energy-conserving <b>retroreflector</b> model like a road sign's.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Visible structure goes in the geometry; invisible microstructure goes in the BRDF. Material types are smooth dielectric or metal, rough (microfacets), diffuse, translucent and layered.</li>
+<li>A good model conserves energy, is reciprocal, splits diffuse from specular, has intuitive knobs, and supports a sampling density shaped like ρ cos θ.</li>
+<li>Schlick: R(θ) = R₀ + (1 − R₀)(1 − cos θ)⁵, with R₀ = ((n − 1)/(n + 1))². Specularity rises towards grazing.</li>
+<li>Coupled model: a Fresnel specular term plus a separable matte term k R<sub>m</sub>[1 − (1 − cos θ)⁵][1 − (1 − cos θ′)⁵] with k = 21(1 − R₀)/(20π). It is reciprocal and energy-exact.</li>
+<li>Ashikhmin–Shirley: an anisotropic Phong lobe with Fresnel and a matching diffuse term. Sample half vectors, reflect, and convert densities with p<sub>h</sub>/(4 k·h); samples below the horizon lose energy.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../computer-graphics-in-games/">Chapter 25: Computer graphics in games</a>: platforms, budgets and the production process.</p>
+<footer class="chapter-source">A standalone summary of Chapter 24 of <i>Fundamentals of Computer Graphics</i>, 4th edition, written in new words. The shader, plots and samplers are my own; the coupled model's constant is stated in its energy-conserving form and checked numerically.</footer>

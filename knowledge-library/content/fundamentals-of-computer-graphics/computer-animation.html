@@ -1,0 +1,240 @@
+<header class="reading-title">
+<p class="kick">Advanced techniques · Chapter 16 of 26 (by Michael Ashikhmin)</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 16</span>Computer animation</h1>
+<p class="lead">Animation means giving things life through motion, and the computer is the animator's tool for doing it. The chapter surveys four sources of motion. In <b>keyframing</b>, the animator sets values at chosen moments and the computer fills in the rest. <b>Procedural</b> methods use crafted functions that look like the motion wanted. <b>Physics-based</b> methods solve equations of motion. <b>Motion capture</b> records real movement. Along the way it covers the classic principles of animation, interpolation of position and rotation (quaternions), deformations, skeletons with forward and inverse kinematics, skinning, faces, flocks and particles.</p>
+<p class="meta">About 13 minutes to read · 7 figures, 7 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl"><label><input type="checkbox" id="c16-sq" checked> Squash and stretch</label><label><input type="checkbox" id="c16-ghost"> Show the frames</label><label>Frames per bounce <input type="range" id="c16-fpb" min="6" max="40" value="24"> <output id="c16-fpbv">24</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c16-ball" role="img" aria-label="An animated ball bouncing along a floor. With squash and stretch on, it lengthens along its direction of travel while falling fast and flattens on impact, keeping its area constant"></svg></div>
+<figcaption><b>Figure 1.</b> The classic bouncing ball. It follows arcs and slows near the top of each bounce. With squash and stretch, it lengthens along its path in proportion to its speed and flattens on impact, while its area stays fixed. Show the frames and lower the frame count: fast round balls stop overlapping from frame to frame and the motion strobes, while stretched ones close much of the gap.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c16-pr-s">Principles of animation</a>
+<a href="#c16-key-s">Keyframing</a>
+<a href="#c16-rot-s">Interpolating rotation</a>
+<a href="#c16-def-s">Deformations</a>
+<a href="#c16-ch-s">Character animation</a>
+<a href="#c16-ph-s">Physics-based animation</a>
+<a href="#c16-pc-s">Procedural techniques</a>
+<a href="#c16-gr-s">Groups of objects</a>
+</nav>
+
+<h2 id="c16-pr-s">Principles of animation</h2>
+<p class="sub">Rules from hand-drawn animation still decide whether motion looks alive.</p>
+<p>In 1987, John Lasseter brought twelve principles developed by Disney animators since the 1930s to the computer graphics community: squash and stretch, timing, anticipation, follow-through and overlap, slow in and out, staging, arcs, secondary action, straight-ahead versus pose-to-pose, exaggeration, solid drawing and appeal. They separate lively motion from mechanical motion, although the effort spent on them varies. A film animator may polish timing for hours; a game team may not.</p>
+<p><b>Timing</b> carries meaning. The same head turn reads as a reaction to a blow or a lazy stretch depending only on its speed. Timing also conveys weight, because heavy things accelerate less. Dialogue is usually recorded first and the animation timed to it.</p>
+<p><b>Staging</b> makes clear what to look at. Vision responds to change, so motion in a still scene draws the eye. A change to the silhouette shows more than the same change seen head-on. Each action has three parts:</p>
+<ul>
+<li><b>Anticipation</b> prepares the viewer. A fast action needs it, or the action will be missed.</li>
+<li>The <b>action</b> itself is often the shortest part.</li>
+<li><b>Follow-through</b> ends it: loose parts such as hair lag behind and settle.</li>
+</ul>
+<p>The next action also <b>overlaps</b> the end of the last one; without that, motion looks robotic. <b>Secondary action</b> adds richness but must not dominate.</p>
+<p>Several techniques make motion feel natural:</p>
+<ul>
+<li><b>Squash and stretch</b> is perhaps the most important. Stretch an object along its motion and squash it under force, more for faster or softer things, always at constant volume. It also fights strobing, because an elongated shape bridges frames that wouldn't otherwise overlap.</li>
+<li>Real motion follows <b>arcs</b> and can't change speed instantly, so motion should <b>slow in and out</b>.</li>
+<li>Animators may draw <b>straight ahead</b>, frame after frame, but <b>pose-to-pose</b> keyframing suits computers: plan the key poses, then let the machine fill in between.</li>
+<li>Finally, add <b>exaggeration</b>, aim for <b>appeal</b>, and know the tools as well as a hand animator knows drawing.</li>
+</ul>
+<p>Throughout, computer methods trade <b>control against automation</b>. A good method asks only for input that is intuitive and that the animator feels is needed.</p>
+
+<h2 id="c16-key-s">Keyframing</h2>
+<p class="sub">Set values at chosen times, fit curves through them and control the speed along paths.</p>
+<p>In 3D, keyframing involves no finished images. A scene is a long list of numbers: positions, colours, joint transforms, camera and lights. For each number, the animator sets <b>keys</b> (t<sub>k</sub>, f<sub>k</sub>), which are values at chosen times. Different parameters can have keys at different times, though a position's x, y and z are usually keyed together. Keys cluster where the action is complex.</p>
+<p>The system fits an <b>animation curve</b> f(t) through the keys (Chapter 15) and samples it at each frame. <b>C¹ continuity</b> avoids jumps in velocity. More isn't needed, because acceleration really can change abruptly, as when a ball hits a wall. The animator gives only keys, not tangents, so <b>Catmull–Rom splines</b> are a strong default. Their tangent at a key is the average of the two neighbouring slopes. <b>TCB controls</b> (tension, continuity, bias) reweight those slopes:</p>
+<ul>
+<li><b>Tension</b> t scales both tangents. Higher tension gives shorter tangents and a sharper turn; lower tension flattens the curve near the key.</li>
+<li><b>Continuity</b> c makes the incoming and outgoing tangents differ, creating a kink.</li>
+<li><b>Bias</b> b leans the tangent towards one neighbour's slope. Near 1, it follows the segment from the left key (overshoot); near −1, the segment to the right key (undershoot).</li>
+</ul>
+<p>Useful values lie in [−1, 1], and t = c = b = 0 gives Catmull–Rom. The keys themselves never move.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Key to edit"><button class="btn" data-tk="1" aria-pressed="false">Key 1</button><button class="btn" data-tk="2" aria-pressed="true">Key 2</button><button class="btn" data-tk="3" aria-pressed="false">Key 3</button><button class="btn" data-tk="4" aria-pressed="false">Key 4</button></div><button class="btn" id="c16-tcbreset">Reset all</button></div>
+<div class="ctl"><label>Tension t <input type="range" id="c16-t" min="-100" max="100" value="0"> <output id="c16-tv">0.00</output></label><label>Continuity c <input type="range" id="c16-c" min="-100" max="100" value="0"> <output id="c16-cv">0.00</output></label><label>Bias b <input type="range" id="c16-b" min="-100" max="100" value="0"> <output id="c16-bv">0.00</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c16-tcb" role="img" aria-label="An animation curve through six keys, with frame samples marked, the tangent of the selected key drawn, and the original Catmull-Rom curve shown dashed for comparison"></svg></div>
+<p class="log" id="c16-tlog"></p>
+<figcaption><b>Figure 2.</b> A keyframed parameter with TCB editing. Pick a key and move the sliders. The solid curve changes near that key while every key stays put; the dashed curve is plain Catmull–Rom. Dots mark the values used at each frame. Arrows show the incoming and outgoing tangents, which split apart when continuity isn't zero.</figcaption>
+</figure>
+
+<p>Keys fix <b>where</b> an object is, but not <b>how fast</b> it moves between keys. Take keys x = 0 at t = 0 and x = 20 at t = 10. Moving at 11 m/s for one second and then 1 m/s for nine meets both keys, though a steady 2 m/s was surely meant. Fitted curves show milder versions of this unevenness. Viewers forgive it in colour but not in position.</p>
+<p>So path and timing are separated:</p>
+<ol>
+<li>Fitting gives the <b>geometry</b> p(u).</li>
+<li>The animator gives a <b>distance–time function</b> s(t). Examples are vt for constant speed and v₀t + at²/2 for easing. Velocity or acceleration curves also work; the system integrates them.</li>
+<li>The system finds u(s), so the position is p(u(s(t))).</li>
+</ol>
+<p>Inverting the arc length s(u) usually needs numerical methods. One option is to integrate and then use Newton–Raphson. Another is to tabulate chord lengths at closely spaced u, search the table and interpolate.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Timing along the path"><button class="btn" data-sm="0" aria-pressed="true">Raw parameter, u = t</button><button class="btn" data-sm="1" aria-pressed="false">Constant speed</button><button class="btn" data-sm="2" aria-pressed="false">Ease in and out</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c16-arc" role="img" aria-label="A curved path with an object's positions at equal time steps marked along it, and beside it the arc-length table s(u) and a plot of distance against time"></svg></div>
+<p class="log" id="c16-alog"></p>
+<figcaption><b>Figure 3.</b> One path, three timings; dots are positions at equal time steps. Stepping the Bézier parameter directly spaces them unevenly, because u isn't distance. The chord-length table (right) converts a wanted distance into u by search and linear interpolation. Equal distances per step then give constant speed, and a smooth s(t) gives slow in and slow out.</figcaption>
+</figure>
+
+<h2 id="c16-rot-s">Interpolating rotation</h2>
+<p class="sub">Rotations don't interpolate like other numbers; quaternions do it well.</p>
+<p>Rotation is central for rigid objects, and it is what standard interpolation handles worst. There are three common representations:</p>
+<ul>
+<li><b>Matrices.</b> Element-by-element blending fails. Halfway between 2D rotations of +90° and −90° is the zero matrix, not the identity.</li>
+<li><b>Three angles</b> about coordinate axes. In <b>fixed-angle</b> form the axes stay put; in <b>Euler-angle</b> form they turn with the object. Keying the angles is easy, but a single 90° turn can align two axes and lose a degree of freedom. This is <b>gimbal lock</b>.</li>
+<li><b>Axis and angle.</b> Easy to animate, but awkward to compose.</li>
+</ul>
+<p><b>Quaternions</b> fix both problems. A quaternion is q = [s; <b>v</b>], a scalar plus a 3-vector:</p>
+<ul>
+<li>Addition and scaling work part by part.</li>
+<li>The product is [s₁s₂ − <b>v</b>₁·<b>v</b>₂; s₁<b>v</b>₂ + s₂<b>v</b>₁ + <b>v</b>₁ × <b>v</b>₂]. It is associative but not commutative.</li>
+<li>A unit quaternion's inverse is [s; −<b>v</b>].</li>
+</ul>
+<p>A rotation by φ about the unit axis <b>n</b> is [cos(φ/2); sin(φ/2)<b>n</b>]. To rotate a point <b>p</b>, write it as [0; <b>p</b>] and form q[0; <b>p</b>]q⁻¹. A sequence of rotations is the product of their quaternions.</p>
+<p>Unit quaternions lie on a sphere in 4D, and keys are set there. <b>Slerp</b> stays on the sphere at constant angular speed, but its algebra is messy. Interpolating along a straight 4D line and renormalising is often enough. Repeating these linear steps in a de Casteljau construction gives smoother paths through several keys.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Interpolation method"><button class="btn" data-rm="0" aria-pressed="false">Matrix elements</button><button class="btn" data-rm="1" aria-pressed="false">Euler angles</button><button class="btn" data-rm="2" aria-pressed="false">Quaternion lerp + normalise</button><button class="btn" data-rm="3" aria-pressed="true">Quaternion slerp</button></div><label>Interpolation parameter <input type="range" id="c16-rt" min="0" max="100" value="50"> <output id="c16-rtv">0.50</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c16-rot" role="img" aria-label="A 3D set of axes rotating from a start key orientation to an end key orientation, drawn at several in-between steps, with the current step highlighted, and a plot of angle covered against the interpolation parameter"></svg></div>
+<p class="log" id="c16-rlog"></p>
+<figcaption><b>Figure 4.</b> Four ways between the same two keys, a 150° turn about a tilted axis. Matrix blending shrinks and skews the axes partway, and the determinant drops. Euler angles stay rigid but take a detour. Normalised quaternion lerp follows the shortest arc but speeds up in the middle. Slerp keeps a constant angular speed. The right panel plots the angle turned against the parameter.</figcaption>
+</figure>
+
+<h2 id="c16-def-s">Deformations</h2>
+<p class="sub">Change shapes by moving their points with functions, falloffs or lattices.</p>
+<p>A deformation applies p′ = f(p, γ) to every vertex or control point. <b>Bend</b>, <b>twist</b> and <b>taper</b> are classics, and keying the parameters γ animates them. Such functions are global, though, and hard to invent for unusual shapes. For local edits, move a <b>seed vertex</b> and let its neighbours follow through an <b>attenuation function</b> of surface distance.</p>
+<p><b>Free-form deformation</b> (Sederberg and Parry, 1986) records each point's (s, t, u) coordinates in a box lattice. The user distorts the lattice, and each point is rebuilt by a trivariate Bernstein blend of the moved lattice points. A few moves reshape any object smoothly. Lattices can themselves be animated, so sliding a lattice that holds a bulge moves the bulge across a surface.</p>
+
+<h2 id="c16-ch-s">Character animation</h2>
+<p class="sub">Skeletons drive skins; IK picks joint angles from where a hand or foot should be.</p>
+<p>A character usually has two layers, sometimes with muscles between them. The <b>skin</b> is what viewers see. The <b>skeleton</b> is a tree of joints used only for animation, with the root placing the character in the world. A depth-first traversal with a <b>matrix stack</b> poses the whole tree: push on the way down, pop on the way back. This is <b>forward kinematics</b> (FK), usually expressed in joint angles.</p>
+<p>FK makes the animator set every joint, yet what matters is the <b>end effector</b>, a hand or a foot. <b>Inverse kinematics</b> (IK) works backwards. The effector position x depends on the joint parameters α through FK, x = F(α). For small changes, δx ≈ J δα, where the <b>Jacobian</b> J holds the partial derivatives ∂x<sub>i</sub>/∂α<sub>j</sub>. Each column says how the effector moves when one joint turns slightly. Each step:</p>
+<ol>
+<li>Compute the wanted δx, from the effector to the target.</li>
+<li>Solve δx = J δα for δα.</li>
+<li>Update α and re-pose the skeleton with FK.</li>
+<li>Recompute J, which is valid only for the current pose, and repeat until the effector arrives.</li>
+</ol>
+<p>The system is usually <b>underconstrained</b>, with more joints than effector coordinates. Many poses then reach the same point, as flipped alternatives or a continuous family. Solvers pick one, respecting limits such as knees that bend only one way. Separate IK chains can drive each foot and hand. In practice FK and IK are mixed, often starting from libraries of walk or reach cycles.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="IK solver"><button class="btn" data-ik="0" aria-pressed="false">Jacobian transpose</button><button class="btn" data-ik="1" aria-pressed="true">Damped least squares</button></div><label>Links <input type="range" id="c16-n" min="2" max="5" value="3"> <output id="c16-nv">3</output></label></div>
+<div class="ctl"><div class="grp-b" role="group" aria-label="Skin"><button class="btn" data-sk="0" aria-pressed="false">Bones only</button><button class="btn" data-sk="1" aria-pressed="false">Rigid skinning</button><button class="btn" data-sk="2" aria-pressed="true">Smooth skinning</button></div><span class="mono" data-appearance="control-note">Drag the orange target.</span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c16-ik" data-diagram-interactive role="img" aria-label="A planar jointed arm whose end reaches toward a draggable target, wrapped in a skin tube whose vertices follow the bones with rigid or blended weights"></svg></div>
+<p class="log" id="c16-iklog"></p>
+<figcaption><b>Figure 5.</b> Inverse kinematics and skinning. Each step builds the Jacobian from the current pose, solves for small joint changes, and lets FK re-pose the arm. The transpose method is simple but creeps towards the target. Damped least squares converges in a few steps and stays calm near full reach. Rigid skinning tears and creases at the joints; smooth skinning blends the nearest two bones' transforms there.</figcaption>
+</figure>
+
+<p>The skeleton then deforms the skin. <b>Rigid skinning</b> freezes each vertex into one joint's frame. It's simple, but joints crease, and effects such as breathing need extra deformers called <b>flexors</b>. <b>Smooth skinning</b> moves a vertex by d = Σw<sub>i</sub>d<sub>i</sub>, a weighted sum of the displacements its joints propose; the weights usually sum to 1. Painting good weights takes skill.</p>
+<p><b>Faces</b> are driven by muscles pulling on skin, and viewers spot any flaw. Beyond per-vertex keys or muscle simulation, there are higher-level controls:</p>
+<ul>
+<li><b>Conformational</b> parameters, such as nose length and jaw width, shape a generic face into a particular person.</li>
+<li><b>Expressive</b> parameters, such as how open the eyes are, animate the face.</li>
+<li>Blending stored expressions gives mixed moods such as "slightly sad". Blending phoneme poses gives lip-sync.</li>
+<li>The <b>Facial Action Coding System</b> (FACS; Ekman and Friesen, 1978) builds expressions from <b>action units</b> grounded in psychology, such as raising the inner brow.</li>
+</ul>
+<p><b>Motion capture</b> records a performer. There are two kinds:</p>
+<ul>
+<li><b>Electromagnetic</b> sensors report their position directly, often in real time. But they are costly, disturbed by nearby metal, and bulky.</li>
+<li><b>Optical</b> systems triangulate passive markers seen by calibrated cameras. They are unobtrusive enough for faces or animals, but markers get hidden or confused, and processing is offline.</li>
+</ul>
+<p>Markers sit on skin, not at joint centres, so pairs placed either side of a joint are averaged. Leftover errors cause <b>foot skating</b>, which IK can correct by pinning the feet. <b>Retargeting</b> to a differently sized body, or editing the motion, must respect constraints such as planted feet and elbows that don't bend backwards. Big changes degrade quality. Adjusting captured motion to the animator's needs remains the method's main weakness.</p>
+
+<h2 id="c16-ph-s">Physics-based animation</h2>
+<p class="sub">Solve the equations of motion numerically; realistic, but hard to steer.</p>
+<p>Physics is costly, so it is used where other methods fail: <b>fluids</b> (including smoke, fire and clouds), <b>cloth</b>, <b>rigid bodies</b> and elastic solids. The simplest numerical family is <b>finite differences</b>:</p>
+<ul>
+<li>Sample the domain on a grid.</li>
+<li>Replace each derivative by a difference of neighbouring samples, such as [f(t + Δt) − f(t)]/Δt.</li>
+<li>Step forward in time from <b>initial conditions</b>, using <b>boundary conditions</b> where needed.</li>
+</ul>
+<p>An <b>explicit</b> scheme computes each new value from known values only, so steps are cheap. An <b>implicit</b> scheme includes unknown future values, so each step solves a system of equations.</p>
+<p>Schemes differ in <b>accuracy</b> at finite steps and, above all, in <b>stability</b>: whether errors stay bounded or grow exponentially. Animation forgives inaccuracy but not instability. Explicit schemes are unstable, or become so at large steps. Implicit ones are typically unconditionally stable, so their bigger steps repay the cost of the solves. Computing forces can dominate the cost: in cloth and rigid bodies they come from collision detection, so schemes that need fewer force evaluations pay off.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Time step Δt <input type="range" id="c16-dt" min="5" max="400" value="40"> <output id="c16-dtv">0.040</output></label><label><input type="checkbox" id="c16-semi" checked> Show semi-implicit Euler</label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c16-ode" role="img" aria-label="Plots of a damped spring's displacement over time: the exact solution, explicit Euler, implicit Euler and semi-implicit Euler, at an adjustable time step"></svg></div>
+<p class="log" id="c16-olog"></p>
+<figcaption><b>Figure 6.</b> Stability in practice: a damped spring with a 1-second period, stepped three ways.
+<ul>
+<li><b>Explicit Euler</b> uses only current values. It explodes once Δt passes about 0.05, though it looks plausible for the first few steps.</li>
+<li><b>Implicit Euler</b> solves a 2 × 2 system each step. It never blows up, but over-damps at large steps.</li>
+<li><b>Semi-implicit Euler</b> updates the velocity first, then the position with the new velocity. It is a cheap middle way, stable up to about Δt = 0.27.</li>
+</ul>
+The log gives each method's growth factor per step; above 1 means unstable.</figcaption>
+</figure>
+
+<p>Physics also resists direction. The initial conditions determine the outcome, so the animator can only change them, change material properties, or add artificial forces. Doing that without breaking the realism or the solver takes real expertise.</p>
+
+<h2 id="c16-pc-s">Procedural techniques</h2>
+<p class="sub">Functions and rules that produce the look without simulating the cause.</p>
+<p>If only the result matters, any function that gives the right motion will do. Summing waves A cos(ωt − <b>k</b>·<b>x</b> + φ) with random phases makes convincing water with no fluid dynamics. Chapter 11's noise is animated by moving the lookup point through the lattice, as in noise(<b>x</b> + <b>v</b>t), or along a spiral. Animating the noise's parameters instead can make clouds form and churn.</p>
+<p>A <b>cellular automaton</b> applies rules to the cells of a grid, over and over. Conway's 1970 <b>Game of Life</b> has three rules:</p>
+<ul>
+<li>A dead cell with exactly three live neighbours is born.</li>
+<li>A live cell with two or three live neighbours survives.</li>
+<li>Every other cell dies or stays dead.</li>
+</ul>
+<p>Still lifes, oscillators and moving patterns emerge. But writing rules for a desired behaviour is mostly trial and error, which is the general weakness of procedural methods.</p>
+<p><b>L-systems</b>, named after Astrid Lindenmayer, rewrite a string in parallel, starting from S, until only terminals remain. Terminals are drawing commands: f moves forward, + turns 60°, brackets push and pop the turtle state, and @ draws a leaf. For example, take S → A, A → [+B]fA or A → B, and B → fB or B → f@. One derivation runs:</p>
+<ol>
+<li>S</li>
+<li>A</li>
+<li>[+B]fA</li>
+<li>[+fB]f[+B]fA</li>
+<li>[+ff@]f[+fB]fB</li>
+<li>[+ff@]f[+ff@]ff@</li>
+</ol>
+<p>That is a stem with two leafy side shoots and a leaf at the tip. Rules can depend on context or be chosen at random. The intermediate strings read as the plant at younger ages, so growth comes for free.</p>
+
+<h2 id="c16-gr-s">Groups of objects</h2>
+<p class="sub">Flocks emerge from local rules; particles are simpler still.</p>
+<p>A few characters can be driven by AI that plans towards goals, as in games. Large groups need <b>less</b> intelligence per member. <b>Flocking</b> emerges when each member reacts only to its nearest neighbours (Reynolds, 1987), whether birds, fish, herds or crowds. Each member, or <b>boid</b>, balances several urges, each suggesting a velocity:</p>
+<ul>
+<li><b>Physical forces</b> such as gravity and wind, through Newton's law: <b>v</b> = <b>v</b><sub>old</sub> + <b>F</b>Δt/m.</li>
+<li><b>Collision avoidance</b>, at its simplest a short-range repulsive field around each obstacle.</li>
+<li><b>Steering</b> relative to visible neighbours: <b>separation</b> to avoid crowding, <b>cohesion</b> towards flockmates, and <b>alignment</b> with their average heading.</li>
+<li><b>Goals</b>: a path, a leader, or a migratory urge.</li>
+</ul>
+<p>Averaging the urges can cancel them out. Instead, <b>acceleration allocation</b> spends a fixed acceleration budget in priority order, collision avoidance and velocity matching first. Speeds are also clamped to realistic limits. Control often splits into three modules:</p>
+<ul>
+<li>navigation, which settles on a desired velocity;</li>
+<li>a pilot, which turns it into a feasible velocity;</li>
+<li>flight, which sets the wing or leg poses.</li>
+</ul>
+
+<figure class="panel">
+<div class="ctl"><label>Separation <input type="range" id="c16-sep" min="0" max="100" value="60"> <output id="c16-sepv">0.60</output></label><label>Cohesion <input type="range" id="c16-coh" min="0" max="100" value="40"> <output id="c16-cohv">0.40</output></label><label>Alignment <input type="range" id="c16-ali" min="0" max="100" value="50"> <output id="c16-aliv">0.50</output></label><label><input type="checkbox" id="c16-run" checked> Run</label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c16-flock" role="img" aria-label="An animated flock of small triangles moving in a wrap-around box with a round obstacle, each steering by separation, cohesion and alignment with neighbours inside a limited radius"></svg></div>
+<p class="log" id="c16-flog"></p>
+<figcaption><b>Figure 7.</b> Boids. Each one sees only the neighbours inside a short radius (the circle around the red boid). Urges draw on a fixed acceleration budget in priority order: avoiding the obstacle, then separation, alignment and cohesion. The box wraps around at its edges. With alignment at 0, the flock dissolves into a swarm. The log reports polarisation, the length of the average heading; 1 means all fly the same way.</figcaption>
+</figure>
+
+<p><b>Particle systems</b> (Reeves, 1983) have far more members, up to hundreds of thousands. Particles are born and die every step, ignore one another, and feel only forces and collisions. The animator sets birth rate, lifetime, initial velocity and force fields, with randomness throughout. Typical uses are fireworks, sprays, smoke and fire. Particle systems are easy to control but less realistic than full simulation.</p>
+<p>The notes also cover:</p>
+<ul>
+<li>2D tools: cleanup, automatic in-betweening, colouring and compositing;</li>
+<li>the production <b>pipeline</b>: story, sound, modelling and rigging, animation (with trips back to fix rigs), lighting, rendering and compositing.</li>
+</ul>
+<p>They insist that technique comes second to story and characters.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>There are four sources of motion: keyframing, procedures, physics and capture. The classic principles still apply: timing, anticipation, follow-through, squash and stretch at constant volume, arcs, and slow in and out.</li>
+<li>Keys are fitted with C¹ curves (Catmull–Rom, adjusted by TCB). For paths, separate geometry from timing, p(u(s(t))), with arc length tabulated and inverted.</li>
+<li>Don't interpolate rotation matrices or Euler angles: you get shrinking, detours and gimbal lock. Use unit quaternions [cos(φ/2); sin(φ/2)<b>n</b>] with slerp or normalised lerp.</li>
+<li>FK walks a matrix stack down the joint tree. IK iterates δx = J δα on an underconstrained system. Skins follow through rigid or weighted smooth skinning.</li>
+<li>Explicit steps are cheap but can explode; implicit steps are stable but each one solves a system. Flocks emerge from local separation, cohesion and alignment. Particles are independent and random.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../using-graphics-hardware/">Chapter 17: Using graphics hardware</a>: the GPU pipeline from the programmer's side.</p>
+<footer class="chapter-source">A standalone summary of Chapter 16 (by Michael Ashikhmin) of <i>Fundamentals of Computer Graphics</i>, 4th edition, written in new words with redrawn diagrams. All animations, solvers and simulations run live in my own code.</footer>

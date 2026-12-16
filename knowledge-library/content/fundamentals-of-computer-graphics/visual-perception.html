@@ -1,0 +1,185 @@
+<header class="reading-title">
+<p class="kick">Perception · Chapter 20 of 26 (by William B. Thompson)</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 20</span>Visual perception</h1>
+<p class="lead">Graphics makes images for people, so it succeeds only if those images convey what was intended. Displays can't reproduce the light of real scenes, so realism means being <b>perceptually effective</b>. This chapter surveys what vision science knows about human sight that matters for graphics:</p>
+<ul>
+<li>what the eye is sensitive to: patterns, contrast, colour, dynamic range, acuity and motion;</li>
+<li>how depth and layout are recovered from oculomotor, binocular, motion and pictorial cues;</li>
+<li>how objects, sizes and events are perceived;</li>
+<li>why looking at a picture differs from looking at the world.</li>
+</ul>
+<p class="meta">About 14 minutes to read · 6 figures, 6 interactive (1 live shader)</p>
+</header>
+
+<figure class="plate glfig">
+<div class="ctl"><label>Viewing aid: maximum frequency <input type="range" id="c20-fmax" min="20" max="200" value="90"> <output id="c20-fmaxv">90 cycles across</output></label></div>
+<canvas id="c20-csf" data-shader-aspect="2" aria-label="Live shader: a contrast sensitivity chart with vertical stripes whose frequency rises from left to right and whose contrast rises from top to bottom; the stripes appear to fade out along an inverted-U boundary"></canvas>
+<p class="glerr" id="c20-csf-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 1.</b> Your own contrast sensitivity. Stripe frequency rises from left to right, and contrast rises from top to bottom by a constant factor per row. Every column contains the same range of contrasts, yet the stripes seem to vanish along an arch. The arch is the shape of your contrast sensitivity function: you need least contrast at middle frequencies and much more for very coarse or very fine patterns. Change your viewing distance and the peak moves, because it is fixed in cycles per degree, not cycles per screen.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c20-vs-s">Vision science</a>
+<a href="#c20-br-s">Brightness, contrast and lightness</a>
+<a href="#c20-co-s">Colour, range, acuity and motion</a>
+<a href="#c20-sp-s">Spatial vision: cues to depth</a>
+<a href="#c20-ob-s">Objects, sizes and events</a>
+<a href="#c20-pp-s">Picture perception</a>
+</nav>
+
+<h2 id="c20-vs-s">Vision science</h2>
+<p class="sub">Vision recovers the world (the distal stimulus) from the retinal image (the proximal stimulus).</p>
+<p>There are two routes to perceptually effective graphics. One borrows the techniques artists and illustrators have refined empirically. The other uses knowledge of the visual system directly as a design criterion. They overlap: Leonardo da Vinci's notebooks are among the first systematic studies of perception. The chapter is a summary of a very complex system that, after more than 150 years of research, is still only partly understood, so it should not be over-generalised.</p>
+<p>Vision is our most informative sense because of the physics of light. Light is nearly everywhere, travels far and fast in straight lines, and reflects in ways that depend on material and shape. Study of the eye goes back to the 1600s. Perceptual psychology took off in the mid-1800s, and neuroscience in the mid-1900s. Computation added precise models and working programs. Together these make up <b>vision science</b>. In its terms, the world is the <b>distal stimulus</b> and the retinal image is the <b>proximal stimulus</b>. Vision's job is to describe the first from the second, and perception is <b>veridical</b> when the description is correct. Vision is best understood in the service of action and thought, not in isolation.</p>
+
+<h2 id="c20-br-s">Brightness, contrast and lightness</h2>
+<p class="sub">The eye senses patterns of change, not absolute light, and judges surfaces rather than luminance.</p>
+<p>The eye is not a photometer. It responds to spatial, temporal and spectral <b>patterns</b>. That makes ecological sense, since change matters for survival, and engineering sense, since detecting change works over huge ranges of intensity. It is also lucky for graphics: displays can't match real scenes' power or range, but they only need to reproduce similar patterns of change.</p>
+<p>Some numbers:</p>
+<ul>
+<li>In bright light, people resolve high-contrast gratings of <b>50–60 cycles per degree</b>; a good LCD at normal distance shows about 20.</li>
+<li>An edge is detectable when the difference is about <b>1%</b> of the mean luminance, which is why single grey-level steps on 8-bit displays are often visible.</li>
+<li>Acuity and contrast interact: the faintest visible contrast depends on spatial frequency (Figure 1).</li>
+</ul>
+<p>Light from a surface is L = αI·R: illumination I, reflectance R, and a geometric factor α. The eye measures only L, yet people judge R much better than L. The perceived reflectance of a surface is its <b>lightness</b>, as distinct from its luminance. Lightness often survives large changes in illumination; this is <b>lightness constancy</b>, and its mechanisms are not well understood.</p>
+<p>Insensitivity to slow gradients may help discount uneven lighting. Apparent brightness also depends on surroundings, which is <b>simultaneous contrast</b>. That is more complex than "a dark surround makes things look lighter": in the Munker–White illusion, grey strips surrounded mostly by white look lighter, and in Adelson's figures, perceived 3D structure changes lightness.</p>
+<p>The visual system is acutely sensitive to <b>edges</b>, which usually mark surface boundaries. It also detects boundaries in motion, disparity and texture, but hardly in colour alone. Edge perception interacts with form: gradual ramps look like sharp edges if that completes a shape, and <b>subjective contours</b> appear where there is no edge at all. The Craik–O'Brien–Cornsweet illusion shows that local contrast at an edge can set the lightness of whole regions.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Illusion"><button class="btn" data-lc="0" aria-pressed="true">Simultaneous contrast</button><button class="btn" data-lc="1" aria-pressed="false">Munker–White</button><button class="btn" data-lc="2" aria-pressed="false">Craik–O'Brien–Cornsweet</button></div><label><input type="checkbox" id="c20-reveal"> Reveal the true values</label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c20-lc" role="img" aria-label="Lightness illusions: grey patches of identical value that look different because of their surroundings or a brightness profile at an edge, with an option to reveal the actual values"></svg></div>
+<p class="log" id="c20-llog"></p>
+<figcaption><b>Figure 2.</b> Lightness depends on context. In <b>simultaneous contrast</b>, the same grey bar looks lighter on a dark ground. <b>Munker–White</b> reverses this: grey strips mostly bordered by white look lighter, not darker, so simple local contrast can't be the explanation. In the <b>Cornsweet</b> figure, two equal fields meet at a thin dark-to-light cusp, yet the whole of one side looks darker. Tick "reveal" to see the actual values.</figcaption>
+</figure>
+
+<p><b>Psychophysics</b> quantifies how physical stimuli map to perceived ones. Three classic laws:</p>
+<ul>
+<li><b>Weber's law</b> (1846): the just noticeable difference is a constant fraction of the stimulus, ΔI/I = k₁.</li>
+<li><b>Fechner's law</b> (1860): perceived strength is S = k₂ log I.</li>
+<li><b>Stevens's power law</b> (current practice): S = k₃I<sup>b</sup>, with b &lt; 1 for many visual quantities. CIELAB uses a modified version.</li>
+</ul>
+<p>In all three (with b &lt; 1), a given physical change matters more at low intensities than at high ones. They are empirical summaries, not mechanisms, but how many effects fit simple power laws is striking.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Display contrast ratio <input type="range" id="c20-cr" min="10" max="50" value="20"> <output id="c20-crv">100:1</output></label><label>Weber fraction <input type="range" id="c20-wf" min="5" max="50" value="10"> <output id="c20-wfv">1.0%</output></label><label>Stevens exponent b <input type="range" id="c20-sb" min="20" max="100" value="33"> <output id="c20-sbv">0.33</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c20-psy" role="img" aria-label="Perceived strength against stimulus intensity for Weber-Fechner logarithmic and Stevens power-law models, with a staircase of just-noticeable-difference steps, and a comparison of 256 evenly spaced code values"></svg></div>
+<p class="log" id="c20-plog"></p>
+<figcaption><b>Figure 3.</b> Psychophysical laws in action. The staircase shows Weber steps, each 1% (by default) above the last, from a display's black to its white. Counting them gives the number of distinguishable grey levels, which exceeds 256 for typical contrast ratios. That is why 8-bit greys can band, and why encodings spend their codes nonuniformly. The curves compare Fechner's logarithm with Stevens's power law (b = 1/3 is CIELAB's lightness), both scaled to the same endpoints.</figcaption>
+</figure>
+
+<h2 id="c20-co-s">Colour, range, acuity and motion</h2>
+<p class="sub">Three broad cone types, six decades of light, a tiny fovea, and illusions of continuous motion.</p>
+<p>Newton showed in 1666 that white light splits into, and recombines from, a spectrum. Humans see roughly 370–730 nm. Colour perception differs fundamentally from lightness: many different spectra give the same colour (<b>metamers</b>). For example, a suitable mix of 700 and 540 nm looks identical to pure 580 nm, so "yellow" says little about the spectrum, and colour is a purely perceptual quality. The two receptor classes divide the work. <b>Rods</b> sense light but not colour. Three types of <b>cones</b>, S, M and L, give colour. Calling them blue, green and red is wrong: L and M are broadly tuned and overlap heavily, so the spectrum can't be reconstructed from cone responses, unlike the narrow spatial sampling of the retina.</p>
+<p>Three cone types are why RGB displays work. But RGB has two problems: primaries differ between monitors, and RGB doesn't match how colour looks (yellow doesn't look like red plus green). CIE spaces aim for perceptual uniformity, a hard goal revised several times, but their chromatic axes aren't intuitive. <b>HSV</b>-style spaces use hue, saturation and value (brightness standing in for lightness), with hue arranged in a circle because the spectrum's ends look similar. They carry no more information than RGB, and neither captures constancy or simultaneous contrast. People also divide the continuous spectrum into four to six colours, and English has 11 basic colour terms. Berlin and Kay argued that such categories are a property of perception, not just culture.</p>
+<p>Natural light spans about six orders of magnitude, from about 10⁵ cd/m² for a white surface in sunlight to about 10⁻³ under starlight. At any moment, though, vision distinguishes only a small range, and that range shifts with <b>adaptation</b>. Dark adaptation takes minutes, and about 40 for completion; light adaptation takes under a minute. Cones serve <b>photopic</b> vision, rods <b>scotopic</b> vision, and both work in the <b>mesopic</b> range between.</p>
+<p>Each eye sees about 160° by 135°, and both together about 200° by 135°, with a 120° binocular overlap. Sharp vision covers only the <b>fovea</b>, about 1.7°, the width of a thumb at arm's length: stare at your thumb and the text beside it is unreadable. We don't notice because the eyes jump in <b>saccades</b>. A saccade takes 150–200 ms from trigger to completion, mostly planning, and the movement itself lasts about 20 ms at up to 500°/s. <b>Fixations</b> of about 300 ms gather detail between saccades, and the brain stitches the views together by means not well understood.</p>
+<p>Cones crowd the fovea, giving dense sampling. Rods are absent there, peak a little way out, then thin. Signals are also pooled over larger areas farther from the fovea, so acuity falls steeply. That is why dim stars vanish when looked at directly and reappear with averted gaze, and why night vision is blurry. The <b>blind spot</b>, where the optic nerve leaves the eye, matters mostly as a textbook demonstration.</p>
+<p><b>Motion</b> sensitivity depends on speed, direction, size and contrast, and shows contrast effects like brightness does. A small spot on a plain background must move about 0.2–0.3°/s to be seen; against texture, about a tenth of that. The world still looks stable despite saccades. Sensitivity drops during saccades, compensating eye movements track between them, and eye-position signals help assemble the views. A moving edge with no visible ends is ambiguous, because motion along the edge is invisible. This is the <b>aperture problem</b>, behind barber poles and a risk with very simple rendered textures.</p>
+<p>Film, video and real-time graphics rely on <b>apparent motion</b>: a sequence of still frames looks continuous because vision ignores the high-frequency part of stepwise motion. That needs about <b>10 Hz</b> or more with small steps. Separately, brightness flicker from frame changes is visible up to about <b>80 Hz</b> in bright light (40 Hz in dim), so displays must also exceed the <b>flicker-fusion</b> rate. Displays therefore separate two rates:</p>
+<ul>
+<li>Monitors <b>refresh</b> at 70–80 Hz, whatever their <b>frame update</b> rate.</li>
+<li>Broadcast TV refreshes at 60 Hz (NTSC) or 50 Hz (PAL), with two interlaced fields per frame.</li>
+<li>Cinema shows each of its 24 frames three times through a shutter, giving 72 Hz.</li>
+</ul>
+<p>Sampling motion in time can <b>alias</b>. The <b>wagon-wheel illusion</b>, where spokes appear to turn backwards, is temporal aliasing, more common in film than video because film's sampling rate is lower. Converting 24-frame film to 50 or 60 interlaced fields causes further artefacts.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Wheel speed <input type="range" id="c20-ws" min="0" max="300" value="280"> <output id="c20-wsv">2.80 rev/s</output></label><label>Frames per second <input type="range" id="c20-fps" min="6" max="60" value="24"> <output id="c20-fpsv">24</output></label><label>Spokes <input type="range" id="c20-sp" min="3" max="12" value="8"> <output id="c20-spv">8</output></label><label><input type="checkbox" id="c20-run" checked> Run</label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c20-wheel" role="img" aria-label="Two wheels with spokes: the left one turns continuously, the right one is only redrawn at the chosen frame rate, and at some speeds its spokes appear to stand still or rotate backwards"></svg></div>
+<p class="log" id="c20-wlog"></p>
+<figcaption><b>Figure 4.</b> The wagon-wheel effect as temporal aliasing. Spokes repeat every 360°/n, so the eye can only judge the per-frame rotation modulo that angle, and it takes the smallest one. When the true per-frame step is just under one spoke spacing, the nearest match is slightly backwards. The left wheel is drawn smoothly; the right one only at the chosen frame rate. The log gives the true and apparent speeds. Displays in a hidden or busy browser may also drop frames.</figcaption>
+</figure>
+
+<h2 id="c20-sp-s">Spatial vision: cues to depth</h2>
+<p class="sub">Inverse optics: many cues, each limited, combined with assumptions about the world.</p>
+<p>Vision is sometimes called <b>inverse optics</b>: undoing image formation to recover geometry, materials and lighting. The difficulty is that these are confounded in the image. Brightness mixes illumination and reflectance, and an image point constrains its source only to a half-line. So <b>surface layout</b>, the position and orientation of visible surfaces, is inferred from many <b>cues</b> plus non-visual information and assumptions. Cues fall into four groups: <b>oculomotor</b>, <b>binocular disparity</b>, <b>motion</b> and <b>pictorial</b>.</p>
+<p>Several distinctions organise the cues:</p>
+<ul>
+<li><b>Frames of reference</b>: <b>egocentric</b> frames attach to the eyes, head or body; <b>allocentric</b> (exocentric) frames attach to the world. <b>Depth</b> means egocentric distance.</li>
+<li><b>Orientation</b>: <b>slant</b> is the angle between the line of sight and the surface normal; <b>tilt</b> is the image direction of the projected normal.</li>
+<li><b>Scales</b>: <b>absolute</b> (metres, or eye heights), <b>relative</b> (twice as far) and <b>ordinal</b> (nearer or farther).</li>
+</ul>
+<p>The chapter tabulates which cues give which kind:</p>
+<ul>
+<li>Accommodation and convergence can give absolute depth, but only over short ranges.</li>
+<li>Disparity is relative unless scaled by vergence.</li>
+<li>Perspective cues are absolute given eye height.</li>
+<li>Familiar size is absolute.</li>
+<li>Texture gradients and shading are relative.</li>
+<li>Occlusion is only ordinal.</li>
+</ul>
+<p><b>Accommodation</b>, the focusing of the lens, is a weak cue, useless beyond about 2 m and worse after about 45 years of age. It differs from depth-of-field blur, which seems to give some ordinal information. <b>Convergence</b> (vergence) points both eyes at a point, and trigonometry gives depth: z = (ipd/2)/tan θ, where ipd is the interpupillary distance and θ the vergence angle, roughly (ipd/2)/θ for small angles. Equal steps in angle cover ever larger steps in depth, so vergence helps only out to a few metres. Accommodation and vergence drive each other, and stereo displays break that link, causing discomfort and errors.</p>
+<p><b>Binocular disparity</b> compares the two retinal images directly. Hold up a thumb and alternate eyes: the background jumps while the thumb stays put. Using disparity requires solving the <b>correspondence problem</b>, matching points between the eyes. Points nearer than fixation give <b>crossed</b> disparity; farther points give <b>uncrossed</b> disparity (strictly, relative to a curved surface called the horopter). Disparity is relative depth, made absolute by scaling with vergence, and its sensitivity also falls with distance.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Distance to the target <input type="range" id="c20-z" min="0" max="100" value="50"> <output id="c20-zv">2.0 m</output></label><label>Eye height <input type="range" id="c20-h" min="100" max="200" value="160"> <output id="c20-hv">1.60 m</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c20-depth" role="img" aria-label="Two geometric depth cues: a top view of two eyes converging on a point at the chosen distance, and a side view of an eye at a given height looking down at a point on the ground at the same distance, with the angles marked"></svg></div>
+<p class="log" id="c20-dlog"></p>
+<figcaption><b>Figure 5.</b> Two absolute depth cues, computed. Left: vergence, z = (ipd/2)/tan θ with ipd = 6.3 cm. Right: angle of declination below the horizon, d = h cot θ. The log converts a just-detectable 1-arcminute change in each angle into the smallest detectable change in distance. Both grow roughly with the square of distance, which is why vergence stops helping after a few metres. Declination scales with eye height, so it stays useful far longer.</figcaption>
+</figure>
+
+<p>Relative motion between eye and world makes <b>optic flow</b>. Moving sideways while fixating a point gives <b>motion parallax</b>, read much like disparity, and is a strong relative cue (weak for absolute depth). Objects rotating in depth reveal their 3D shape: the <b>kinetic depth effect</b>, called structure-from-motion in computer vision. Discontinuities in flow mark boundaries, and texture appearing or disappearing at an edge (<b>accretion and deletion</b>) shows which side is in front. These are <b>dynamic occlusion</b> cues. Speed can't be read from flow alone, yet <b>time to contact</b> can: with constant velocity it equals the target's image size divided by its rate of growth, the <b>τ</b> function.</p>
+<p><b>Pictorial cues</b> survive one-eyed, still viewing. They come in three groups:</p>
+<ul>
+<li><b>Linear perspective</b>: image position scales as 1/z, so parallel lines converge, sizes shrink with distance, and a ground plane ends at a horizon. Most such cues really estimate the distance of an object's contact point on the ground. For an eye at height h, a ground point θ below the horizon lies at d = h cot θ. Whether θ is measured from gravity or the horizon, and how h is known, are still open questions.</li>
+<li><b>Occlusion</b> cues, which give ordinal depth (below).</li>
+<li><b>Illumination</b> cues: shading, shadows, interreflection and aerial perspective.</li>
+</ul>
+<p><b>Shadows</b> help too. An <b>attached</b> shadow shows contact, and a <b>detached</b> one shows nearness without contact. The visual system tends to place an object at its shadow's position on the ground, assuming light from above.</p>
+<p>Orientation comes from a visible <b>horizon</b> (its direction gives tilt, and slant follows) or from <b>texture</b>. Texture gives two signals:</p>
+<ul>
+<li>A <b>texture gradient</b>: elements shrink and crowd with distance.</li>
+<li><b>Foreshortening</b>: compression along the tilt direction, so a circle seen at slant σ becomes an ellipse with axis ratio cos σ.</li>
+</ul>
+<p>Both assume the texture is uniform and isotropic, an example of the assumptions cues depend on. <b>Shape from shading</b> reads orientation from brightness changes over a uniform surface. It is rarely sufficient alone but can be compelling, especially for fine relief. <b>Junctions</b> in line drawings constrain 3D shape. <b>T-junctions</b> are strong occlusion signals that produce <b>amodal completion</b>, seeing a surface continue behind another. <b>Aerial perspective</b>, described by Leonardo, lowers contrast and shifts colour towards blue with distance, though contrary to popular belief it adds little blur.</p>
+
+<h2 id="c20-ob-s">Objects, sizes and events</h2>
+<p class="sub">Grouping then recognition; size and shape constancy; heading, collisions and attention.</p>
+<p>Vision scientists agree that vision is for objects, locations and events, but not on how. <b>Recognition</b> handles unfamiliar views easily yet prefers certain orientations: an upside-down image can be unrecognisable until turned. It seems to proceed in two steps. First, <b>grouping</b> organises the image by proximity, similarity of brightness, colour, shape and orientation, common motion, and more, without conscious awareness of the cues; camouflage works by defeating grouping. Second, groups are <b>identified</b> by one of three possible kinds of description:</p>
+<ul>
+<li><b>templates</b>: prototypical views;</li>
+<li><b>structural descriptions</b>: features and their relations, either as 2D per-view models or 3D models matched after recovering shape or pose;</li>
+<li><b>invariant features</b> that don't change with viewpoint.</li>
+</ul>
+<p>Which of these humans use is unclear.</p>
+<p>Without better information, larger retinal images look nearer (<b>relative size</b>). <b>Familiar size</b> gives absolute distance and can override perspective. Size, distance and visual angle are tied together, so knowing any two gives the third. On flat ground, the <b>horizon ratio</b> gives object size without distance, because the line of sight to the horizon cuts every object at exactly eye height. People perceive physical size, not retinal size: hands at arm's length and half that look nearly equal, though one image is twice the other, unless one overlaps the other and one eye is closed. Likewise, a table looks rectangular although its image is an irregular quadrilateral. These are <b>size</b> and <b>shape constancy</b>.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Observer motion"><button class="btn" data-of="0" aria-pressed="true">Moving towards a wall</button><button class="btn" data-of="1" aria-pressed="false">Turning (rotation)</button><button class="btn" data-of="2" aria-pressed="false">Sliding sideways</button><button class="btn" data-of="3" aria-pressed="false">Walking over ground, plus a moving object</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c20-flow" role="img" aria-label="Optic flow fields drawn as arrows for different observer motions: radial expansion from a focus, near-uniform flow from rotation, similar flow from sideways translation, and flow over a ground plane with an independently moving object whose arrows do not fit the pattern"></svg></div>
+<p class="log" id="c20-flog"></p>
+<figcaption><b>Figure 6.</b> Optic flow, computed by projecting the motion of 3D points. Moving towards a wall gives radial expansion; the focus of expansion is the heading. Turning on the spot and sliding sideways give nearly the same field near the centre of view, which is why the two are easily confused. Walking over ground gives flow that shrinks towards the horizon. An independently moving object (orange) shows up only as arrows that fit no motion through a static scene.</figcaption>
+</figure>
+
+<p>Three kinds of <b>event</b> perception are mainly visual:</p>
+<ul>
+<li><b>Self-motion.</b> Moving towards a textured wall gives a symmetric expanding flow, whose <b>focus of expansion</b> is the heading. Speed is not recoverable: doubling the world's size and the observer's speed gives identical flow. Rotation gives both its axis and its speed, but it looks much like sideways translation.</li>
+<li><b>Moving objects.</b> Detecting them is easy for a stationary observer and hard for a moving one, who must spot flow inconsistent with motion through a static scene.</li>
+<li><b>Collisions.</b> Contact will occur with whatever lies at the focus of expansion, at time τ. For a moving object, sailors' rule applies: an object that grows but stays at a constant bearing is on a collision course.</li>
+</ul>
+<p>People are extraordinarily sensitive to <b>human motion</b>. Lights on a walker's joints are enough to recognise walking, and even sex or the load carried (Johansson, 1973), so viewers notice small flaws in animated characters.</p>
+<p><b>Visual attention</b> ranges from where we look to what we notice. An item differing in one feature, such as shape or colour, <b>pops out</b> through parallel search. One defined by a conjunction of features needs slow serial search. Interfaces should, but often don't, exploit this.</p>
+
+<h2 id="c20-pp-s">Picture perception</h2>
+<p class="sub">Alberti's window in theory; conflicting cues and wrong viewpoints in practice.</p>
+<p>In principle, a still, one-eyed view could be matched exactly. Alberti (1435) imagined painting each point of a window the colour of the world behind it; the light reaching the eye would be unchanged. Graphics tries to paint that window without the world behind it. In practice, displays can't match real brightness, dynamic range or resolution. Constancy also works less well for pictures, because vision adapts to the room's light rather than the depicted light, which is why photographs and video need white balance. Little is known about how these limits affect spatial vision or object recognition.</p>
+<p>More is known about <b>pictorial space</b>. Accommodation, stereo and motion parallax all report a flat surface at screen distance, so perceived depth falls between what the picture shows and where the screen is. Images therefore often look smaller in scale than intended, while a distant cinema screen feels more spacious than a television with the same visual angle.</p>
+<p>A perspective image is correct only from its <b>centre of projection</b>. Viewed from too close, depth is compressed and surfaces look more frontal than they should; from too far, the reverse. Off-axis viewing distorts things further. Vision partly compensates, which is why every seat in a cinema works. Where viewpoint really matters, <b>viewing tubes</b> fix the eye position and hide the frame, removing stereo and parallax cues to the screen. Head-mounted displays go further, hiding the display surface and adding stereo and parallax consistent with the virtual world.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Vision senses patterns of change, not absolute light. Contrast thresholds are about 1% and depend on frequency. Lightness constancy and context (simultaneous contrast, edges) shape perceived brightness. Weber, Fechner and Stevens describe the mappings.</li>
+<li>Three broad, overlapping cone types make colour perceptual and metameric. Vision spans six decades of light by adapting. Only the 1.7° fovea is sharp, so saccades and fixations build the scene.</li>
+<li>Apparent motion needs more than about 10 Hz updates, and flicker needs 60–80 Hz refresh. Temporal sampling causes wagon-wheel aliasing.</li>
+<li>Depth cues are oculomotor (short range), disparity (relative), motion (parallax, flow, τ) and pictorial (perspective, d = h cot θ, texture, shading, shadows, T-junctions, aerial perspective). Each needs assumptions.</li>
+<li>Pictures conflict with cues to the screen and have a correct viewpoint. Displays can't reproduce real range or constancy, so aim for perceptual effectiveness, not physical identity.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../tone-reproduction/">Chapter 21: Tone reproduction</a>: mapping high-dynamic-range images onto displays.</p>
+<footer class="chapter-source">A standalone summary of Chapter 20 (by William B. Thompson) of <i>Fundamentals of Computer Graphics</i>, 4th edition, written in new words with redrawn diagrams. Illusions and calculations are my own reconstructions.</footer>

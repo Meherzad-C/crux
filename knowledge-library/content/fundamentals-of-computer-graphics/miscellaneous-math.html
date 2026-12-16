@@ -1,0 +1,147 @@
+<header class="reading-title">
+<p class="kick">Foundations · Chapter 2 of 26</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 2</span>Miscellaneous math</h1>
+<p class="lead">Much of graphics is translating maths straight into code, and <b>clean maths makes clean code</b>. This reference chapter gathers the tools the rest of the book leans on, always from a geometric point of view. It covers mappings and intervals, quadratic equations, angles and trigonometry, and vectors with dot and cross products and orthonormal frames. It then describes curves and surfaces in two ways, <b>implicit</b> (a test that is zero on the shape) and <b>parametric</b> (a recipe that generates points), with gradients and normals for each. It ends with the two workhorses: <b>linear interpolation</b> and the triangle's <b>barycentric coordinates</b>. Linear algebra proper waits until Chapter 5.</p>
+<p class="meta">About 16 minutes to read · 7 figures, 4 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-twoways" role="img" aria-label="The same circle described two ways. Left, implicit: contour lines of f of x y equals x squared plus y squared minus one, with f negative inside, zero on the circle and positive outside, and the gradient arrow pointing outward. Right, parametric: points p of phi equals cos phi, sin phi swept out as phi increases, with the tangent arrow"></svg></div>
+<figcaption><b>Figure 1.</b> Two ways to describe a shape. An <b>implicit</b> function is a test: evaluate f anywhere, and its sign says inside, on or outside, while its gradient gives the normal. A <b>parametric</b> function is a generator: feed it a parameter and it returns a point on the shape, and its derivative gives the tangent.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c2-sets-s">Sets, mappings, intervals, logs</a>
+<a href="#c2-quad-s">Quadratic equations</a>
+<a href="#c2-trig-s">Angles and trigonometry</a>
+<a href="#c2-vec-s">Vectors, dot and cross</a>
+<a href="#c2-frame-s">Orthonormal bases and frames</a>
+<a href="#c2-imp-s">Implicit curves and surfaces</a>
+<a href="#c2-par-s">Parametric curves and surfaces</a>
+<a href="#c2-lerp-s">Linear interpolation</a>
+<a href="#c2-tri-s">Triangles and barycentric coordinates</a>
+</nav>
+
+<h2 id="c2-sets-s">Sets, mappings, intervals and logarithms</h2>
+<p class="sub">Function notation is just a type signature.</p>
+<p>A <b>mapping</b> (function) takes an element of one set to an element of another, like a typed function in code. The notation f: ℝ → ℤ reads "f takes a real and returns an integer". The left set is the <b>domain</b>, the right set the <b>target</b>, and the set of values actually produced is the <b>range</b>. Useful sets include the reals ℝ, the non-negative reals ℝ⁺, the plane ℝ², n-dimensional space ℝⁿ, the integers ℤ, and the unit sphere S² (points in 3D, but a 2D set because two parameters cover it). The <b>Cartesian product</b> A × B is all ordered pairs; ℝ² is ℝ × ℝ.</p>
+<p>A function has an <b>inverse</b> only if it's a <b>bijection</b>: every target element is hit, and by exactly one domain element. Riders and horses with each person on exactly one horse and every horse ridden is a bijection; rider(horse) and horse(rider) are inverses. x³ on ℝ has an inverse (the cube root). x² doesn't: x and −x collide, and negatives are never reached. Restricted to ℝ⁺ → ℝ⁺, though, it inverts to √x.</p>
+<p><b>Intervals</b> restrict reals: (0, 1) is open and excludes its ends, [0, 1] is closed, and [0, 1) mixes the two. Products of intervals describe boxes, such as [0, 1]³ for the unit cube. Interval <b>intersection</b>, <b>union</b> and <b>difference</b> are easy to draw on number lines: [3, 5) ∩ [4, 6] = [4, 5), [3, 5) ∪ [4, 6] = [3, 6], and difference depends on order, [3, 5) − [4, 6] = [3, 4) but [4, 6] − [3, 5) = [5, 6]. <b>Logarithms</b> invert exponentiation: log<sub>a</sub>x is the power a must be raised to to give x. Logs turn products into sums and quotients into differences, and change base by a constant factor. The natural log, ln, uses e ≈ 2.718, the base for which the derivatives of logs and exponentials have no extra constant. Since fields disagree on what a bare "log" means, the book always states the base.</p>
+
+<h2 id="c2-quad-s">Solving quadratic equations</h2>
+<p class="sub">Check the discriminant before taking a square root.</p>
+<p>Ax² + Bx + C = 0 asks where the parabola y = Ax² + Bx + C crosses the x-axis: two, one or no times. Dividing by A and completing the square gives the familiar formula x = (−B ± √(B² − 4AC)) / 2A. The <b>discriminant</b> D = B² − 4AC decides the count: positive gives two real roots, zero gives one double root, and negative gives none. For example, 2x² + 6x + 4 = 0 has D = 4 and roots −1 and −2; x² + x + 1 has D = −3 and no real roots. In code, compute D first and return "no roots" if it's negative. A footnote matters for ray tracing: when B is large, −B + √D subtracts nearly equal numbers and loses precision. A robust solver computes one root the usual way and the other as 2C / (−B ∓ √D), picking signs so nothing cancels.</p>
+
+<figure class="panel">
+<div class="ctl"><label>A <input type="range" id="c2-qa" min="-30" max="30" value="20"> <output id="c2-qav">2.0</output></label><label>B <input type="range" id="c2-qb" min="-80" max="80" value="60"> <output id="c2-qbv">6.0</output></label><label>C <input type="range" id="c2-qc" min="-60" max="60" value="40"> <output id="c2-qcv">4.0</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-quad" role="img" aria-label="Plot of the parabola y equals A x squared plus B x plus C with its real roots marked where it crosses the x axis"></svg></div>
+<p class="log" id="c2-qlog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Roots are where the parabola meets the x-axis. The default is the book's example, 2x² + 6x + 4, with roots −2 and −1. Lift C until the curve clears the axis and the discriminant turns negative; the log also shows the cancellation-free second-root formula giving the same answer.</figcaption>
+</figure>
+
+<h2 id="c2-trig-s">Angles and trigonometry</h2>
+<p class="sub">Angles are arc lengths; counterclockwise is positive.</p>
+<p>Two half-lines from a point cut the unit circle into two arcs, and either arc's length is a valid angle between them; the two add up to 2π. A common convention takes the smaller arc, signed by the order of the half-lines, so angles fall in [−π, π]. Arc length is measured in <b>radians</b>; 180° = π radians. The <b>Pythagorean theorem</b>, a² + o² = h² for a right triangle, follows from fitting four copies of the triangle inside a square of side a + o. The ratios give sine (o/h), cosine (a/h) and tangent (o/a), and their reciprocals csc, sec and cot. They define <b>polar coordinates</b> (distance plus angle from the +x axis, counterclockwise positive, φ ∈ (−π, π]); for example (1, √3) is radius 2 at angle π/3.</p>
+<p>Trig functions are periodic, so their inverses need restricted ranges. Standard libraries give asin and atan results in [−π/2, π/2] and acos in [0, π]. The most useful is <b>atan2(s, c)</b>, which takes values proportional to a sine and a cosine and returns the full angle in [−π, π]: the polar angle of a point. The book lists the standard identities for reference: shifts, Pythagorean forms, sum and difference, double and half angle, and products. For any triangle with sides a, b, c opposite angles A, B, C it gives the <b>law of sines</b> (sin A/a = sin B/b = sin C/c), the <b>law of cosines</b> (c² = a² + b² − 2ab cos C), the law of tangents, and Heron-style area from side lengths alone.</p>
+
+<h2 id="c2-vec-s">Vectors, dot and cross products</h2>
+<p class="sub">Think arrows, not number lists.</p>
+<p>A <b>vector</b> is a length and a direction, best pictured as an arrow; two arrows with the same length and direction are the same vector wherever they are drawn. Code should treat vectors as objects, with only the low-level operations knowing the numbers. A vector can hold an <b>offset</b> ("two paces east, three north") or a <b>location</b>, which is really an offset from an agreed origin. Adding two offsets makes sense; adding two locations generally doesn't, except inside a weighted average. Vectors add head to tail (the parallelogram rule, so a + b = b + a), negate to reverse direction, subtract as b − a = −a + b, and scale by real numbers.</p>
+<p>Any two non-parallel 2D vectors are <b>linearly independent</b> and form a <b>basis</b>: every vector is a unique weighted sum of them. If the basis vectors are perpendicular and unit length (<b>orthonormal</b>), the weights are <b>Cartesian coordinates</b>, and length is √(x² + y²) by Pythagoras. Coordinates are written as an ordered pair or a column, with a transpose mark for a row.</p>
+<p>The <b>dot product</b> a · b = ‖a‖ ‖b‖ cos φ is a scalar. It's the standard way to get the cosine of the angle between two vectors. Divided by ‖b‖, it gives the length of a's <b>projection</b> onto b. It's commutative and distributive, and in Cartesian coordinates it's simply x<sub>a</sub>x<sub>b</sub> + y<sub>a</sub>y<sub>b</sub> (+ z<sub>a</sub>z<sub>b</sub>). The <b>cross product</b> a × b (3D only) is a vector perpendicular to both, with length ‖a‖ ‖b‖ sin φ, the area of the parallelogram the two vectors span. Convention fixes z = x × y, which makes y × z = x and z × x = y, with reversed order giving negatives. Any vector crossed with itself is zero, and a × b = −(b × a). Whether z points to the sky or the ground, given x east and y north, is the <b>right-handed</b> convention: curl your right hand from x to y and your thumb gives z (up). In coordinates, a × b = (y<sub>a</sub>z<sub>b</sub> − z<sub>a</sub>y<sub>b</sub>, z<sub>a</sub>x<sub>b</sub> − x<sub>a</sub>z<sub>b</sub>, x<sub>a</sub>y<sub>b</sub> − y<sub>a</sub>x<sub>b</sub>).</p>
+
+<figure class="panel">
+<div class="ctl"><label>Angle of a <input type="range" id="c2-aa" min="-180" max="180" value="15"> <output id="c2-aav">15°</output></label><label>Length of a <input type="range" id="c2-al" min="5" max="30" value="20"> <output id="c2-alv">2.0</output></label><label>Angle of b <input type="range" id="c2-ba" min="-180" max="180" value="70"> <output id="c2-bav">70°</output></label><label>Length of b <input type="range" id="c2-bl" min="5" max="30" value="15"> <output id="c2-blv">1.5</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-dot" role="img" aria-label="Two vectors a and b from a common origin, the parallelogram they span whose area is the length of the cross product, and the projection of a onto b whose length is the dot product divided by the length of b"></svg></div>
+<p class="log" id="c2-dlog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Dot and cross products, both read geometrically. The orange segment is a's projection onto b, of length a · b / ‖b‖; it goes negative (points backwards) when the angle exceeds 90°. The shaded parallelogram's area is ‖a × b‖; its sign here (the z component) flips when b swings clockwise past a.</figcaption>
+</figure>
+
+<h2 id="c2-frame-s">Orthonormal bases and coordinate frames</h2>
+<p class="sub">Most graphics bookkeeping is converting between frames.</p>
+<p>Three vectors u, v, w form an <b>orthonormal basis</b> when each has length 1 and each pair has dot product 0. It's right-handed if w = u × v. The canonical x, y, z basis and its origin o are special only because the program stores everything relative to them. They're never stored themselves, and this is the <b>global</b> or <b>world</b> coordinate system. Any other <b>frame</b> (an origin p plus a basis u, v, w), such as one attached to a plane's nose in a flight simulator, is a <b>local</b> coordinate system, stored as vectors in world coordinates. Converting a vector's local coordinates (u<sub>a</sub>, v<sub>a</sub>, w<sub>a</sub>) to world coordinates is just evaluating u<sub>a</sub>u + v<sub>a</sub>v + w<sub>a</sub>w. The other way round uses dot products: u<sub>b</sub> = u · b, v<sub>b</sub> = v · b, w<sub>b</sub> = w · b. That works because the basis is orthonormal, so each dot product isolates one coordinate. Chapter 6 redoes this with matrices.</p>
+<p>Two constructions come up constantly. <b>From one vector a</b>, for example a surface normal where rotation around it doesn't matter: set w = a/‖a‖. Pick any t not parallel to w; a robust choice copies w and sets its smallest-magnitude component to 1. Then u = (t × w)/‖t × w‖ and v = w × u. <b>From two vectors</b>, for example a camera's view direction a and up direction b: w = a/‖a‖, u = (b × w)/‖b × w‖, v = w × u. This works even if a and b aren't perpendicular: w follows a exactly, and v becomes the closest vector to b that is perpendicular to w ("holding the camera straight"). It fails only if a and b are parallel. The same recipe <b>squares up</b> a basis that rounding or low-precision storage has bent. It favours w over v over u, so when the truly closest orthonormal basis is needed, the SVD (Chapter 5) does better.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-basis" role="img" aria-label="Building a camera basis from a view direction a and an up direction b that are not perpendicular: w is a normalised, u is b cross w normalised, and v is w cross u, which is the closest vector to b that is perpendicular to w"></svg></div>
+<figcaption><b>Figure 4.</b> A camera basis from two non-perpendicular vectors. w follows the view direction exactly. u = b × w (normalised) is horizontal, and v = w × u is the nearest vector to the requested up direction b that is perpendicular to w. If b were parallel to a, b × w would be zero and the recipe would fail.</figcaption>
+</figure>
+
+<h2 id="c2-imp-s">Implicit curves and surfaces</h2>
+<p class="sub">A function that is zero on the shape, with a gradient that is its normal.</p>
+<p>An <b>implicit</b> 2D curve is the set where f(x, y) = 0. For example (x − x<sub>c</sub>)² + (y − y<sub>c</sub>)² − r² = 0 is a circle. Points on the curve aren't generated, just tested, but f is defined everywhere: picture it as terrain with the curve as the shoreline at sea level, splitting the plane into f &gt; 0 and f &lt; 0 regions. Any f = c is also a curve. The vector form (p − c) · (p − c) − r² = 0, or ‖p − c‖ − r = 0, says "points at distance r from c" directly. The authors urge vector forms: they carry more geometry, map to cleaner code, and avoid copy-paste x/y/z typos.</p>
+<p>The <b>gradient</b> ∇f = (∂f/∂x, ∂f/∂y) points straight uphill, so on the curve it's perpendicular to the tangent: it's the curve's <b>normal</b>, pointing towards the positive side. (A partial derivative is the ordinary slope with the other variable held fixed.) For x² + y² − 1 the gradient (2x, 2y) points outward. Scaling the equation by A changes the gradient's length, and a negative A flips it inward, turning the circle from the rim of a pit into the base of a bump.</p>
+<p><b>Implicit lines.</b> Slope-intercept y = mx + b can't express vertical lines, and fixing C = 1 in Ax + By + C = 0 can't express lines through the origin. Geometry gives a clean answer instead. The gradient (A, B) is perpendicular to the line, so for points (x₀, y₀) and (x₁, y₁) take (A, B) = (y₀ − y₁, x₁ − x₀) and solve for C:</p>
+<p class="mono" data-appearance="centered">(y₀ − y₁)x + (x₁ − x₀)y + x₀y₁ − x₁y₀ = 0</p>
+<p>It has no division, so no degenerate cases. Its value at any point is proportional to the <b>signed distance</b> from the line, and dividing by √(A² + B²) makes it exactly the distance. That fact drives triangle rasterisation in Chapter 8.</p>
+<p>Quadratic implicits (Ax² + Bxy + Cy² + Dx + Ey + F = 0) are <b>quadrics</b>: ellipses, hyperbolas, parabolas, circles and lines. In 3D, f(p) = 0 is a <b>surface</b>, and its gradient is the <b>surface normal</b> needed for lighting; using −f flips the normal. A <b>plane</b> through a with normal n is (p − a) · n = 0. Through three points it's (p − a) · ((b − a) × (c − a)) = 0, "the box spanned by p − a, b − a and c − a has zero volume", equivalently a 3 × 3 determinant. Either compact form codes well, while the fully expanded version is a typo trap: clean maths, clean code. Spheres and axis-aligned ellipsoids are 3D quadrics. A single implicit equation can't make a useful 3D curve; you need two at once, such as two planes meeting in a line.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Point x <input type="range" id="c2-px" min="-40" max="40" value="20"> <output id="c2-pxv">2.0</output></label><label>Point y <input type="range" id="c2-py" min="-30" max="30" value="15"> <output id="c2-pyv">1.5</output></label><label><input type="checkbox" id="c2-norm" checked> Normalise (A, B)</label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-line" role="img" aria-label="An implicit line through two points with parallel contour lines where f equals minus two to two, the gradient vector A B perpendicular to it, and a movable point whose signed distance is shown"></svg></div>
+<p class="log" id="c2-llog" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> The implicit line through p₀ = (−3, −1) and p₁ = (3, 1), built with the division-free formula. The faint lines are where f takes other constant values, evenly spaced and parallel. With (A, B) normalised, f at the movable point is its exact signed distance; without normalising it's the distance times √(A² + B²).</figcaption>
+</figure>
+
+<h2 id="c2-par-s">Parametric curves and surfaces</h2>
+<p class="sub">Feed in a parameter, get out a point.</p>
+<p>A <b>parametric</b> curve p(t) = (g(t), h(t)) generates points directly, which makes it easy to walk along. It's natural to speak of it as a moving point with a velocity, even when nothing moves. The <b>line</b> through p₀ and p₁ is p(t) = p₀ + t(p₁ − p₀): "start at p₀ and go fraction t of the way to p₁", with t &lt; 0 and t &gt; 1 beyond the ends. Equivalently p(t) = o + t<b>d</b>; with unit d, t is exactly distance (<b>arc-length parameterisation</b>, which any curve has in principle but not always in closed form). A <b>circle</b> is (x<sub>c</sub> + r cos φ, y<sub>c</sub> + r sin φ), with φ restricted to a half-open interval of length 2π so each point has one parameter; scaling x and y separately gives an ellipse.</p>
+<p>In 3D, (cos t, sin t, t) is a helix, and the line x = 2 + 7t, y = 1 + 2t, z = 3 − 5t is far clearer as p = o + td with o = (2, 1, 3) and d = (7, 2, −5). At t = 2 it's (16, 5, −7). A segment restricts t to an interval, and p(0.5) = (a + b)/2 is the midpoint. A <b>ray</b> restricts t to [0, ∞). From here on the book loosely calls lines, segments and rays all "rays".</p>
+<p>A <b>parametric surface</b> p(u, v) needs two parameters. Treating the Earth as a sphere of radius r, <b>spherical coordinates</b> give x = r cos φ sin θ, y = r sin φ sin θ, z = r cos θ. Here θ is measured down from the z-axis and φ around it (the book fixes this convention, since fields differ), and the inverse is θ = acos(z/‖p‖), φ = atan2(y, x). Holding v fixed and varying u traces an <b>isoparametric curve</b>, whose derivative p<sub>u</sub> is a tangent; p<sub>v</sub> is another. Their cross product n = p<sub>u</sub> × p<sub>v</sub> is the normal, and by convention points outward.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-summary" role="img" aria-label="Summary table comparing implicit and parametric descriptions: what defines them, how to get points, how to test a point, where the normal comes from and where the tangents come from"></svg></div>
+<figcaption><b>Figure 6.</b> Implicit versus parametric, side by side. Each form makes one job easy and the other hard: implicit shapes are easy to test and give normals from the gradient; parametric shapes are easy to sample and give tangents from derivatives. The missing vector comes from building a basis.</figcaption>
+</figure>
+
+<h2 id="c2-lerp-s">Linear interpolation</h2>
+<p class="sub">Perhaps the most common operation in graphics.</p>
+<p>The segment p = (1 − t)a + tb passes through a at t = 0 and b at t = 1, with weights that are linear in t: that's <b>linear interpolation</b>. The same pattern connects data points (x<sub>i</sub>, y<sub>i</sub>) with straight segments: on each interval, set t = (x − x<sub>i</sub>)/(x<sub>i+1</sub> − x<sub>i</sub>) and blend y<sub>i</sub> to y<sub>i+1</sub>. The general recipe: make a variable t that runs from 0 to 1 as you move from item A to item B, and take (1 − t)A + tB.</p>
+
+<h2 id="c2-tri-s">Triangles and barycentric coordinates</h2>
+<p class="sub">Three weights that sum to one, and say everything.</p>
+<p>Triangles are the basic modelling primitive, usually with properties such as colour attached to the vertices and interpolated across. In 2D, the signed <b>area</b> is half a 2 × 2 determinant of the edge vectors. It's positive when a, b, c run counterclockwise and negative otherwise.</p>
+<p>The interpolation tool is <b>barycentric coordinates</b>. Treat a as an origin and b − a, c − a as a skewed basis, so p = a + β(b − a) + γ(c − a). Rearranged with α = 1 − β − γ, that's p = αa + βb + γc with α + β + γ = 1: a city whose two sets of parallel streets don't meet at right angles, which you'd soon navigate easily. The coordinates are defined everywhere in the plane:</p>
+<ul>
+<li>p is <b>inside</b> exactly when all three are between 0 and 1.</li>
+<li>One coordinate zero, with the others between 0 and 1, means p is on an edge.</li>
+<li>Two zeros means p is at a vertex.</li>
+</ul>
+<p>The same weights blend any vertex property: colour, normals, texture coordinates.</p>
+<p>Computing them, three ways:</p>
+<ol>
+<li>Solve the 2 × 2 linear system for β and γ.</li>
+<li>Use geometry: β is the signed distance from the line through a and c, scaled to be 1 at b. So evaluate that line's implicit function at p and divide by its value at b. γ works the same way with edge ab, and α = 1 − β − γ. The division is safe unless the triangle has nearly zero area.</li>
+<li>Use areas: each coordinate is the signed area of the sub-triangle opposite its vertex, divided by the whole area. A point outside gives a negative sub-area, which is why signed areas are needed.</li>
+</ol>
+<p>In <b>3D</b> the same p = αa + βb + γc sweeps the triangle's plane. The normal is n = (b − a) × (c − a), following the right-hand rule but not unit length, and the area is half its length. That area is unsigned. To recover signs, compute sub-triangle normals n<sub>a</sub> = (c − b) × (p − b) and so on; a sub-normal that flips direction relative to n means a negative coordinate. Dot each with n and divide by ‖n‖²: α = n · n<sub>a</sub>/‖n‖², and likewise for β and γ.</p>
+
+<figure class="panel">
+<div class="ctl"><label><input type="checkbox" id="c2-bcol" checked> Interpolate vertex colours</label><span class="mono" data-appearance="control-note">Drag the point (or a vertex) in the figure.</span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-bary" data-diagram-interactive role="img" aria-label="A triangle with vertices a, b and c and a draggable point p. The three sub-triangles opposite each vertex are shaded, and alpha, beta and gamma are shown as ratios of their signed areas to the whole, together with an inside or outside verdict and the interpolated colour"></svg></div>
+<p class="log" id="c2-blog" aria-live="polite"></p>
+<figcaption><b>Figure 7.</b> Barycentric coordinates as area ratios (drag p or any vertex). Each coordinate is the signed area of the sub-triangle opposite its vertex divided by the whole. Drag p outside and one area turns negative, which is exactly the outside test. With colours on, the background shows α red + β green + γ blue: smooth interpolation across the triangle, continuing outside it.</figcaption>
+</figure>
+
+<p>The chapter's FAQ makes three points. There's no useful <b>vector division</b>, though asking why leads to quaternions. There's nothing as clean as barycentrics for polygons with more sides, which is one reason triangles dominate. And there's no implicit form for a 3D line, only a pair of planes. The notes add a little history. Grassmann largely invented vector analysis in the mid-1800s, was ignored, and is now the inspiration for <b>geometric algebra</b>. Hamilton's <b>quaternions</b>, from the same era, are invaluable for orientations.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>f: A → B is a type signature. Only bijections have inverses. Use atan2 for full-circle angles, and check a quadratic's discriminant first.</li>
+<li>Dot product: cos of the angle and projections. Cross product: a perpendicular vector whose length is the parallelogram area. Right-handed: z = x × y.</li>
+<li>Build orthonormal frames with normalise, cross, cross. World to local coordinates is three dot products.</li>
+<li>Implicit shapes are tests (sign gives the side, gradient gives the normal); parametric shapes are generators (derivatives give tangents, their cross gives the normal).</li>
+<li>The implicit line through two points has no division and measures signed distance. Linear interpolation is (1 − t)A + tB.</li>
+<li>Barycentric (α, β, γ) sum to 1, test inside-ness and interpolate vertex data. Compute them from implicit edge lines or signed sub-areas.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../raster-images/">Chapter 3: Raster images</a>: pixels, displays, gamma, and compositing with alpha.</p>
+<footer class="chapter-source">A standalone summary of Chapter 2 of <i>Fundamentals of Computer Graphics</i>, 4th edition, by Steve Marschner and Peter Shirley, written in new words with redrawn diagrams. Exercises are omitted.</footer>

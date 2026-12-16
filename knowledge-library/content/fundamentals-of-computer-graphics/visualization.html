@@ -1,0 +1,174 @@
+<header class="reading-title">
+<p class="kick">Applications · Chapter 26 of 26 (by Tamara Munzner)</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 26</span>Visualization</h1>
+<p class="lead">Visualization uses computer-generated images to help people understand data, spatial or not. It is for problems that aren't defined well enough to hand to an algorithm: exploring unfamiliar data for new hypotheses, confirming suspected ones, or presenting known results. It works by moving thought onto perception, using images as external memory that the fast, parallel visual system can read. The chapter covers resource limits, data types, a four-layer human-centred design process, the principles of <b>visual encoding</b> (marks and channels, colour, 2D versus 3D, labels) and <b>interaction</b>, ways to compose views and reduce data, and examples for tables, graphs, trees, maps and fields.</p>
+<p class="meta">About 14 minutes to read · 5 figures, 5 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Representation"><button class="btn" data-gv="0" aria-pressed="false">Text list</button><button class="btn" data-gv="1" aria-pressed="true">Node-link drawing</button></div><span class="mono" data-appearance="control-note">Click a topic to light up its neighbours.</span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c26-geb" data-diagram-interactive role="img" aria-label="Relationships among thirteen topics from Godel, Escher, Bach shown either as a text list of pairs or as a layered node-link drawing, with the neighbours of a chosen topic highlighted"></svg></div>
+<p class="log" id="c26-glog"></p>
+<figcaption><b>Figure 1.</b> Perception standing in for memory. The same 15 relationships between topics from <i>Gödel, Escher, Bach</i> appear as a list of pairs and as a node-link drawing. In the list, finding everything two steps from "Paradoxes" means reading, remembering and cross-checking. In the drawing, the eye simply follows lines. Click any topic to highlight its one-step (orange) and two-step (blue) neighbours. The list highlights the same pairs, but they're scattered.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c26-bg-s">Background and limits</a>
+<a href="#c26-dt-s">Data types</a>
+<a href="#c26-hc-s">Human-centred design</a>
+<a href="#c26-ve-s">Visual encoding</a>
+<a href="#c26-in-s">Interaction</a>
+<a href="#c26-cv-s">Composite and adjacent views</a>
+<a href="#c26-dr-s">Data reduction</a>
+<a href="#c26-ex-s">Examples</a>
+</nav>
+
+<h2 id="c26-bg-s">Background and limits</h2>
+<p class="sub">Three scarce resources: computation, human attention and memory, and pixels.</p>
+<p>The <b>visual encoding</b>, the mapping from data attributes to an image, is the central design choice. It depends on perception, the data and the task. People have communicated with images since cave paintings more than 30,000 years ago. Cartography is thousands of years old. William Playfair drew the first charts of abstract, non-spatial data in the 18th century. Interactive visualization of large datasets became possible only with fast graphics hardware in recent decades.</p>
+<p>Designs must respect three limits:</p>
+<ul>
+<li><b>Computation.</b> Interactive response needs algorithms that run in a fraction of a second.</li>
+<li><b>Human capacity.</b> Memory and attention are scarce. Visual working memory holds surprisingly little, which leaves us open to <b>change blindness</b>, missing even large changes while attending elsewhere. Vigilance in search tasks drops off within hours.</li>
+<li><b>Display capacity.</b> Designers run out of pixels. <b>Information density</b>, encoded information against unused space, trades less navigation against more clutter.</li>
+</ul>
+
+<h2 id="c26-dt-s">Data types</h2>
+<p class="sub">Items and dimensions; quantitative, ordered and categorical; graphs; spatial fields.</p>
+<p>In a table, rows are <b>items</b> and columns are <b>dimensions</b> (attributes). Dimensions come in three types:</p>
+<ul>
+<li><b>Quantitative</b>, such as height: arithmetic makes sense, so 68 in − 42 in = 26 in.</li>
+<li><b>Ordered</b>, such as shirt size: medium lies between small and large, but large minus medium means nothing.</li>
+<li><b>Categorical</b>, such as favourite fruit: values can only be the same or different.</li>
+</ul>
+<p><b>Relational</b> data are graphs, or networks: nodes joined by links, both possibly carrying attributes. Trees are the hierarchical special case. ("Graph" is overloaded: statisticians use it to mean a chart.) <b>Spatial</b> data come with positions, such as geography or MRI and CT volumes, carrying scalars, vectors or tensors at each point. Non-spatial data can be <i>placed</i> in space too, but then position is a design choice, and one of the most central and difficult.</p>
+<p>How many dimensions and items there are drives everything. Methods for a few columns fail with hundreds, and what works for hundreds of items may fail for millions, through computation or, worse, through clutter that no algorithm can fix. Dimensions may have hierarchical structure, such as several time scales. Data are often <b>transformed</b> into <b>derived dimensions</b>. A temperature might be kept raw for spotting weather anomalies, made ordered (hot, warm, cold) for a shower, or made categorical (burnt or not) for toast. Clustering a year of daily power curves into a few representative curves is a powerful example.</p>
+
+<h2 id="c26-hc-s">Human-centred design</h2>
+<p class="sub">Four nested layers, each with its own threats and its own validation.</p>
+<p>Design cascades through four layers, each feeding the next:</p>
+<ol>
+<li><b>Domain problem characterisation.</b> Different tasks need different encodings, even for the same data. A test-coverage overview suits one software task; a node-link drawing of module structure suits refactoring. Users seldom state their needs as operations on data, so designers work with them over time: interviewing, observing, prototyping and watching the prototypes in use (requirements analysis helps).</li>
+<li><b>Data and operation abstraction.</b> Restate the problem as generic operations, such as sort, filter, characterise distributions and trends, find outliers, correlate, or follow paths in a graph. Problems from different domains may share one abstraction. This layer often derives new data, for example converting a graph into a tree, or thresholding a table into a graph.</li>
+<li><b>Encoding and interaction design</b> (the rest of the chapter).</li>
+<li><b>Algorithm design.</b></li>
+</ol>
+<p>Each layer is validated differently:</p>
+<ul>
+<li>The problem: interviews before building, and adoption rates after.</li>
+<li>The abstraction: field studies of real use, and analysis of the images produced.</li>
+<li>The encoding: argue that no choice violates known perceptual principles (necessary but not sufficient), then run lab studies measuring time and error.</li>
+<li>The algorithm: complexity analysis, then measured speed and memory.</li>
+</ul>
+
+<h2 id="c26-ve-s">Visual encoding</h2>
+<p class="sub">Marks carry information through channels, which are not created equal.</p>
+<p>Encodings use <b>marks</b> (points, lines, areas, volumes) whose <b>channels</b> (position, colour, size, shape, orientation, motion and so on) carry data dimensions. A scatterplot might use horizontal position, vertical position, colour and size for four dimensions. Coding one dimension redundantly in two channels shows less, but more clearly. Channels differ in three properties:</p>
+<ul>
+<li><b>Distinguishability</b>, which depends on the data type (Figure 2). <b>Position</b> is best for all types and dominates perception, so the two most important dimensions usually get x and y. Length and angle suit quantities but not categories; hue suits categories but not quantities. The channel's range must also match the data's: line width can show three or four levels, not dozens.</li>
+<li><b>Separability.</b> Colour and position are <b>separable</b>, safe for independent dimensions. Width and height are <b>integral</b>: they fuse into area. Size also interacts with other channels, since small marks hide their shape and colour.</li>
+<li><b>Popout.</b> A red item among blue ones, or a circle among squares, is found in parallel, whatever the number of distractors. Many channels pop out, including curvature, flicker, stereo depth and lighting direction, but only one at a time. A target defined by a <b>conjunction</b> of features takes time proportional to the number of items (Chapter 20).</li>
+</ul>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Data type"><button class="btn" data-dt="0" aria-pressed="true">Quantitative</button><button class="btn" data-dt="1" aria-pressed="false">Ordered</button><button class="btn" data-dt="2" aria-pressed="false">Categorical</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c26-rank" role="img" aria-label="Visual channels ranked from most to least accurate for the chosen data type, each with a small example encoding the values 1 to 4"></svg></div>
+<p class="log" id="c26-rlog"></p>
+<figcaption><b>Figure 2.</b> Channel rankings by data type, redrawn after Mackinlay (1986) as the chapter presents them, from most accurate at the top. Each row encodes the same four values with that channel. Position wins every time. Length and angle drop from near the top for quantities to near the bottom for categories, while hue rises the other way: you can tell red from blue reliably, but not say how much bluer.</figcaption>
+</figure>
+
+<p><b>Colour</b> is powerful and widely misused. Treat it as three channels: hue, saturation and lightness. Region size matters. Small marks need bright, saturated colours to be distinguished; large areas such as backgrounds need pale, low-saturation colours. <b>Hue</b> is excellent for categories but has a small range: about a dozen distinguishable hues for small scattered marks, and fewer than eight is a good rule, counting the background and neutral colours. <b>Lightness</b> and <b>saturation</b> are ordered by perception itself: grey always lies between black and white, and pink between red and white. Hue isn't. People order red, blue, green and yellow differently, except through learned conventions such as traffic lights or the rainbow.</p>
+<p>Quantities use <b>colourmaps</b>. The default <b>rainbow</b> map is a poor choice for three reasons: it orders by hue, it isn't perceptually linear (equal data steps don't look equal), and its luminance, to which the eye responds most, isn't even monotonic. A map whose lightness rises steadily shows the ordering, and hue can then add meaningful categories, such as sea, shelf, lowland and peak. Colourmaps should also match whether the data are <b>sequential</b> or <b>diverging</b> (ColorBrewer helps). About 10% of men have red–green colour deficiency, so if a domain convention demands red and green, add lightness or saturation as a redundant cue, and check the scheme with a simulator.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Colour map"><button class="btn" data-cm="0" aria-pressed="true">Rainbow</button><button class="btn" data-cm="1" aria-pressed="false">Lightness ramp</button><button class="btn" data-cm="2" aria-pressed="false">Ramp + terrain hues</button><button class="btn" data-cm="3" aria-pressed="false">Diverging</button></div><label><input type="checkbox" id="c26-cvd"> Simulate red–green deficiency</label></div>
+<canvas id="c26-cmap" class="rtcv" width="640" height="300" aria-label="A synthetic elevation field rendered with the chosen colour map, beside the colour map itself and a plot of its lightness from low to high values"></canvas>
+<p class="log" id="c26-clog"></p>
+<figcaption><b>Figure 3.</b> One elevation field (sea floor to peaks, sea level at the white tick), four colourmaps. Right: each map's CIELAB lightness from low to high. The rainbow's lightness goes up and down, so equal height steps look unequal and a broad band collapses into yellow. The lightness ramp is monotonic and reads correctly in greyscale. Adding hue on top of a monotonic ramp names the regions. A diverging map centres on sea level. Tick "simulate" to see the maps through deuteranope eyes.</figcaption>
+</figure>
+
+<p><b>2D or 3D?</b> Enthusiasm for 3D in the late 1980s gave way to an understanding of its costs for abstract data:</p>
+<ul>
+<li><b>Occlusion</b> hides parts of the data, and people must assemble many views in limited working memory.</li>
+<li><b>Perspective</b> distorts heights, so comparing bars in a 3D bar chart is harder than in aligned 2D charts.</li>
+<li>Text at arbitrary 3D orientations is hard to read.</li>
+</ul>
+<p>A year of daily power-consumption curves drawn as a 3D surface shows only coarse patterns. Clustered representative curves in 2D, linked to a calendar coloured by cluster, show far more. For inherently 3D data, such as airflow over a wing or an MRI scan, 3D's benefits do outweigh its costs.</p>
+<p><b>Labels</b> make the difference between pretty and useful. Label axes and ticks. Give legends for colour patches and ramps. Thin out item labels with placement algorithms that avoid overlap, or show them on demand. Choosing one representative label for a group is easy; synthesising a new one is hard.</p>
+
+<h2 id="c26-in-s">Interaction</h2>
+<p class="sub">Overview first, zoom and filter, details on demand, at human cost.</p>
+<p>Interaction needs <b>low latency</b>. Hovering should reveal detail without a click. <b>Selection</b> and <b>highlighting</b> (by colour or other channels) are fundamental. Many interactions change one aspect of the display: navigation changes the viewport, sorting changes the mapping to position, and the whole encoding can change too. Shneiderman's mantra, <b>overview first, zoom and filter, details on demand</b>, sums up the role of interaction. Overviews show where to look. Details can come as pop-ups, in another window, or by rearranging the layout to make room.</p>
+<p>Interaction lets people explore more than one image can show, but it costs time and attention. Exhaustively checking everything turns a visualization into human-powered search. Detecting interesting features automatically and pointing them out helps, though a fully automatic solution would make the visualization unnecessary, so there is always a balance.</p>
+<p><b>Animation</b> differs from interactive control, since it can only be played, paused or stopped. Animated transitions beat jump cuts for following moving objects or cameras. But for showing data that changes over time, animation is often a poor choice: people compare remembered frames badly, and can't track many simultaneous changes. Side-by-side small multiples are usually better for up to a few dozen frames. Flipping between two frames is a good way to spot their differences.</p>
+
+<h2 id="c26-cv-s">Composite and adjacent views</h2>
+<p class="sub">One rich view, layered views, glyphs, or several linked views.</p>
+<p>With one or two dimensions, a single view uses x and y: line charts, bar charts, scatterplots, augmented with colour, size and shape. <b>Pixel-oriented</b> displays push density to the limit, with one pixel per item, as in Tarantula, which draws every line of source code as a one-pixel strip coloured by test results. Items can be <b>superimposed</b> when they share axes, which makes comparison easy. <b>Visual layering</b>, using size, saturation and brightness together, lifts a foreground layer out of a crowded background.</p>
+<p><b>Glyphs</b> are complex marks whose parts encode different dimensions: profiles, stars, sticks and trees, boxes, arrows. Chernoff <b>faces</b> are notorious: our responses to facial features are strongly nonlinear and emotional, so eyebrow angle outweighs nose size. Large glyphs need room to be read; tiny ones form textures that reveal regions at overview scale.</p>
+<p><b>Multiple views</b> are usually linked:</p>
+<ul>
+<li><b>Linked highlighting</b>: selecting items in one view highlights them in all the others.</li>
+<li><b>Linked navigation</b>: moving in one view moves the others.</li>
+</ul>
+<p>The views can be arranged in several ways:</p>
+<ul>
+<li>The same data in <b>different encodings</b>. Items together in one view may scatter in another.</li>
+<li><b>Small multiples</b>: the same encoding of different data, with shared axes. They avoid both the clutter of superimposition and the memory load of animation.</li>
+<li><b>Overview and detail</b>: the same encoding at two zoom levels.</li>
+<li><b>Detail on demand</b>, for one selected item.</li>
+</ul>
+<p>Arranging the views (aligning or sorting them) matters as much as placing marks within a view. A census tool built with the Improvise toolkit combines maps, scatterplots, parallel coordinates, tables and matrices, with one colour scheme across all of them.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Brush: lowest <input type="range" id="c26-lo" min="0" max="100" value="55"> <output id="c26-lov">55</output></label><label>highest <input type="range" id="c26-hi" min="0" max="100" value="100"> <output id="c26-hiv">100</output></label><span class="mono" data-appearance="control-note">brushing axis A</span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c26-pc" role="img" aria-label="Linked views of a six-dimensional synthetic dataset: parallel coordinates on the left and a scatterplot of two dimensions on the right; items selected by brushing a range on the first axis are highlighted in both"></svg></div>
+<p class="log" id="c26-plog"></p>
+<figcaption><b>Figure 4.</b> Linked views of a table with six dimensions and 150 items in three hidden groups. Left: <b>parallel coordinates</b>, one vertical axis per dimension and one polyline per item. Right: a scatterplot of dimensions C and E. Brushing a range on axis A selects items that are highlighted in both views. Items contiguous in one view can spread across the other, which is the power of linked highlighting. Crossing lines between neighbouring axes reveal negative correlation; parallel lines reveal positive correlation.</figcaption>
+</figure>
+
+<h2 id="c26-dr-s">Data reduction</h2>
+<p class="sub">Show less: aggregate, filter, distort, or reduce dimensions.</p>
+<p>When showing everything would be clutter, there are four main strategies:</p>
+<ul>
+<li><b>Overviews and aggregation.</b> Show less per item, or let one mark stand for many, at several scales if the data has multi-scale structure. The challenge is not to summarise away the interesting signal, which cartographers study as <b>generalisation</b>.</li>
+<li><b>Filtering and navigation.</b> Select ranges in some dimensions, or move the viewpoint. <b>Geometric zooming</b> changes the camera; <b>semantic zooming</b> changes what an object looks like as it gains pixels, from a coloured dot to a labelled box to a summary. <b>Guaranteed visibility</b> keeps important items visible even when they shrink below a pixel.</li>
+<li><b>Focus + context.</b> Show the chosen focus in detail and its surroundings in the same view, often with distortion: fisheye lenses, hyperbolic geometry, several local lenses, or "stretch and squish" rubber-sheet navigation (TreeJuxtaposer), which keeps everything in view. Fisheyes work on structure too, by collapsing parts of a document. Distortion aims to keep users oriented, but it can confuse, and its trade-offs against multiple views aren't fully understood. 3D perspective was once used this way. Distortion isn't required: SpaceTree hides most of a tree but always shows the path from the root to the focus.</li>
+<li><b>Dimensionality reduction.</b> <b>Slicing</b> keeps items at one value of a dimension, such as CT slices. <b>Projection</b> drops dimensions entirely; ordinary perspective projects 3D to 2D, and 4D objects can be projected to 3D with colour for the lost axis. When many measured variables hide a few true ones, <b>principal component analysis</b> (linear and fast) or nonlinear methods such as <b>multidimensional scaling</b> find low-dimensional views. These are good for spotting large clusters, as in a document collection, but unreliable at fine scales.</li>
+</ul>
+
+<h2 id="c26-ex-s">Examples</h2>
+<p class="sub">Tables, graphs, trees, geography and spatial fields.</p>
+<ul>
+<li><b>Tables.</b> The <b>Table Lens</b> shows values as one-pixel bars in context and as numbers in focus rows, and re-sorts with one click on a column header. Scatterplots handle two or three dimensions. <b>Parallel coordinates</b> (Inselberg; Wegman) handle many (Figure 4). The hierarchical version clusters 230,000 items into bands showing mean and spread, coloured by cluster similarity.</li>
+<li><b>Graphs.</b> Graph drawing places nodes and routes edges: straight, orthogonal, or curved. Directed graphs can be layered to show hierarchy. Aesthetic criteria turn readability into metrics: minimise crossings, area and bends; maximise angular resolution and symmetry. Most are NP-hard individually, and they conflict with each other. <b>Force-directed placement</b> treats edges as springs and nodes as repelling particles. Naive versions are slow and get stuck in local minima, hence refinements such as GEM, IPSep-CoLa and r-PolyLog with fisheye views. <b>Adjacency matrices</b> avoid edge crossings and reveal communities, cliques and bridging actors as visual patterns (MatrixExplorer), but they make path-following hard.</li>
+<li><b>Trees.</b> Reingold–Tilford layout works for small trees, and Buchheim et al. give a linear-time version. Node-link layouts show parent and child by <b>connection</b>. <b>Treemaps</b> use <b>containment</b>: children nest inside their parents. They are space-filling and compact; a million-file system fits on one screen, with size by file size and colour by type. They are poor for topology but good for leaf attributes, since an interior node's size is just the sum of its descendants'.</li>
+<li><b>Geography.</b> A cancer-demographics tool combines small multiples of maps, histograms and scatterplots in a linked matrix. It uses a bivariate sequential colourmap whose lightness rises for each of two complementary hues, legible to colour-deficient viewers.</li>
+<li><b>Spatial fields.</b> Scalar fields (CT, MRI) use isosurfaces or direct volume rendering. Vector fields (flows) use arrows, streamlines and <b>line integral convolution</b>. Tensor fields, such as diffusion in the brain, are especially challenging.</li>
+</ul>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Graph view"><button class="btn" data-gl="0" aria-pressed="false">Random placement</button><button class="btn" data-gl="1" aria-pressed="true">Force-directed</button><button class="btn" data-gl="2" aria-pressed="false">Adjacency matrix</button></div><button class="btn" id="c26-reorder" aria-pressed="false">Matrix order: by group</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c26-graph" role="img" aria-label="A small social-network graph with three communities and a bridging person, drawn with random node positions, with a force-directed layout, or as an adjacency matrix"></svg></div>
+<p class="log" id="c26-nlog"></p>
+<figcaption><b>Figure 5.</b> Graph drawing. Random placement buries a three-community network under crossings. A force-directed layout (springs on edges, repulsion between nodes, 300 iterations of my own simple solver) pulls the communities apart and exposes the bridging node; the log counts edge crossings. The adjacency matrix has no crossings at all. Ordered by group, communities appear as dense blocks on the diagonal and the bridge as a stripe across them. In random order the same structure disappears, which is why matrix reordering matters.</figcaption>
+</figure>
+
+<p>For more, the notes point to IEEE VisWeek (InfoVis, Vis, VAST), EuroVis and PacificVis, the journals IEEE TVCG and <i>Information Visualization</i>, and toolkits such as vtk for spatial data, prefuse and Processing for abstract data, and IBM's ManyEyes for sharing visualizations.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Visualization moves cognition onto perception for ill-defined problems. It is limited by computation, human memory and attention (change blindness, vigilance), and pixels.</li>
+<li>Data are items × dimensions: quantitative, ordered or categorical; plus graphs, trees and spatial fields. Derived dimensions and clustering are powerful.</li>
+<li>Design in four nested layers: problem, abstraction, encoding and interaction, algorithm, each validated in its own way.</li>
+<li>Marks and channels: position is best for everything; rankings depend on data type. Prefer separable channels, popout on one feature, monotonic-lightness colourmaps (not rainbow), fewer than 8 hues, colour-deficiency checks, 2D for abstract data, and good labels.</li>
+<li>Interact by overview first, zoom and filter, details on demand. Prefer small multiples to animation for comparison. Use linked multiple views, and reduce data by aggregation, filtering, focus + context and dimensionality reduction. Graphs are node-link or matrix; trees are connection or containment (treemaps).</li>
+</ul>
+</div>
+<p class="next">This is the last chapter. Return to <a href="../introduction/">Chapter 1: Introduction</a>, or pick any chapter from the list.</p>
+<footer class="chapter-source">A standalone summary of Chapter 26 (by Tamara Munzner) of <i>Fundamentals of Computer Graphics</i>, 4th edition, written in new words with redrawn diagrams. All datasets in the figures are synthetic, apart from the chapter's topic list.</footer>

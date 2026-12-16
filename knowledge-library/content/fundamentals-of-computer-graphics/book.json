@@ -1,0 +1,214 @@
+{
+  "title": "Fundamentals of Computer Graphics",
+  "libraryOrder": 8,
+  "author": "Steve Marschner and Peter Shirley",
+  "edition": "4th edition",
+  "subject": "Computer graphics",
+  "description": "A study guide to the mathematics and algorithms behind computer graphics, from rasterization and ray tracing to animation, perception, and visualization.",
+  "theme": {
+    "accent": [
+      "#d9480f",
+      "#ff9a5a"
+    ],
+    "cover": [
+      "#173a5e",
+      "#122e4b"
+    ],
+    "heading": [
+      "#173a5e",
+      "#a6c9ed"
+    ],
+    "support": [
+      "#1f6fb2",
+      "#7fb8ec"
+    ],
+    "tint": [
+      "#e3ecf6",
+      "#18283b"
+    ]
+  },
+  "chapters": [
+    {
+      "number": 1,
+      "slug": "introduction",
+      "title": "Introduction",
+      "part": "Foundations",
+      "interactive": true
+    },
+    {
+      "number": 2,
+      "slug": "miscellaneous-math",
+      "title": "Miscellaneous math",
+      "part": "Foundations",
+      "interactive": true
+    },
+    {
+      "number": 3,
+      "slug": "raster-images",
+      "title": "Raster images",
+      "part": "Foundations",
+      "interactive": true
+    },
+    {
+      "number": 4,
+      "slug": "ray-tracing",
+      "title": "Ray tracing",
+      "part": "Core rendering",
+      "interactive": true
+    },
+    {
+      "number": 5,
+      "slug": "linear-algebra",
+      "title": "Linear algebra",
+      "part": "Core rendering",
+      "interactive": true
+    },
+    {
+      "number": 6,
+      "slug": "transformation-matrices",
+      "title": "Transformation matrices",
+      "part": "Core rendering",
+      "interactive": true
+    },
+    {
+      "number": 7,
+      "slug": "viewing",
+      "title": "Viewing",
+      "part": "Core rendering",
+      "interactive": true
+    },
+    {
+      "number": 8,
+      "slug": "the-graphics-pipeline",
+      "title": "The graphics pipeline",
+      "part": "Core rendering",
+      "interactive": true
+    },
+    {
+      "number": 9,
+      "slug": "signal-processing",
+      "title": "Signal processing",
+      "part": "Signals and surfaces",
+      "interactive": true
+    },
+    {
+      "number": 10,
+      "slug": "surface-shading",
+      "title": "Surface shading",
+      "part": "Signals and surfaces",
+      "interactive": true
+    },
+    {
+      "number": 11,
+      "slug": "texture-mapping",
+      "title": "Texture mapping",
+      "part": "Signals and surfaces",
+      "interactive": true
+    },
+    {
+      "number": 12,
+      "slug": "data-structures-for-graphics",
+      "title": "Data structures for graphics",
+      "part": "Signals and surfaces",
+      "interactive": true
+    },
+    {
+      "number": 13,
+      "slug": "more-ray-tracing",
+      "title": "More ray tracing",
+      "part": "Advanced techniques",
+      "interactive": true
+    },
+    {
+      "number": 14,
+      "slug": "sampling",
+      "title": "Sampling",
+      "part": "Advanced techniques",
+      "interactive": true
+    },
+    {
+      "number": 15,
+      "slug": "curves",
+      "title": "Curves",
+      "part": "Advanced techniques",
+      "interactive": true
+    },
+    {
+      "number": 16,
+      "slug": "computer-animation",
+      "title": "Computer animation",
+      "part": "Advanced techniques",
+      "interactive": true
+    },
+    {
+      "number": 17,
+      "slug": "using-graphics-hardware",
+      "title": "Using graphics hardware",
+      "part": "Advanced techniques",
+      "interactive": true
+    },
+    {
+      "number": 18,
+      "slug": "light",
+      "title": "Light",
+      "part": "Light, colour and perception",
+      "interactive": true
+    },
+    {
+      "number": 19,
+      "slug": "color",
+      "title": "Color",
+      "part": "Light, colour and perception",
+      "interactive": true
+    },
+    {
+      "number": 20,
+      "slug": "visual-perception",
+      "title": "Visual perception",
+      "part": "Light, colour and perception",
+      "interactive": true
+    },
+    {
+      "number": 21,
+      "slug": "tone-reproduction",
+      "title": "Tone reproduction",
+      "part": "Light, colour and perception",
+      "interactive": true
+    },
+    {
+      "number": 22,
+      "slug": "implicit-modeling",
+      "title": "Implicit modeling",
+      "part": "Further topics",
+      "interactive": true
+    },
+    {
+      "number": 23,
+      "slug": "global-illumination",
+      "title": "Global illumination",
+      "part": "Further topics",
+      "interactive": true
+    },
+    {
+      "number": 24,
+      "slug": "reflection-models",
+      "title": "Reflection models",
+      "part": "Further topics",
+      "interactive": true
+    },
+    {
+      "number": 25,
+      "slug": "computer-graphics-in-games",
+      "title": "Computer graphics in games",
+      "part": "Further topics",
+      "interactive": true
+    },
+    {
+      "number": 26,
+      "slug": "visualization",
+      "title": "Visualization",
+      "part": "Further topics",
+      "interactive": true
+    }
+  ]
+}

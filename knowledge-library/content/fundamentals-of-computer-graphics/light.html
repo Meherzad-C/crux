@@ -1,0 +1,105 @@
+<header class="reading-title">
+<p class="kick">Advanced techniques · Chapter 18 of 26</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 18</span>Light</h1>
+<p class="lead"><b>Radiometry</b> is the measurement of light, and its terms are worth learning until they feel natural, because everything in realistic rendering is written in them. The chapter builds each quantity as a density, using imaginary measuring devices: spectral energy, power, irradiance and the central quantity, <b>radiance</b>. It then defines the <b>BRDF</b>, which characterises how a surface reflects, and the <b>transport (rendering) equation</b>, which ties them together. Finally, <b>photometry</b> weights radiometric quantities by the eye's sensitivity, giving luminance, lumens and candelas.</p>
+<p class="meta">About 8 minutes to read · 5 figures, 4 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c18-det" role="img" aria-label="Three imaginary instruments: an irradiance meter, a flat sensor of area delta A counting light from all directions; the same sensor with a conical baffle admitting only a small solid angle delta sigma, which measures radiance; and a light and a detector placed at directions k i and k o above a surface, which measures the BRDF"></svg></div>
+<figcaption><b>Figure 1.</b> Radiometry by thought experiment. A small sensor of area ΔA, open for time Δt behind a filter of width Δλ, counts energy Δq, which gives irradiance. Add a baffle that admits only a solid angle Δσ, and it measures radiance. Put a light in direction k<sub>i</sub> and the radiance detector in direction k<sub>o</sub>, and the ratio of their readings is the BRDF.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c18-ph-s">Photons, spectral energy and power</a>
+<a href="#c18-ir-s">Irradiance and radiance</a>
+<a href="#c18-br-s">The BRDF</a>
+<a href="#c18-tr-s">The transport equation</a>
+<a href="#c18-pm-s">Photometry</a>
+</nav>
+
+<h2 id="c18-ph-s">Photons, spectral energy and power</h2>
+<p class="sub">Every useful quantity is a density: per nanometre, per second, per square metre, per steradian.</p>
+<p>Radiometry uses SI units, with energy in joules. For intuition, think of light as a very large number of <b>photons</b>, each with a position, a direction and a wavelength λ, conventionally given in nanometres (1 nm = 10⁻⁹ m = 10 ångströms). A photon's speed depends on the medium's refractive index. Its frequency f = c/λ doesn't change on refraction, and neither does its energy q = hf = hc/λ, where Planck's constant h is 6.63 × 10⁻³⁴ J s.</p>
+<p>To ask how energy is spread over wavelength, sort the photons into wavelength bins. Energy per bin depends on the bin width: 10.2 J between 500 and 600 nm might split into 5.2 J and 5.0 J over two halves. Dividing by the width gives <b>spectral energy</b> Q<sub>λ</sub>, in J nm⁻¹ (here 10.2/100 = 0.102), which hardly depends on the bins. Shrinking the bins to nothing would leave each one holding either zero photons or one. There are two ways out: keep bins small but finite, as experimenters do, or treat light as a continuum, as theorists do, so that Q<sub>λ</sub> = dQ/dλ. Both lead to the same calculations.</p>
+<p>Q<sub>λ</sub> is an <b>intensive</b> quantity, a density, like a country's population density as opposed to its population. Graphics almost always works spectrally, so it drops the λ subscript and simply writes Q for spectral energy. That can confuse readers from other fields.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Bin width <input type="range" id="c18-bw" min="2" max="100" value="25"> <output id="c18-bwv">25 nm</output></label><label>Photons counted <input type="range" id="c18-np" min="2" max="6" value="4" step="0.5"> <output id="c18-npv">10⁴</output></label><label><input type="checkbox" id="c18-dens" checked> Divide by bin width (spectral energy)</label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c18-bins" role="img" aria-label="A histogram of photon energy by wavelength from 400 to 700 nanometres with adjustable bin width, compared with the smooth underlying spectrum"></svg></div>
+<p class="log" id="c18-blog"></p>
+<figcaption><b>Figure 2.</b> Why radiometry uses densities. Simulated photons from a smooth spectrum (dashed) are binned by wavelength. Raw energy per bin grows with the bin width. Dividing by the width gives spectral energy, which stays near the true curve whatever the binning. With very narrow bins and few photons, each bin holds a handful of photons and the estimate turns noisy: the quantum limit the text describes.</figcaption>
+</figure>
+
+<p><b>Power</b> is energy per unit time, measured in watts (J/s), and is also a density, so it makes sense even when output varies. A 100 W bulb draws 100 J each second, though it gives off less as light. If the light averaged 500 nm photons (f = 6 × 10¹⁴ Hz, about 4 × 10⁻¹⁹ J each), that's roughly 10²⁰ photons a second. That's why simulating individual photons for a camera exposure is hopeless. Graphics works with <b>spectral power</b>, in W nm⁻¹, written Φ. It is usually a smaller number than the power: 100 W spread evenly over 400–800 nm is 0.25 W nm⁻¹, worth remembering when setting light sources by hand.</p>
+
+<h2 id="c18-ir-s">Irradiance and radiance</h2>
+<p class="sub">Light per area, and light per area per solid angle; radiance stays constant along a ray.</p>
+<p>How much light hits a point? Strictly none, so again use a density, per unit area. A small sensor of area ΔA gives the spectral <b>irradiance</b> H = Δq/(ΔA Δt Δλ), in J m⁻² s⁻¹ nm⁻¹. The mix of metres and nanometres is just convenience. Light leaving a surface, per unit area, is <b>radiant exitance</b> E. A point can have different incoming and outgoing values, so the two get separate names.</p>
+<p>Irradiance doesn't say where light comes from. Add a conical baffle so the sensor sees only a small solid angle Δσ, and the reading per steradian is <b>radiance</b>, Δq/(ΔA Δσ Δt Δλ). It is what eyes and cameras respond to, and what graphics programs compute. A wonderful property: radiance does <b>not change along a line</b> through empty space. Move a radiance detector k times farther from a surface: it sees k² times more area, but receives 1/k² as much light from each piece, so the reading is the same.</p>
+<p>When the cone sits at a surface whose normal makes angle θ with the cone, the beam spreads over ΔA/cos θ, so the definition gains a cosine. There are two versions:</p>
+<ul>
+<li><b>Surface radiance</b>, leaving the surface: L<sub>s</sub> = ΔE/(Δσ cos θ).</li>
+<li><b>Field radiance</b>, arriving at it: L<sub>f</sub> = ΔH/(Δσ cos θ).</li>
+</ul>
+
+<figure class="panel">
+<div class="ctl"><label>Detector distance <input type="range" id="c18-d" min="10" max="100" value="40"> <output id="c18-dv">2.0</output></label><label>Surface tilt θ <input type="range" id="c18-th" min="0" max="80" value="30"> <output id="c18-thv">30°</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c18-inv" role="img" aria-label="A radiance detector with a fixed cone looking at a glowing surface at adjustable distance and tilt; the patch it sees grows with distance squared while the light collected from each part falls with distance squared"></svg></div>
+<p class="log" id="c18-ilog"></p>
+<figcaption><b>Figure 3.</b> Radiance is constant along a ray. The detector's cone has a fixed solid angle Δσ. The patch it sees has area proportional to d²/cos θ. Each unit of a Lambertian surface sends the detector power proportional to cos θ/d². The products cancel, so the reading is the same at any distance and any tilt, which is why a uniformly lit matte wall looks equally bright from anywhere.</figcaption>
+</figure>
+
+<p>Radiance is the fundamental quantity because every other one can be derived from it. Irradiance is field radiance integrated over incoming directions: H = ∫ L<sub>f</sub>(k) cos θ dσ. Here k is a direction, which can be a unit vector or a (θ, φ) pair about the normal, and it carries a small solid angle dσ = sin θ dθ dφ. For constant field radiance this gives H = πL<sub>f</sub>. The <b>π</b> appears because solid angle is measured in steradians, and the unit sphere's area is a multiple of π. Integrating irradiance over a surface gives power, Φ = ∫ H dA.</p>
+
+<h2 id="c18-br-s">The BRDF</h2>
+<p class="sub">Reflected radiance per unit incident irradiance, for every pair of directions.</p>
+<p>To characterise reflection, imagine a light in direction k<sub>i</sub> and a detector in direction k<sub>o</sub>, both pointing away from the surface, so that light and detector can swap places (<b>reciprocity</b>). Measuring the light with a radiance meter at the surface would be awkward: it would need a light larger than its cone, and it would count stray light. An irradiance meter is more robust. So reflectance is defined as the ratio ρ = L<sub>s</sub>/H of reflected radiance to incident irradiance. Measured for every direction pair, this 4D function ρ(k<sub>i</sub>, k<sub>o</sub>) is the <b>bidirectional reflectance distribution function</b> (BRDF). It is everything needed to describe a surface's directional reflection.</p>
+<p>The fraction of light reflected depends on where the light comes from, so it is defined for one incident direction. The <b>directional hemispherical reflectance</b> R(k<sub>i</sub>) is the power leaving in all directions over the power in a beam from k<sub>i</sub>, equal to E/H. Energy conservation keeps it between 0 and 1. Working it through from the definitions gives R(k<sub>i</sub>) = ∫ ρ(k<sub>i</sub>, k<sub>o</sub>) cos θ<sub>o</sub> dσ<sub>o</sub>.</p>
+<p>A <b>Lambertian</b> surface has a constant BRDF C. It looks equally bright from every direction, with radiance proportional to irradiance. Real surfaces can't be exactly Lambertian, for thermodynamic reasons, but the model conserves energy. Its reflectance is R = πC, so a surface reflecting a fraction r has <b>ρ = r/π</b>, another π that comes from steradians.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="BRDF"><button class="btn" data-bf="0" aria-pressed="true">Lambertian, r = 0.8</button><button class="btn" data-bf="1" aria-pressed="false">Glossy lobe</button><button class="btn" data-bf="2" aria-pressed="false">Lambertian without the 1/π (wrong)</button></div><label>Incident angle θᵢ <input type="range" id="c18-ti" min="0" max="85" value="35"> <output id="c18-tiv">35°</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c18-brdf" role="img" aria-label="A polar plot of reflected radiance over outgoing angle for light arriving at an adjustable incident angle, for a Lambertian, a normalised glossy and a mistakenly unnormalised Lambertian BRDF, with the directional hemispherical reflectance computed numerically"></svg></div>
+<p class="log" id="c18-rlog"></p>
+<figcaption><b>Figure 4.</b> A BRDF slice in the plane of incidence: ρ(k<sub>i</sub>, k<sub>o</sub>) plotted as a polar curve over outgoing angle. The log integrates the full hemisphere numerically to get R(k<sub>i</sub>). A Lambertian surface with ρ = 0.8/π reflects exactly 0.8 for every incident angle. A glossy lobe normalised to conserve energy reflects its full albedo at normal incidence but less at oblique angles: the cos θₒ weight shrinks a tilted lobe, and near grazing part of it would point below the surface. Writing the Lambertian BRDF as r instead of r/π reflects π times too much, more light than arrives, which is physically impossible.</figcaption>
+</figure>
+
+<h2 id="c18-tr-s">The transport equation</h2>
+<p class="sub">Outgoing radiance is incoming radiance, weighted by the BRDF and cosine, summed over directions.</p>
+<p>In idealised form the BRDF can be written in radiance alone. A small piece of incoming light, with radiance L<sub>i</sub> over solid angle Δσ<sub>i</sub>, produces irradiance L<sub>i</sub> cos θ<sub>i</sub> Δσ<sub>i</sub>, so it adds ΔL<sub>o</sub> = ρ L<sub>i</sub> cos θ<sub>i</sub> Δσ<sub>i</sub>. Summing over all directions gives the <b>rendering equation</b> (Immel, Cohen and Greenberg, 1986):</p>
+<p>L<sub>s</sub>(k<sub>o</sub>) = ∫ ρ(k<sub>i</sub>, k<sub>o</sub>) L<sub>f</sub>(k<sub>i</sub>) cos θ<sub>i</sub> dσ<sub>i</sub>.</p>
+<p>In a closed scene, the field radiance arriving at x from direction k<sub>i</sub> is the surface radiance of whatever point x′ lies that way. A patch ΔA′ at x′ subtends Δσ<sub>i</sub> = ΔA′ cos θ′/‖x − x′‖². Substituting gives Kajiya's form, written with surface radiances only and integrated over surface area, with both cosines and the inverse-square distance. Integrating over "all points visible from x" is awkward, so a <b>visibility function</b> v(x, x′), equal to 1 if the points see each other and 0 otherwise, moves the difficulty into the integrand. This is the equation that Chapter 23's global illumination methods solve.</p>
+
+<h2 id="c18-pm-s">Photometry</h2>
+<p class="sub">Weight by the eye's sensitivity: watts become lumens, radiance becomes luminance.</p>
+<p>Every spectral radiometric quantity has a <b>photometric</b> counterpart that measures how much of it is useful to a human observer. Multiply by the <b>luminous efficiency function</b> ȳ(λ), integrate over the visible range (roughly 380 to 800 nm, outside which ȳ is zero), and scale by 683 lm/W for historical consistency. ȳ rises from the ultraviolet edge to a peak at 555 nm, a pure green, then falls towards the infrared. That's why a green light looks much brighter than a blue one of equal power.</p>
+<p>The photometric version of radiance is <b>luminance</b> Y = 683 ∫ ȳ L dλ. The symbol Y comes from colorimetry (Chapter 19); L would clash with radiance. Its unit is the lumen per square metre per steradian. One lumen per steradian is a <b>candela</b>, so luminance is usually quoted in cd/m². Luminance tells you roughly how bright something is, independent of adaptation, but take it with care: black paper at noon has more luminance than white paper by moonlight, yet looks darker. Bulbs are rated by the watts they draw and the lumens they produce. An ideal source would put all its power at 555 nm and give 683 lm/W.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Source spectrum"><button class="btn" data-sp="0" aria-pressed="false">Monochromatic</button><button class="btn" data-sp="1" aria-pressed="false">Flat 400–700 nm</button><button class="btn" data-sp="2" aria-pressed="true">Blackbody (incandescent)</button><button class="btn" data-sp="3" aria-pressed="false">Three-line fluorescent</button></div>
+<label>Wavelength or temperature <input type="range" id="c18-p" min="0" max="100" value="15"> <output id="c18-pv"></output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c18-lum" role="img" aria-label="The luminous efficiency curve y-bar peaking at 555 nanometres, with a chosen source spectrum overlaid and the visible part shaded, and the resulting luminous efficacy in lumens per watt"></svg></div>
+<p class="log" id="c18-llog"></p>
+<figcaption><b>Figure 5.</b> Lumens per watt of light emitted. The grey curve is ȳ(λ), a close analytic fit to the CIE standard that peaks at 555 nm. A source's efficacy is 683 ∫ ȳΦ dλ / ∫ Φ dλ, where the bottom integral counts every wavelength, infrared included. Monochromatic 555 nm light gets the full 683. An incandescent filament near 2800 K puts most of its power into infrared and gets only about 15. Narrow emission lines placed where ȳ is high do far better, which answers the chapter's question about fluorescent lamps.</figcaption>
+</figure>
+
+<p>Some loose terms are best avoided. <b>Intensity</b> no longer names a specific radiometric quantity; most papers that use it mean radiance. <b>Radiosity</b> sometimes means radiant exitance, and sometimes a family of world-space light transport algorithms. <b>Radiant intensity</b> (power per steradian from a point source) exists, but point sources cause implementation trouble and are usually best avoided. The notes point to Arvo's course notes for rigour, to the Illuminating Engineering Society's standard terminology, and to Glassner's <i>Principles of Digital Image Synthesis</i>.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Photon energy is q = hc/λ. Radiometric quantities are densities per nanometre, per second, per area and per steradian, and graphics treats them all spectrally by default.</li>
+<li>Irradiance H is power per area arriving at a surface; radiant exitance E is power per area leaving it. Radiance is also per solid angle, with a cos θ factor. It is constant along rays in empty space, and it is what renderers compute.</li>
+<li>H = ∫ L<sub>f</sub> cos θ dσ, which is πL for uniform light. The π factors come from steradians.</li>
+<li>BRDF ρ = L<sub>s</sub>/H, a 4D reciprocal function. Directional hemispherical reflectance R(k<sub>i</sub>) = ∫ ρ cos θ<sub>o</sub> dσ<sub>o</sub> ≤ 1. Lambertian: ρ = r/π.</li>
+<li>Rendering equation: L<sub>s</sub> = ∫ ρ L<sub>f</sub> cos θ<sub>i</sub> dσ<sub>i</sub>, or over surfaces with cos θ cos θ′ v/‖x − x′‖². Photometry weights by ȳ (peak 555 nm, 683 lm/W); luminance is measured in cd/m².</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../color/">Chapter 19: Color</a>: colorimetry, colour matching, CIE spaces and colour appearance.</p>
+<footer class="chapter-source">A standalone summary of Chapter 18 of <i>Fundamentals of Computer Graphics</i>, 4th edition, written in new words with redrawn diagrams. The luminous efficiency curve is an analytic fit, not the tabulated CIE data.</footer>

@@ -1,0 +1,112 @@
+<header class="reading-title">
+<p class="kick">Core rendering · Chapter 6 of 26</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 6</span>Transformation matrices</h1>
+<p class="lead">Arranging objects in a scene, pointing cameras at them and getting them onto the screen are all done by multiplying by matrices. This chapter builds the vocabulary in 2D: <b>scale, shear, rotate, reflect</b>. It shows that any linear transform is just rotate–scale–rotate (the SVD), and that order matters when transforms compose. It moves to 3D, including rotation about any axis, and explains why <b>normals</b> need the inverse transpose. It then adds the extra <b>homogeneous coordinate</b> that turns translation into a matrix too, inverts transforms geometrically, and reinterprets every transform as a <b>change of coordinate frame</b>.</p>
+<p class="meta">About 12 minutes to read · 5 figures, 3 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-zoo" role="img" aria-label="A small house shape with a round window transformed six ways: scaled uniformly by one half, scaled by 0.5 and 1.5, sheared in x by 1, rotated 45 degrees counterclockwise, reflected about the y axis, and rotated by 180 degrees, each with its 2 by 2 matrix"></svg></div>
+<figcaption><b>Figure 1.</b> The 2 × 2 transform zoo, applied to a small house (my stand-in for the book's clock). Each is one matrix. Note that the round window becomes an ellipse under every non-uniform transform; any matrix maps a circle to an ellipse. Negating both diagonal entries is a 180° rotation, not a reflection.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c6-2d-s">2D linear transforms</a>
+<a href="#c6-comp-s">Composition and decomposition</a>
+<a href="#c6-3d-s">3D transforms and normals</a>
+<a href="#c6-aff-s">Translation and homogeneous coordinates</a>
+<a href="#c6-inv-s">Inverses</a>
+<a href="#c6-frame-s">Coordinate transformations</a>
+</nav>
+
+<h2 id="c6-2d-s">2D linear transforms</h2>
+<p class="sub">Read the matrix and you can see what it does.</p>
+<p>Multiplying a 2D vector by a 2 × 2 matrix is a <b>linear transformation</b>. The book treats a shape as the set of points at the tips of vectors from the origin, and transforms them all at once.</p>
+<ul>
+<li><b>Scale</b>, scale(s<sub>x</sub>, s<sub>y</sub>) = diag(s<sub>x</sub>, s<sub>y</sub>): the scale factors sit on the diagonal. scale(0.5, 0.5) halves everything; scale(0.5, 1.5) squashes horizontally and stretches vertically, turning squares into rectangles and circles into ellipses.</li>
+<li><b>Shear</b> slides layers sideways in proportion to height, like pushing the top of a deck of cards. shear-x(s) = [[1, s], [0, 1]], and shear-y(s) is its transpose. shear-x(1) tilts vertical lines to 45°. A shear can also be seen as rotating only one axis: the x-shear with s = tan φ tilts the vertical axis clockwise by φ.</li>
+<li><b>Rotation</b> counterclockwise by φ follows from the angle-sum identities: [[cos φ, −sin φ], [sin φ, cos φ]]. A 45° turn has all entries ±0.707; a clockwise 30° turn is φ = −π/6. Rotation matrices are orthogonal. Their columns are where the x- and y-axes go; their rows are the vectors that land on the axes.</li>
+<li><b>Reflection</b> is a scale with one negative factor: diag(−1, 1) mirrors across the y-axis, and diag(1, −1) across the x-axis. Negating both is a 180° rotation, sometimes called "reflection through the origin".</li>
+</ul>
+
+<h2 id="c6-comp-s">Composition and decomposition</h2>
+<p class="sub">Products apply right to left; every matrix is rotate–scale–rotate.</p>
+<p>Applying S and then R to v gives R(Sv) = (RS)v. So one <b>composite matrix</b> M = RS does both, and it's <b>read from right to left</b>: the rightmost matrix acts first. Order matters. Scaling y by ½ then rotating 45° gives [[0.707, −0.354], [0.707, 0.354]]; rotating first gives [[0.707, −0.707], [0.354, 0.354]]. A non-uniform scale along a diagonal needs a sandwich: rotate the diagonal onto the x-axis, scale, rotate back. Stretching 50% along the "backslash" diagonal, rotate(−45°) scale(1.5, 1) rotate(45°), multiplies out to [[1.25, −0.25], [−0.25, 1.25]]. It's symmetric, which is no coincidence for a product of the form RSRᵀ.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Append a transform"><button class="btn" data-op="s">+ scale(1.5, 0.6)</button><button class="btn" data-op="h">+ shear-x(0.6)</button><button class="btn" data-op="r">+ rotate(30°)</button><button class="btn" data-op="f">+ reflect-y</button><button class="btn" data-op="t">+ translate(1.5, 0.5)</button></div>
+<div class="grp-b" role="group" aria-label="Stack actions"><button class="btn" id="c6-rev">Reverse order</button><button class="btn" id="c6-undo">Undo last</button><button class="btn" id="c6-clr">Clear</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-comp" role="img" aria-label="The house shape before (dashed) and after the composite transform, the list of transforms applied in order, and the resulting 3 by 3 homogeneous matrix written as a product read right to left"></svg></div>
+<p class="log" id="c6-clog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Build a composite transform (my own code). Each button adds a transform to be applied <i>after</i> those already listed, so it multiplies on the left. The matrix shown is the single 3 × 3 homogeneous matrix that does everything at once. Try a rotation then a translation, and reverse the order: same pieces, different result.</figcaption>
+</figure>
+
+<p><b>Decomposition</b> runs the other way, splitting a matrix into pieces a user can adjust, such as rotations and scale factors. A <b>symmetric</b> matrix A = RSRᵀ (its eigen-decomposition) rotates its eigenvectors onto the axes, scales by the eigenvalues, and rotates back. So symmetric matrices are exactly <b>scales along some perpendicular pair of axes</b>. [[2, 1], [1, 1]] scales by 2.618 and 0.382 along directions 31.7° and 121.7°, a touch before two o'clock on a clock face. <b>Any</b> matrix has an SVD, A = USVᵀ: rotate the right singular vectors onto the axes, scale by the singular values, rotate onto the left singular vectors. The shear [[1, 1], [0, 1]] is rotate(31.7°) scale(1.618, 0.618) rotate(−58.3°). Shears are therefore a convenience, not a necessity. Because singular values are kept positive, U or V may include a reflection; check the determinant, and fold a reflection into the scale by negating one σ if pure rotations are wanted. Counting freedoms: a symmetric 2 × 2 matrix has three (an angle and two scales), a general one four (two angles and two scales).</p>
+<p><b>Paeth's decomposition</b> (1990) writes any rotation as <b>three shears</b>: [[1, (cos φ − 1)/sin φ], [0, 1]] · [[1, 0], [sin φ, 1]] · the first matrix again. For images this is gold. A horizontal shear of a raster just slides each row sideways by a rounded amount, and the vertical shear does the same for columns. So an image rotates with some jagginess but <b>no holes</b>.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Angle <input type="range" id="c6-ang" min="-90" max="90" value="30"> <output id="c6-angv">30°</output></label>
+<div class="grp-b" role="group" aria-label="Method"><button class="btn" data-pm="0" aria-pressed="false">Naive: move each pixel</button><button class="btn" data-pm="1" aria-pressed="true">Paeth: three shears</button></div><label>Show step <input type="range" id="c6-step" min="1" max="3" value="3"> <output id="c6-stepv">3 of 3</output></label></div>
+<canvas id="c6-paeth" class="rtcv" width="640" height="300" data-appearance="pixelated" aria-label="A small pixel image rotated either by rounding each pixel's rotated position, which leaves holes, or by three successive row and column shears, which leaves none"></canvas>
+<p class="log" id="c6-plog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Rotating a raster (my own code on a 64 × 64 image). Sending each source pixel to its rounded rotated position leaves black holes, because some target pixels receive nothing while others receive two. Three shears move whole rows or columns, so every target pixel gets exactly one source pixel. Step through the shears with the slider.</figcaption>
+</figure>
+
+<h2 id="c6-3d-s">3D transforms, arbitrary rotations and normals</h2>
+<p class="sub">Rotations come from orthonormal bases; normals use the inverse transpose.</p>
+<p>3D scales and shears extend directly; for example, shear-x(d<sub>y</sub>, d<sub>z</sub>) puts d<sub>y</sub> and d<sub>z</sub> in the top row. Rotations about each axis embed the 2D matrix and leave one coordinate alone. The rotation about y has its minus sign in the lower-left because the axes cycle x → y → z → x, so z comes "before" x. SVD, symmetric eigen-decomposition and shear decompositions all carry over.</p>
+<p><b>Arbitrary rotations.</b> A matrix whose rows are an orthonormal basis u, v, w maps u to x, v to y and w to z, since each output entry is a dot product. Its transpose, with u, v, w as columns, maps the axes back, and for rotations the algebraic inverse is also the geometric inverse. To rotate by φ about any axis a:</p>
+<ol>
+<li>Build a basis with w = a/‖a‖ (u and v by the Chapter 2 construction).</li>
+<li>Rotate that basis onto the canonical axes.</li>
+<li>Rotate about z.</li>
+<li>Rotate back.</li>
+</ol>
+<p>Conversely, a rotation matrix's axis is its eigenvector with eigenvalue 1. Chapter 16 compares other representations of rotation.</p>
+<p><b>Normals don't transform like points.</b> Transforming a surface by M keeps tangent vectors tangent (Mt), but Mn may no longer be perpendicular: shear a rectangle and see. Start from nᵀt = 0 and slip in M⁻¹M: nᵀM⁻¹(Mt) = 0. Since Mt is the new tangent, the new normal is <b>n<sub>N</sub> = (M⁻¹)ᵀn</b>, the <b>inverse transpose</b>. Normals get renormalised anyway, so the 1/det can be dropped, leaving the 3 × 3 <b>cofactor matrix</b> of M (Turkowski, 1990). For rotations the inverse transpose is the matrix itself, which is why the problem hides until something is sheared or scaled non-uniformly.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Shear s <input type="range" id="c6-sh" min="-15" max="15" value="10"> <output id="c6-shv">1.0</output></label><label>Scale y <input type="range" id="c6-sy" min="4" max="20" value="10"> <output id="c6-syv">1.0</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-norm" role="img" aria-label="A rectangle with its top-face normal and tangent, and the transformed parallelogram showing the transformed tangent, the wrongly transformed normal M n which is no longer perpendicular, and the correct normal from the inverse transpose"></svg></div>
+<p class="log" id="c6-nlog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Transforming a normal. The slanted face of the sheared shape (right) carries the transformed tangent Mt. Transforming its normal by M (grey) leaves it tilted off perpendicular; (M⁻¹)ᵀn (orange) stays perpendicular. The log reports the angle each makes with the new face.</figcaption>
+</figure>
+
+<h2 id="c6-aff-s">Translation and homogeneous coordinates</h2>
+<p class="sub">One more coordinate, and moving becomes multiplying.</p>
+<p>A linear transform always fixes the origin, so no 2 × 2 matrix can <b>translate</b>. Keeping a separate offset vector works but makes composition clumsy. The trick is to write a point (x, y) as (x, y, 1) and use 3 × 3 matrices with bottom row (0, 0, 1): the upper-left 2 × 2 block does the linear part and the last column adds (x<sub>t</sub>, y<sub>t</sub>). That's an <b>affine transformation</b> in <b>homogeneous coordinates</b> (Roberts, 1965, and others), and composing affine maps is again just multiplying. Directions and offsets shouldn't be translated, so they get a final coordinate of <b>0</b>: (3, 2, 1) is a location, (3, 2, 0) a direction. Both pass through the same matrices correctly. (Perspective, in Chapter 7, will use other values.) Geometrically, the 3 × 3 matrix is a 3D <b>shear</b> along z, which acts as a translation on the plane z = 1. In 3D the same idea gives 4 × 4 matrices. Homogeneous coordinates underpin graphics hardware, and the name reflects that translation, rotation and scaling of positions and directions all fit one system.</p>
+<p>Any affine matrix splits visibly into a linear block and a translation column. <b>Rigid-body</b> transforms, rotation plus translation only, have a pure rotation in that block. A worked example is the <b>windowing transform</b> that maps the rectangle [x<sub>l</sub>, x<sub>h</sub>] × [y<sub>l</sub>, y<sub>h</sub>] onto another rectangle. It's easiest to build constructively: translate the low corner to the origin, scale by the ratio of sizes, then translate to the target's low corner. The product has the scale factors on the diagonal and a combined offset in the last column. The 3D box-to-box version follows the same pattern and drives Chapter 7's viewport and projection steps.</p>
+
+<h2 id="c6-inv-s">Inverses of transformation matrices</h2>
+<p class="sub">Think geometrically before reaching for algebra.</p>
+<p>Undo each piece: scale(1/s<sub>x</sub>, 1/s<sub>y</sub>, 1/s<sub>z</sub>), rotation by −φ (equivalently the transpose), translation by −t. For a product, reverse the order: (M₁M₂⋯M<sub>n</sub>)⁻¹ = M<sub>n</sub>⁻¹⋯M₁⁻¹. Rigid-body transforms invert cheaply: the inverse of [R t; 0 1] is [Rᵀ −Rᵀt; 0 1]. An affine matrix's inverse is still affine, with the same (0, 0, 0, 1) bottom row. Via the SVD, M = R₁ scale(σ) R₂ inverts to R₂ᵀ scale(1/σ) R₁ᵀ.</p>
+
+<h2 id="c6-frame-s">Coordinate transformations</h2>
+<p class="sub">Moving the object or moving the frame: the same matrix.</p>
+<p>A transform can be read as <b>moving points</b> or as <b>changing the coordinate system</b> they're expressed in. Translating the point (2, 1) by (−1, 0) is equally the origin moving right by one. In a driving game seen through the windshield, each frame either moves the city backwards or re-expresses the city in the car's moving frame. The overhead map either moves the car or converts car coordinates into city coordinates. The two conversions are inverses. The authors compare frames to <b>type conversions</b>: before drawing city and car together, convert one into the other's coordinates, and systematic bookkeeping avoids objects turning up in the wrong place.</p>
+<p>A frame is an origin plus a basis; the canonical frame (o; x, y, z) is never stored, and everything else is written in it. A point with frame coordinates (u<sub>p</sub>, v<sub>p</sub>) is e + u<sub>p</sub>u + v<sub>p</sub>v. In matrix form, the <b>frame-to-canonical</b> matrix simply has u, v (and w) and e as its columns over a bottom row of (0, 0, 1) or (0, 0, 0, 1). That's a rotation followed by a translation. Its inverse, the <b>canonical-to-frame</b> matrix, translates by −e and then applies the matrix with u, v (and w) as rows. It can't be written directly from canonical coordinates, though it can be from the frame's own coordinates of o, x and y, a reminder that all frames are equal and only storage convention makes one special.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-frame" role="img" aria-label="A point p described in two frames: in the canonical frame it is 2.5 x plus 0.9 y from origin o; in a rotated frame with origin e and axes u and v it is 0.5 u minus 0.7 v from e. Below, the frame-to-canonical matrix with u, v and e as columns"></svg></div>
+<figcaption><b>Figure 5.</b> One point, two frames. The frame-to-canonical matrix converts (u<sub>p</sub>, v<sub>p</sub>) = (0.5, −0.7) to (x<sub>p</sub>, y<sub>p</sub>) = (2.5, 0.9) just by stacking u, v and e as columns. The numbers are computed live from a frame rotated 30°.</figcaption>
+</figure>
+
+<p>FAQ: you <i>can</i> hard-code transforms without matrices, but it's harder to derive and debug and no faster, and every API uses matrices anyway. You don't need to store the (0, 0, 0, 1) bottom row unless you use perspective. Older texts use row vectors (b = aM); in column form that's bᵀ = aᵀMᵀ. To rotate one vector onto another efficiently, see Akenine-Möller, Haines and Hoffman.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Scale is diagonal, shear has one off-diagonal entry, rotation has cos and sin, and reflection negates one axis. The columns are where the axes go.</li>
+<li>Composite M = M<sub>n</sub>⋯M₁ applies right to left, and order matters. Every matrix is rotate–scale–rotate (SVD); symmetric ones are scales along perpendicular axes.</li>
+<li>Rotation about any axis: change to a basis with w on that axis, rotate about z, change back. Three shears rotate rasters without holes.</li>
+<li>Normals transform by the inverse transpose (M⁻¹)ᵀ, not by M.</li>
+<li>Homogeneous coordinates: points get 1, directions 0, and 3 × 3 (2D) or 4 × 4 (3D) matrices translate. Invert by undoing pieces in reverse order.</li>
+<li>Frame-to-canonical matrix = [u v w e] as columns; canonical-to-frame is its inverse.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../viewing/">Chapter 7: Viewing</a>: the chain of matrices from world space to the screen, and perspective.</p>
+<footer class="chapter-source">A standalone summary of Chapter 6 of <i>Fundamentals of Computer Graphics</i>, 4th edition, by Steve Marschner and Peter Shirley, written in new words with redrawn diagrams. The figures use a house shape in place of the book's clock.</footer>

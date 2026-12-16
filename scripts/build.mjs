@@ -115,6 +115,7 @@ for (const name of ['bricolage.woff2', 'source-serif.woff2', 'source-serif-itali
 // Python's Windows MIME database can serve .mjs as text/plain. Browsers accept .js as a module.
 files.set('assets/diagram.js', { source: resolve(root, 'site', 'diagram.mjs') });
 files.set('assets/figure-tools.js', { source: resolve(root, 'site', 'figure-tools.mjs') });
+files.set('assets/shader-runtime.js', { source: resolve(root, 'site', 'shader-runtime.mjs') });
 
 // A stale chapter or an unrelated file in the output must not be served with a new build.
 const outputEntries = await readdir(outputDir, { recursive: true, withFileTypes: true }).catch((error) => {

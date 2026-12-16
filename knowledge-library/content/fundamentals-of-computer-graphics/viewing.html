@@ -1,0 +1,100 @@
+<header class="reading-title">
+<p class="kick">Core rendering · Chapter 7 of 26</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 7</span>Viewing</h1>
+<p class="lead">Ray tracing goes from pixels out to the scene. Object-order rendering needs the reverse: a <b>viewing transformation</b> that sends each 3D point to its pixel. This chapter builds it as a product of simple matrices. A <b>camera</b> transform moves the eye to the origin; a <b>projection</b> squeezes the visible region into the cube [−1, 1]³; a <b>viewport</b> transform scales that cube to pixels. Perspective needs one extra trick: let the homogeneous coordinate w differ from 1 and divide by it, which turns a 4 × 4 matrix into a <b>projective transformation</b>. With those pieces, drawing a wireframe is a single matrix multiply per vertex and a divide.</p>
+<p class="meta">About 8 minutes to read · 5 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-chain" role="img" aria-label="The chain of spaces: object space, through the modelling transformation, to world space; through the camera transformation to camera space; through the projection transformation to the canonical view volume; and through the viewport transformation to screen space in pixels"></svg></div>
+<figcaption><b>Figure 1.</b> From model to pixels. Each arrow is one simple matrix; their product M = M<sub>vp</sub> M<sub>orth</sub> P M<sub>cam</sub> (read right to left) does the whole job. Other names you'll meet: camera space is "eye space", and the canonical view volume is "clip space" or "normalised device coordinates".</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c7-vp-s">The viewport transform</a>
+<a href="#c7-orth-s">Orthographic projection</a>
+<a href="#c7-cam-s">The camera transform</a>
+<a href="#c7-proj-s">Projective transformations</a>
+<a href="#c7-persp-s">Perspective projection</a>
+<a href="#c7-fov-s">Properties and field of view</a>
+</nav>
+
+<h2 id="c7-vp-s">The viewport transform</h2>
+<p class="sub">From the canonical cube to pixel coordinates.</p>
+<p>Projecting points is enough for <b>wireframes</b>, edges drawn with no hiding. Solid rendering also has to decide what's in front (Chapter 8); this chapter assumes a model of 3D line segments. Most systems split the viewing transformation in three:</p>
+<ul>
+<li>The <b>camera</b> (eye) transform: a rigid motion that depends only on the camera's pose.</li>
+<li>The <b>projection</b> transform: depends only on the type of projection, and lands every visible point in x, y ∈ [−1, 1].</li>
+<li>The <b>viewport</b> transform: depends only on the output image size.</li>
+</ul>
+<p>Start at the end. The <b>canonical view volume</b> is the cube [−1, 1]³, viewed orthographically along −z, with x = −1 at the left of the screen and y = 1 at the top. (Canonical just means chosen for convenience.) Using Chapter 3's pixel convention, it must map to [−0.5, n<sub>x</sub> − 0.5] × [−0.5, n<sub>y</sub> − 0.5]: a windowing transform with scale n<sub>x</sub>/2 and n<sub>y</sub>/2 and offsets (n<sub>x</sub> − 1)/2 and (n<sub>y</sub> − 1)/2. A non-square image just means different x and y scales. As a 4 × 4 matrix, <b>M<sub>vp</sub></b> carries z through unchanged, to be used later for hiding surfaces.</p>
+
+<h2 id="c7-orth-s">Orthographic projection</h2>
+<p class="sub">Any axis-aligned box to the canonical cube.</p>
+<p>Still looking down −z with +y up, allow any box [l, r] × [b, t] × [f, n] as the <b>orthographic view volume</b>, with left, right, bottom, top, near and far planes. Because the viewer looks along −z, the near plane has the <b>larger</b> z: n &gt; f, with both usually negative, which is counter-intuitive but consistent. (Some systems prefer a left-handed view with +z ahead; the book stays right-handed.) Mapping the box onto the cube is another windowing transform, <b>M<sub>orth</sub></b>, with diagonal 2/(r − l), 2/(t − b), 2/(n − f) and offsets −(r + l)/(r − l) and so on. OpenGL's version differs only in the sign of n, f and z. Drawing lines is now: build M = M<sub>vp</sub>M<sub>orth</sub>, transform both endpoints of each segment, and draw between their x and y. The z values land in [−1, 1], ready for the z-buffer.</p>
+
+<h2 id="c7-cam-s">The camera transform</h2>
+<p class="sub">Eye, gaze and up give a frame; convert the world into it.</p>
+<p>The user specifies the <b>eye position</b> e (the lens centre), a <b>gaze direction</b> g and a <b>view-up vector</b> t, which lies in the plane splitting the viewer's head and points skywards. The camera frame follows from Chapter 2: w = −g/‖g‖, u = (t × w)/‖t × w‖, v = w × u. The model is stored in world coordinates, so convert it into this uvw frame with the <b>canonical-to-frame</b> matrix from Chapter 6: <b>M<sub>cam</sub></b> = [u v w e; 0 0 0 1]⁻¹, equivalently translate e to the origin and then rotate by the matrix with u, v, w as rows. The composite is M<sub>vp</sub>M<sub>orth</sub>M<sub>cam</sub>, and the drawing loop doesn't change.</p>
+
+<h2 id="c7-proj-s">Projective transformations</h2>
+<p class="sub">Let w be a denominator.</p>
+<p>Perspective makes on-screen size proportional to 1/z. With the eye at the origin and the image plane at distance d, a point at height y and depth z projects to y<sub>s</sub> = (d/z)y. Dividing by a coordinate is beyond affine maps. So reinterpret the homogeneous coordinate: <b>[x y z w]ᵀ stands for the point (x/w, y/w, z/w)</b>. Nothing changes when w = 1, but a general bottom row now gives every output coordinate the same linear denominator, a "linear rational function". Such a map is a <b>projective transformation</b>, or <b>homography</b>. Equivalently, it's a 4D linear map in which all non-zero multiples of a vector name the same point (x ∼ αx). Normalising means intersecting the line through the origin with the plane w = 1, and you only need to do it when you want Cartesian coordinates. Intermediate w can be anything, even 0. Scaling a whole projective matrix doesn't change what it does.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-homog" role="img" aria-label="Left: in 1D homogeneous coordinates the point x equals 1.5 is any point on the line x equals 1.5 h, normalised where h equals 1. Right: the book's 2D projective matrix maps the unit square to a quadrilateral with corners at (−3, 0), (3, 0), (1, 3) and (−1, 3); straight lines stay straight but parallel lines do not"></svg></div>
+<figcaption><b>Figure 2.</b> Homogeneous coordinates and a homography. Left: every point on the dashed line through the origin names x = 1.5; dividing by h picks the one on h = 1. Right: the matrix [[2, 0, −1], [0, 3, 0], [0, ⅔, ⅓]] sends the unit square's corners to (−3, 0), (3, 0), (1, 3) and (−1, 3), computed here. Lines stay lines, but the square's parallel sides no longer stay parallel.</figcaption>
+</figure>
+
+<h2 id="c7-persp-s">Perspective projection</h2>
+<p class="sub">Squash the frustum into a box, then reuse the orthographic machinery.</p>
+<p>In 2D, [y<sub>s</sub>, 1] ∼ [[d, 0, 0], [0, 1, 0]][y, z, 1]ᵀ gives exactly dy/z. In 3D, with the camera looking down −z and the <b>near plane as the image plane</b> (distance −n), we want x<sub>s</sub> = (n/z)x and y<sub>s</sub> = (n/z)y. The <b>perspective matrix</b> P has n, n on the diagonal, a third row (0, 0, n + f, −fn) and bottom row (0, 0, 1, 0), so a point maps to (nx/z, ny/z, n + f − fn/z). The third row can't keep z unchanged once there's a varying denominator, so it's chosen to keep z <b>fixed on the near and far planes</b> and to preserve depth order in between. P leaves the near plane alone and squeezes the far plane's big rectangle down to the near plane's size. It turns the view <b>frustum</b>, a slice of a pyramid, into the orthographic box, and every line through the eye becomes parallel to the z-axis. Since n and z are both negative in the volume, nothing flips. Its inverse, used for picking, can be scaled to the tidy form [[f, 0, 0, 0], [0, f, 0, 0], [0, 0, 0, fn], [0, 0, −1, n + f]].</p>
+<p>So perspective adds just <b>one matrix and one divide</b>: M = M<sub>vp</sub> M<sub>orth</sub> P M<sub>cam</sub>, with each projected endpoint divided by its w before drawing. The window (l, r, b, t) is specified on the near plane, where P changes nothing. Multiplied out, M<sub>per</sub> = M<sub>orth</sub>P is the familiar-looking matrix in API documentation, with 2n/(r − l), (l + r)/(l − r), (f + n)/(n − f), 2fn/(f − n) and a −1 or 1 in the bottom row. It's far less mysterious as a product of simple pieces. OpenGL uses the same canonical volume but takes |n| and |f| from the user; other APIs map n and f to 0 and 1, and Blinn suggests [0, 1]³.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Projection"><button class="btn" data-vp="0" aria-pressed="false">Orthographic</button><button class="btn" data-vp="1" aria-pressed="true">Perspective</button></div>
+<label>Vertical field of view θ <input type="range" id="c7-fov" min="20" max="120" value="60"> <output id="c7-fovv">60°</output></label><label>Orbit <input type="range" id="c7-orb" min="-180" max="180" value="35"> <output id="c7-orbv">35°</output></label><label>Height <input type="range" id="c7-ht" min="-20" max="60" value="25"> <output id="c7-htv">2.5</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-wire" role="img" aria-label="A wireframe scene of three boxes and a ground grid drawn by transforming every line endpoint with the composite viewing matrix, beside the numbers of the camera, projection and viewport matrices"></svg></div>
+<p class="log" id="c7-wlog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> A complete wireframe viewer in a few lines (my own code): build M = M<sub>vp</sub>M<sub>orth</sub>P M<sub>cam</sub> once, then for every segment multiply both endpoints, divide by w, and draw. The camera looks at the origin from the orbit and height you choose; the matrix on the right is the combined projection M<sub>orth</sub>P for this field of view (n = −1, f = −20).</figcaption>
+</figure>
+
+<h2 id="c7-fov-s">Properties of perspective, and field of view</h2>
+<p class="sub">Lines stay lines; depth gets warped; one angle sets the window.</p>
+<p>A 4 × 4 matrix followed by the divide maps <b>lines to lines</b> and planes to planes. Transforming a segment q + t(Q − q) gives homogenised points of the form r/w<sub>r</sub> + f(t)(R/w<sub>R</sub> − r/w<sub>r</sub>), with f(t) = w<sub>R</sub>t / (w<sub>r</sub> + t(w<sub>R</sub> − w<sub>r</sub>)). f is monotonic from 0 to 1 within the view volume, so segments aren't reordered or torn, and triangles map to triangles. Depth isn't linear, though: z′ = n + f − fn/z <b>crowds most of the depth range near the near plane</b>. That's why pushing n further out improves z-buffer precision. Points behind the eye map to the far side, so segments crossing z = 0 do tear; clipping (Chapter 8) prevents that. Translations still work on any homogeneous point (hx, hy, hz, h), since the result homogenises to the same thing.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Near |n| <input type="range" id="c7-n" min="1" max="50" value="10"> <output id="c7-nv">1.0</output></label><label>Far |f| <input type="range" id="c7-f" min="20" max="1000" value="100"> <output id="c7-fv">10</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-zwarp" role="img" aria-label="Plot of transformed depth against original depth for the perspective matrix: a curve that rises steeply near the near plane and flattens toward the far plane, with evenly spaced original depths shown bunching up after the transform"></svg></div>
+<p class="log" id="c7-zlog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> How perspective warps depth. Ten evenly spaced depths between the near and far planes (bottom ticks) land very unevenly after P (left-side ticks): most of the output range is spent close to the camera. Increase |f|/|n| and the far half of the scene gets squeezed into a sliver, which is the root of z-fighting in distant geometry.</figcaption>
+</figure>
+
+<p>Usually we look through the window's centre (l = −r, b = −t) with square pixels (n<sub>x</sub>/n<sub>y</sub> = r/t). That leaves one degree of freedom, normally given as the <b>vertical field of view</b> θ: tan(θ/2) = t/|n|. Some systems fix n, leaving θ alone. FAQ:</p>
+<ul>
+<li>Orthographic projection is genuinely useful when lengths must be compared, and in some medical visualisation where perspective costs too much.</li>
+<li>Spheres near the edge of a wide perspective view look like ovals. That's correct: viewed from the true eye position relative to the screen, they'd look round.</li>
+</ul>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-frust" role="img" aria-label="Side view of the perspective matrix at work: on the left a frustum with the eye at the origin, near and far planes and rays through the eye; on the right the same volume after P, an axis-aligned box whose rays are now parallel to the z axis, with the near plane unchanged and the far plane shrunk"></svg></div>
+<figcaption><b>Figure 5.</b> What P does, seen from the side. Rays through the eye become parallel to z, the near plane is left exactly where it was, and the tall far plane shrinks to the near plane's height. Everything after this is orthographic.</figcaption>
+</figure>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Viewing = M<sub>vp</sub> M<sub>orth</sub> P M<sub>cam</sub>: camera pose, then perspective, then box to cube, then cube to pixels.</li>
+<li>Camera frame: w = −g/‖g‖, u = t × w normalised, v = w × u. M<sub>cam</sub> is the inverse of [u v w e].</li>
+<li>Views look down −z, so n &gt; f (both negative). M<sub>orth</sub> and M<sub>vp</sub> are windowing transforms.</li>
+<li>Homogeneous [x y z w] means (x/w, y/w, z/w). P sends (x, y, z) to (nx/z, ny/z, n + f − fn/z), turning the frustum into a box. Perspective costs one matrix and one divide.</li>
+<li>Lines stay lines, but depth is non-linear (precision bunches near n). Field of view: tan(θ/2) = t/|n|.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../the-graphics-pipeline/">Chapter 8: The graphics pipeline</a>: rasterising triangles, clipping, the z-buffer and per-fragment shading.</p>
+<footer class="chapter-source">A standalone summary of Chapter 7 of <i>Fundamentals of Computer Graphics</i>, 4th edition, by Steve Marschner and Peter Shirley, written in new words with redrawn diagrams.</footer>

@@ -1,0 +1,115 @@
+<header class="reading-title">
+<p class="kick">Foundations · Chapter 1 of 26</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 1</span>Introduction</h1>
+<p class="lead">Computer graphics is any use of computers to create or manipulate images. This book is about the lasting part, the <b>algorithms and mathematics</b>, especially for making synthetic images of 3D scenes. It deliberately avoids tying itself to any one piece of hardware or API, because those keep changing. The opening chapter maps the field (<b>modelling, rendering, animation</b> and their neighbours), sketches the <b>graphics pipeline</b> and its 4D homogeneous coordinates, and then gets practical. It covers the IEEE floating-point rules that make graphics code simpler, why <b>memory access</b> now matters more than operation counts, which classes to write first, and how to debug programs whose output is a picture.</p>
+<p class="meta">About 7 minutes to read · 4 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-areas" role="img" aria-label="Map of computer graphics. Three core areas in a row: modelling (shape and appearance), rendering (shaded images from models), and animation (motion over time). Around them, related areas: user interaction, virtual reality, visualization, image processing, 3D scanning and computational photography. Below, the industries that use them"></svg></div>
+<figcaption><b>Figure 1.</b> The field at a glance. Most practitioners agree on three core areas. Modelling describes shape and appearance; rendering turns models into shaded images; animation adds change over time. Around them sit related areas whose membership in "graphics proper" is a matter of opinion, and below are the industries that consume all of it.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c1-areas-s">Areas and applications</a>
+<a href="#c1-api-s">APIs and the pipeline</a>
+<a href="#c1-ieee-s">Numerical issues</a>
+<a href="#c1-eff-s">Efficiency</a>
+<a href="#c1-code-s">Designing graphics code</a>
+<a href="#c1-debug-s">Debugging with pictures</a>
+</nav>
+
+<h2 id="c1-areas-s">Areas and applications</h2>
+<p class="sub">Three core areas, many neighbours, many customers.</p>
+<p>Categorising a field is risky, but three areas are generally agreed:</p>
+<ul>
+<li><b>Modelling</b> specifies shape and appearance in a form a computer can store. A coffee mug might be an ordered set of 3D points, a rule for interpolating between them, and a reflection model for how light interacts with its surface.</li>
+<li><b>Rendering</b>, a term borrowed from art, creates shaded images from those 3D models.</li>
+<li><b>Animation</b> creates the illusion of motion through a sequence of images. It uses modelling and rendering, and adds the problem of change over time.</li>
+</ul>
+<p>Around these sit related areas: <b>user interaction</b> (tied to graphics because its researchers had the first input and output devices), <b>virtual reality</b> (stereo images that follow head motion), <b>visualization</b>, <b>image processing</b> (shared with vision), <b>3D scanning</b> and <b>computational photography</b>.</p>
+<p>The big consumers are games, cartoons and animated films, visual effects (nearly every film uses digital compositing), CAD/CAM, simulation ("accurate video gaming" for training), medical imaging of CT volumes, and information visualization for data with no natural appearance.</p>
+
+<h2 id="c1-api-s">Graphics APIs and the graphics pipeline</h2>
+<p class="sub">Triangles in, pixels out, and a 4D coordinate system in between.</p>
+<p>Every graphics program needs two <b>APIs</b> (application program interfaces): a graphics API for drawing and a user-interface API for input. Java integrates both portably; <b>OpenGL</b> and <b>Direct3D</b> provide drawing as a C++ library with a separate, system-specific UI layer. Either way the drawing calls are much alike.</p>
+<p>Every desktop computer has a hardware <b>graphics pipeline</b>, a subsystem that draws 3D primitives in perspective very efficiently. It's usually optimised for triangles with shared vertices. It maps 3D vertex positions to 2D screen positions and shades the triangles so they look right and appear in the correct front-to-back order. Visibility ordering was once graphics' central research problem. Today it's almost always solved by brute force with the <b>z-buffer</b>, a memory buffer that keeps the nearest depth seen at each pixel.</p>
+<p>The geometry runs almost entirely in a <b>4D coordinate space</b>: three ordinary coordinates plus a homogeneous one that makes perspective work. Points are 4-vectors and transformations are 4 × 4 matrices. The authors call this one of the most subtle and beautiful constructs in computer science, and the biggest intellectual hurdle in learning graphics. Speed depends heavily on <b>triangle count</b>, and distant objects need fewer triangles than near ones, so models are often stored at several <b>levels of detail</b> (LOD).</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-pipe" role="img" aria-label="A sketch of the graphics pipeline: 3D triangles with shared vertices pass through 4 by 4 matrices in homogeneous coordinates, are projected to 2D screen positions, rasterised and shaded, and a z-buffer keeps the nearest fragment at each pixel"></svg></div>
+<figcaption><b>Figure 2.</b> The pipeline in one line, with each stage expanded in later chapters: 6 and 7 for the matrices, 8 for rasterisation and the z-buffer, 10 for shading. Homogeneous 4-vectors and 4 × 4 matrices carry the geometry all the way to the screen.</figcaption>
+</figure>
+
+<h2 id="c1-ieee-s">Numerical issues: let IEEE floating point work for you</h2>
+<p class="sub">Infinity and NaN behave predictably, so many special-case checks vanish.</p>
+<p>Many graphics programs are really 3D numerical codes. Machines once represented numbers and handled exceptions incompatibly, but nearly all now follow the <b>IEEE floating-point standard</b> (1985), and a few of its rules matter constantly. There are three special values: <b>+∞</b>, larger than every valid number; <b>−∞</b>, smaller than all; and <b>NaN</b> ("not a number"), which arises from undefined operations like 0/0. There are also two zeros, +0 and −0, which occasionally matter. A positive number divided by +0 is +∞ and by ±∞ is ±0; ∞ − ∞, ∞/∞ and 0/0 are NaN (Figure 3 evaluates the full set). Any arithmetic with NaN gives NaN, and <b>any comparison involving NaN is false</b>.</p>
+<p>These rules remove special cases. The resistor-and-lens formula a = 1/(1/b + 1/c) needs no checks: if b or c is zero, its reciprocal is ∞, the sum is ∞, and a comes out 0, which is the right physical answer. Likewise, if a function may return ∞ or NaN, a test like "if a > 0" is still well defined: false for NaN and −∞, true for +∞. With care over which values functions return, code gets smaller, more robust and faster. Watch out for −0, though, which can flip the sign of an infinite result.</p>
+
+<figure class="panel">
+<div class="ctl"><label>b <input type="range" id="c1-b" min="0" max="20" value="4"> <output id="c1-bv">4</output></label><label>c <input type="range" id="c1-c" min="0" max="20" value="12"> <output id="c1-cv">12</output></label>
+<div class="grp-b" role="group" aria-label="Sign of zero"><button class="btn" data-z="1" aria-pressed="true">zero is +0</button><button class="btn" data-z="-1" aria-pressed="false">zero is −0</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-ieee" role="img" aria-label="Step-by-step evaluation of a equals one over the sum of one over b and one over c, showing each intermediate value, including infinity when b or c is zero, and a table of IEEE special-value rules evaluated live by the browser"></svg></div>
+<p class="log" id="c1-ilog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> IEEE arithmetic, evaluated live by your browser's JavaScript, which uses the same double-precision standard. Set b or c to 0 and the formula still returns the right answer, 0, through infinity, with no if statements. Switch the zero to −0 to see the sign trap: the reciprocal becomes −∞. The table on the right evaluates the special-value rules directly.</figcaption>
+</figure>
+
+<h2 id="c1-eff-s">Efficiency: memory first</h2>
+<p class="sub">Write it simply, then profile.</p>
+<p>There are no magic rules; efficiency comes from tradeoffs that differ by architecture. But one heuristic has flipped in two decades: <b>pay more attention to memory access patterns than to operation counts</b>. Memory speed hasn't kept pace with processors, so limited, coherent access matters more each year. The suggested order of work, stopping as soon as it's fast enough:</p>
+<ol>
+<li>Write the code in the most straightforward way, computing intermediate values on the fly rather than storing them.</li>
+<li>Compile with optimisation.</li>
+<li>Profile to find the real bottlenecks.</li>
+<li>Restructure data for locality, matching data sizes to cache or page sizes where possible.</li>
+<li>Only then, if a numeric bottleneck remains, read the compiler's assembly and rewrite the source.</li>
+</ol>
+<p>Step 1 matters most: most "optimisations" just make code harder to read, and old tricks like integers instead of reals rarely help on modern CPUs. Always confirm with a profiler.</p>
+
+<h2 id="c1-code-s">Designing and coding graphics programs</h2>
+<p class="sub">A small set of clean classes, and a precision policy.</p>
+<p>Every graphics program needs clean, efficient types for geometry and images. A perennial debate is whether <b>points and vectors</b> deserve separate classes. Halving a displacement makes sense; halving a location doesn't. The authors disagree in margin notes: Shirley wants one class (keep it simple), Marschner two (readability, compiler checks). The text assumes one. The suggested starter set:</p>
+<ul>
+<li><b>vector2</b> and <b>vector3</b>, stored in arrays so they can be indexed, with add, subtract, dot, cross, and scalar multiply and divide.</li>
+<li><b>hvector</b>, a four-component homogeneous vector.</li>
+<li><b>rgb</b>, with component-wise arithmetic.</li>
+<li><b>transform</b>, a 4 × 4 matrix with methods that apply it separately to locations, directions and surface normals, because Chapter 6 shows these transform differently.</li>
+<li><b>image</b>, a 2D array of RGB pixels with output.</li>
+</ul>
+<p><b>Float or double?</b> Floats save memory traffic; doubles avoid numerical trouble. The authors differ again: doubles for geometry and floats for colour, or floats everywhere until a part proves it needs more. Either way, pick a default.</p>
+
+<h2 id="c1-debug-s">Debugging with pictures</h2>
+<p class="sub">Hypothesise, test, and let the image show you the values.</p>
+<p>Experienced graphics programmers use step-through debuggers less and less. Stepping through a million pixels is impractical, and the hardest bugs are conceptual: the wrong thing correctly implemented. The book recommends several alternatives:</p>
+<ul>
+<li><b>The scientific method.</b> Look at the wrong image, form a hypothesis, and test it with a small change. The classic example is <b>shadow acne</b>, random dark speckles in a ray tracer. Notice that the dark spots are exactly the ambient colour, so direct light is missing; guess that points are being falsely marked as in shadow; turn off the shadow test and see. The real cause is that shadow rays hit the very surface they start from. You narrow in on the conceptual error experimentally, without ever spotting a bad variable value.</li>
+<li><b>Images as debugging output.</b> Write the suspect value straight into the pixel. Show normals as colours (x to red, y to green, z to blue), paint out-of-range values bright red, colour back faces or object IDs, or colour pixels by how much work they took.</li>
+<li><b>Set a trap.</b> Make the program deterministic (single thread, fixed random seeds), find a pixel that shows the bug, and add a condition that fires only for that pixel (or use a conditional breakpoint). When a program crashes, backtrack with <b>asserts</b> and leave them in for future bugs.</li>
+<li><b>Visualise internal data.</b> Plot ray trees or resampling positions to see what the program is doing; the plots pay off again when optimising. One author formats debug output as plotting scripts.</li>
+</ul>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Debug view"><button class="btn" data-dv="0" aria-pressed="true">Shaded</button><button class="btn" data-dv="1" aria-pressed="false">Normals as RGB</button><button class="btn" data-dv="2" aria-pressed="false">Object IDs</button><button class="btn" data-dv="3" aria-pressed="false">In shadow?</button></div>
+<label>Shadow-ray offset ε <input type="range" id="c1-eps" min="0" max="5" value="0"> <output id="c1-epsv">0</output></label></div>
+<canvas id="c1-rt" class="rtcv" width="480" height="240" aria-label="A tiny ray-traced scene of two spheres on a floor, drawn in the chosen debug view, with shadow acne visible when the shadow-ray offset is zero"></canvas>
+<p class="log" id="c1-rlog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Debugging a tiny ray tracer with pictures (my own code, run in your browser). With ε = 0, shadow rays start exactly on the surface; rounding errors put many of those starts a hair inside the sphere, so the ray immediately "hits" its own surface and the point is wrongly in shadow. That's the acne. The "In shadow?" view makes the hypothesis visible. Raise ε to start shadow rays slightly off the surface, and the speckles vanish. Chapter 4 returns to this fix.</figcaption>
+</figure>
+
+<p>The chapter notes credit <i>Effective C++</i>, Extreme Programming and <i>The Practice of Programming</i> for the engineering advice, and list the field's main conferences, led by ACM SIGGRAPH.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Graphics' core areas are modelling, rendering and animation. This book teaches the lasting maths and algorithms, not a particular API.</li>
+<li>The hardware pipeline turns shared-vertex triangles into pixels using 4 × 4 matrices on homogeneous 4-vectors, with a z-buffer for visibility.</li>
+<li>IEEE floats have ±∞, NaN and ±0 with predictable rules; comparisons with NaN are false. Use these rules to drop special cases.</li>
+<li>Memory access patterns matter more than operation counts. Write simply, then profile before optimising.</li>
+<li>Debug graphics with images: hypothesis tests, values painted as colours, traps on a single pixel, and plots of internal data.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../miscellaneous-math/">Chapter 2: Miscellaneous math</a>: sets, vectors, implicit and parametric shapes, and the toolkit the rest of the book leans on.</p>
+<footer class="chapter-source">A standalone summary of Chapter 1 of <i>Fundamentals of Computer Graphics</i>, 4th edition, by Steve Marschner and Peter Shirley, written in new words with redrawn diagrams. Figures 3 and 4 run in your browser.</footer>

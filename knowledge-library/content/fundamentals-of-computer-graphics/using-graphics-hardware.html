@@ -1,0 +1,173 @@
+<header class="reading-title">
+<p class="kick">Advanced techniques · Chapter 17 of 26 (by Peter Willemsen)</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 17</span>Using graphics hardware</h1>
+<p class="lead">This chapter leaves the algorithms behind and gets practical: how a program drives a GPU through modern OpenGL (the 3.3 core profile and its shading language, GLSL). Three ideas organise everything. <b>Buffers</b> are memory on the device. <b>State</b> configures how the hardware treats what it draws. <b>Shaders</b> are the programs that process vertices and fragments. From those, the chapter builds up step by step: clearing and swapping the framebuffer, a pass-through triangle, vertex buffer and vertex array objects, matrices as uniforms, interleaved attributes, per-fragment Blinn–Phong, instanced meshes and textures. It is organised as a sequence of weekly labs.</p>
+<p class="meta">About 11 minutes to read · 5 figures, 4 interactive (2 live shaders)</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c17-pipe" role="img" aria-label="The hardware pipeline: the application on the host sends a command stream across the bus to the device, where vertex processing, rasterization, fragment processing and blending write the framebuffer that the display shows; vertex and fragment stages are programmable shaders, and buffers hold geometry, textures and the framebuffer"></svg></div>
+<figcaption><b>Figure 1.</b> The hardware pipeline seen from a program. The host (CPU) issues commands; the device (GPU) transforms vertices, rasterizes them into fragments, shades and blends the fragments, and writes the framebuffer that the display scans out. The two orange stages are the programmer's shaders. Everything the device reads or writes lives in its own buffers, which the host fills by explicit copies.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c17-hw-s">What graphics hardware is</a>
+<a href="#c17-st-s">Buffers, state and the display loop</a>
+<a href="#c17-sh-s">First shaders</a>
+<a href="#c17-vb-s">Vertex buffers and vertex arrays</a>
+<a href="#c17-mx-s">Matrices, attributes and shading</a>
+<a href="#c17-tx-s">Meshes, instancing and textures</a>
+<a href="#c17-lab-s">Structure and further learning</a>
+</nav>
+
+<h2 id="c17-hw-s">What graphics hardware is</h2>
+<p class="sub">Massively parallel processors behind a programmable pipeline.</p>
+<p>Graphics hardware is the set of chips, buses and processors on a video card that turn 3D descriptions into coloured pixels, mostly by rasterization. <b>Real-time</b> usually means about 60 frames per second or more; below about 15 it is merely <b>interactive</b>. That speed is bought with approximate equations. A <b>fragment</b> is the bundle of data for one candidate pixel before the final stages: depth, interpolated attributes such as texture coordinates, and stencil values.</p>
+<p>GPUs run thousands of threads at once and are built for throughput. The game industry's money drove their rapid growth, and other fields borrowed the parallelism. GPUs now run physics, real-time ray tracing, fluid and climate simulation, through general-purpose interfaces such as CUDA and OpenCL as well as through graphics APIs (OpenGL, and DirectX on Microsoft systems).</p>
+<p>Early hardware had a <b>fixed-function</b> pipeline: built-in vertex transformation, lighting and texturing, fast but rigid. Today's pipeline is fully <b>programmable</b>, though its shape is unchanged from Chapter 8. Vertices go from local to world to screen coordinates, rasterization produces fragments, and fragment processing does texture lookups, lighting and blending. Vertices and fragments are processed in parallel.</p>
+<p>It helps to treat the CPU and GPU as two machines. The <b>host</b> is the CPU with its threads and memory. The <b>device</b> is the GPU with its own, usually across the PCI bus. Data must be copied between them. A <b>graphics context</b> ties the operating system, driver, hardware and window system together. Creating it is platform-specific, so in practice libraries such as GLFW do it and also handle input.</p>
+<p>The chapter uses the OpenGL 3.3 core profile. It drops <b>immediate mode</b>, which sent vertices from host to card every frame, in favour of storing data on the card ahead of time. It also drops the built-in <b>matrix stacks</b>, so matrices come from a library such as GLM and are applied in shaders. With no fixed-function lighting left, the programmer writes every shader.</p>
+
+<h2 id="c17-st-s">Buffers, state and the display loop</h2>
+<p class="sub">The GPU is a state machine writing into memory that the display reads.</p>
+<p>A <b>buffer</b> is a linear block of device memory. Buffers hold geometry, textures and images, and rasterization reads and writes them. Host-to-device copies fill them, device-to-host copies read results back, and buffers can also be mapped into host memory. The <b>display buffer</b> is a 2D image stored as a 1D array. The pipeline's last stages write it while the window system reads it out to the screen.</p>
+<p>Programs are usually <b>double-buffered</b>. The display shows the <b>front</b> buffer while rendering goes into the <b>back</b> buffer, and at the end of a frame the two pointers are exchanged. If the swap waits for the display's refresh, the result is seamless. If not, the screen can show parts of two frames at once, which is <b>tearing</b>.</p>
+
+<figure class="panel">
+<div class="ctl"><label><input type="checkbox" id="c17-vsync"> Wait for the refresh (vsync)</label><label>Scanline at the moment of swap <input type="range" id="c17-when" min="0" max="100" value="45"> <output id="c17-whenv">45%</output></label><label>Object speed <input type="range" id="c17-spd" min="0" max="80" value="50"> <output id="c17-spdv">50 px</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c17-swap" role="img" aria-label="Front and back buffers with a pointer swap, and the monitor image produced as the display scans rows from top to bottom; without vsync the rows above the scanline come from the old frame and those below from the new one, so a moving bar appears split"></svg></div>
+<p class="log" id="c17-slog"></p>
+<figcaption><b>Figure 2.</b> Double buffering and tearing. The display reads the front buffer top to bottom. If the pointers are swapped while it is partway down, the rows above the scanline came from the old frame and those below from the new one, so a moving bar splits. The faster it moves, the bigger the tear. With vsync, the swap waits for the scan to return to the top, and every displayed frame is whole.</figcaption>
+</figure>
+
+<p>Every frame starts by <b>clearing</b>: setting every pixel of the colour buffer to a background colour (red, green, blue and an <b>alpha</b> opacity, each in [0, 1]), and resetting the <b>depth buffer</b> so the z-buffer test of Chapter 8 starts fresh. Both are cleared in one call by combining their bit flags. Colour and depth together make up the <b>framebuffer</b>.</p>
+<p>The clear colour is an example of <b>state</b>. It is set once and then used by every later clear, much like a static variable in a class. Features are switched on and off: enabling the depth test makes each fragment's depth be compared with the stored value, using a configurable comparison ("less" by default), before colour is written. Efficient programs enable what they need, disable what they don't, and change state as little as possible.</p>
+<p>A basic application is a <b>display loop</b> that runs while the window is open:</p>
+<ol>
+<li>clear the framebuffer;</li>
+<li>issue the drawing calls;</li>
+<li>swap the buffers, synchronised with the display;</li>
+<li>poll the keyboard and mouse, and update the program's data.</li>
+</ol>
+<p>The <b>viewport</b> is set from the framebuffer size, which gives OpenGL the dimensions for the viewport matrix of Chapter 7.</p>
+<p>Geometry is limited to three <b>primitive</b> types: <b>points</b> (for particles and point-based rendering), <b>lines</b> (edges and silhouettes) and <b>triangles</b> (strips, indexed sets and meshes). Even curved surfaces such as NURBS are tessellated into triangles before drawing. How geometry is organised affects speed a great deal.</p>
+
+<h2 id="c17-sh-s">First shaders</h2>
+<p class="sub">Nothing draws without a vertex shader and a fragment shader.</p>
+<p>In core OpenGL, every primitive needs a <b>vertex shader</b> and a <b>fragment shader</b>. Geometry shaders, which can create primitives, and compute shaders, for general computation, are optional extras. The simplest pair:</p>
+<ul>
+<li>A <b>pass-through</b> vertex shader assumes the geometry is already in the canonical [−1, 1] view volume. It copies each vertex into the built-in output position, adding 1 as the homogeneous coordinate.</li>
+<li>A fragment shader writes one constant colour to its output.</li>
+</ul>
+<p>Shaders are SIMD programs that run on every vertex or fragment. Data flows in through three kinds of variables:</p>
+<ul>
+<li><b>in</b> variables carry per-vertex attributes, or values interpolated from the previous stage. A layout location ties each one to an attribute index or an output buffer.</li>
+<li><b>out</b> variables pass values to the next stage, or to the framebuffer.</li>
+<li><b>uniform</b> variables are constant for one draw, set by the host.</li>
+</ul>
+<p>GLSL has vector and matrix types (vec2 to vec4, mat2 to mat4). Their components can be named xyzw or rgba and reordered or repeated freely, which is called <b>swizzling</b>. Every shader has a main function. A version line at the top selects the language version.</p>
+<p>Shaders arrive as strings and are built on the device in two stages:</p>
+<ol>
+<li>Each shader is created, given its source and compiled; errors can be queried.</li>
+<li>A <b>program</b> object is created, the compiled shaders are attached to it, and it is linked.</li>
+</ol>
+<p>A program is <b>bound</b> when needed, and binding handle 0 unbinds it. That bind-then-use pattern recurs throughout OpenGL.</p>
+
+<h2 id="c17-vb-s">Vertex buffers and vertex arrays</h2>
+<p class="sub">Copy the vertices to the device once, and describe how shaders should read them.</p>
+<p>A <b>vertex buffer object</b> (VBO) stores vertices and their attributes on the device. Creating one takes four steps:</p>
+<ol>
+<li>Generate a handle (no memory is allocated yet).</li>
+<li>Bind the handle as the current array buffer.</li>
+<li>Copy the host array into it with a usage hint, such as "static draw" for geometry that won't change.</li>
+<li>Unbind it by binding handle 0.</li>
+</ol>
+<p>All of this happens before the display loop. Static geometry never crosses the bus again, and the host copy can be freed. OpenGL's coordinate system matches the book's: right-handed, with +x to the right and +y up.</p>
+<p>A <b>vertex array object</b> (VAO) bundles the attribute layout: which buffer feeds which shader input, and how. For each attribute index, enable it, bind the buffer that holds it, and give an <b>attribute pointer</b>. The pointer specifies the number of components, their type, whether to normalise them, the <b>stride</b> in bytes from one vertex to the next, and the byte <b>offset</b> of the first one. The pointer uses whichever buffer is bound at that moment, so the order of the calls matters. At draw time, bind the program and the VAO, and draw the arrays as triangles starting at offset 0 with a vertex count.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Stride (floats) <input type="range" id="c17-stride" min="3" max="10" value="8"> <output id="c17-stridev">8</output></label><label>Position offset (floats) <input type="range" id="c17-off" min="0" max="5" value="0"> <output id="c17-offv">0</output></label><button class="btn" id="c17-fix">Correct layout</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c17-vbo" role="img" aria-label="An interleaved vertex buffer drawn as a strip of floats coloured by position, normal and texture coordinate, with the floats the position attribute actually reads marked, and the mesh that results from reading them, which turns into scattered spikes when the stride or offset is wrong"></svg></div>
+<p class="log" id="c17-vlog"></p>
+<figcaption><b>Figure 3.</b> One interleaved buffer: position (3 floats), normal (3) and texture coordinate (2), for 8 floats or 32 bytes per vertex. The strip shows the first vertices, with the floats the position attribute reads outlined. With stride 8 and offset 0, the mesh draws correctly. Change either one and the shader reads normals and texture coordinates as positions, giving the shattered geometry the book's debugging question warns about.</figcaption>
+</figure>
+
+<h2 id="c17-mx-s">Matrices, attributes and shading</h2>
+<p class="sub">Uniforms carry the matrices; interpolated outputs carry per-vertex data.</p>
+<p>GLM mirrors GLSL's types (vec3, vec4, and mat4 stored column-major). It has functions for the orthographic and perspective projections and for the camera's look-at transform of Chapter 7. To view a triangle in a larger coordinate range, the host builds an orthographic matrix, and the vertex shader multiplies each position by a <b>uniform</b> mat4. Uniforms are the main channel from host to device: matrices, lights and materials can change between draws but not within one. The host asks for a uniform's location once, after linking. Then, with the program bound, it copies a matrix in with a call that takes the location, a count, a transpose flag and a pointer.</p>
+<p>Extra <b>attributes</b> such as colours, normals and texture coordinates are interleaved in the same buffer, with a second attribute pointer that has the same stride and a 12-byte offset. The vertex shader copies the colour to an <b>out</b> variable. The fragment shader declares a matching <b>in</b>, and the hardware interpolates it <b>barycentrically</b> across each triangle, so three corner colours blend smoothly over the face. For larger models, a vector of plain structs (position, colour and so on) is contiguous memory that can be uploaded directly.</p>
+<p>Lighting is better computed per <b>fragment</b> than per vertex. Vertex lighting fails when a light is close to a large triangle: all three vertices are far from the light, so the interpolated centre stays dark even though it is the brightest spot. Finer tessellation helps but costs geometry. A fragment shader has three sources of data: built-in variables (pixel coordinates, whether the face is front-facing), uniforms, and interpolated inputs.</p>
+<p>The chapter's <b>Blinn–Phong</b> program (Chapter 4's model) works in camera coordinates:</p>
+<ul>
+<li>The vertex shader transforms each position by the view and model matrices, and the normal by the <b>normal matrix</b>, the inverse transpose. It computes the direction to the eye, the direction to the light (from a light struct passed as a uniform) and their half vector. It outputs these, plus the projected position.</li>
+<li>The fragment shader normalises the interpolated vectors and evaluates ambient plus diffuse plus specular, with material coefficients and the Phong exponent passed as uniforms.</li>
+</ul>
+<p>A <b>normal shader</b>, which outputs n/2 + 1/2 as a colour, makes a handy debugging tool.</p>
+
+<figure class="glfig panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Shading"><button class="btn" data-sh="0" aria-pressed="false">Per-vertex lighting</button><button class="btn" data-sh="1" aria-pressed="true">Per-fragment lighting</button><button class="btn" data-sh="2" aria-pressed="false">Normal shader</button></div>
+<label>Grid cells per side <input type="range" id="c17-tess" min="1" max="24" value="3"> <output id="c17-tessv">3</output></label><label>Light height <input type="range" id="c17-lh" min="5" max="100" value="18"> <output id="c17-lhv">0.18</output></label><label><input type="checkbox" id="c17-wire" checked> Show triangles</label></div>
+<canvas id="c17-gl" data-shader-aspect="2" aria-label="Live shader: a gently rolling square surface seen from above, lit by a point light that follows the pointer, shaded per vertex, per fragment, or with a normal shader, with its triangle mesh overlaid"></canvas>
+<textarea class="glsrc" id="c17-gl-src" spellcheck="false" aria-label="Editable GLSL source for the per-vertex versus per-fragment lighting demo"></textarea>
+<p class="glerr" id="c17-gl-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 4.</b> Lighting per vertex versus per fragment on a coarse mesh (my own GLSL, which reproduces the interpolation the hardware performs). Move the pointer to carry a low point light (with distance falloff) over the surface. Per vertex, the highlight vanishes or jumps between vertices whenever the light sits inside a large triangle. Per fragment, the interpolated normal and vectors are lit at every pixel and the highlight glides smoothly. Raising the tessellation brings the two together, at a cost in geometry.</figcaption>
+</figure>
+
+<h2 id="c17-tx-s">Meshes, instancing and textures</h2>
+<p class="sub">Reuse one copy of a model many times, and feed images to the shaders.</p>
+<p>Models such as OBJ files load into the struct-of-vertices layout. They often arrive in their own frame: the Stanford dragon loads lying on its side, so it gets a model matrix M = T R, a 90° turn about x followed by a lift of 1 in y. GLM builds the translations, rotations and scales. The host sets the normal matrix and the material uniforms, then draws, with a vertex count rather than a triangle count.</p>
+<p><b>Instancing</b> in OpenGL keeps one VAO and draws it repeatedly with different model matrices and materials as uniforms. A ray tracer instead transforms rays into each object's local space. Either way, one copy in memory gives many objects, and changing the matrices each frame gives animation. The chapter's scenes show three dragons with one dragon's memory, and six spheres and ellipsoids from one tessellated sphere. Setting k<sub>s</sub> = 0 turns the program into Lambertian shading.</p>
+<p><b>Texture objects</b> follow the same create–bind–configure pattern. The steps:</p>
+<ol>
+<li>Load or generate the image on the host (PNG, JPG, EXR, HDR or procedural) as a linear array.</li>
+<li>Generate and bind a texture handle.</li>
+<li>Set parameters: <b>wrap</b> modes (clamp or repeat) for each direction, and <b>minification</b> and <b>magnification</b> filters (nearest or linear, as in Chapter 11).</li>
+<li>Copy the image to the device, giving its size, mipmap level, internal format and data type.</li>
+</ol>
+<p>The 2D texture target expects normalised coordinates in [0, 1] and, in this API, power-of-two sizes. A <b>rectangle texture</b> lifts that restriction but uses pixel coordinates and can't repeat.</p>
+<p>Texture coordinates become a third interleaved attribute (stride 8 floats, offset 24 bytes). Shaders reach textures through <b>texture units</b>. Activate unit 0, bind the texture to it, and tell the shader which unit to use with an integer uniform of <b>sampler</b> type (sampler2D). The vertex shader passes the coordinate through to an out variable. The fragment shader samples the texture at the interpolated coordinate and uses the colour as its diffuse coefficient. Switching the wrap mode to <b>repeat</b> and stretching the coordinates to [0, 5] tiles the image 5 times with no change to the shader.</p>
+
+<figure class="glfig panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Wrap mode"><button class="btn" data-wr="0" aria-pressed="false">Clamp to edge</button><button class="btn" data-wr="1" aria-pressed="true">Repeat</button><button class="btn" data-wr="2" aria-pressed="false">Mirrored repeat</button></div>
+<div class="grp-b" role="group" aria-label="Filter"><button class="btn" data-fl="0" aria-pressed="true">Nearest</button><button class="btn" data-fl="1" aria-pressed="false">Linear</button></div>
+<label>Coordinate range [0, r] <input type="range" id="c17-rng" min="10" max="50" value="30"> <output id="c17-rngv">3.0</output></label></div>
+<canvas id="c17-tex" data-shader-aspect="2" aria-label="Live shader: an 8 by 8 texel texture containing a letter F, applied to a square with texture coordinates from 0 to r, on the left; on the right, a magnified view around the pointer showing nearest or linear filtering"></canvas>
+<textarea class="glsrc" id="c17-tex-src" spellcheck="false" aria-label="Editable GLSL source for the texture wrap and filter demo"></textarea>
+<p class="glerr" id="c17-tex-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 5.</b> Texture state is set on the host; the shader stays the same. An 8 × 8 texel image (an F, so flips show) covers a square with coordinates from 0 to r. <b>Clamp</b> stretches the edge texels beyond 1, <b>repeat</b> tiles the image r times, and <b>mirrored repeat</b> flips every other tile. The right half magnifies the region under the pointer: <b>nearest</b> gives hard texel blocks, while <b>linear</b> blends the four nearest texels, which also shows how each wrap mode treats the seams. The texture lookups and filters are emulated in my own GLSL.</figcaption>
+</figure>
+
+<h2 id="c17-lab-s">Structure and further learning</h2>
+<p class="sub">Wrap it in classes, debug visually, then keep going.</p>
+<p>As programs grow, all this belongs in classes. A ray tracer designed around surfaces, materials, lights, shaders and cameras (Chapter 4) maps directly onto hardware rendering. A surface class can gain an OpenGL initialisation method, which creates its VBO and VAO, and a render method. The render method takes the projection and view matrices, binds the program, sets the uniforms and draws. Sharing one scene description between ray tracer and rasterizer raises design questions about data access, but it is good practice for hybrid renderers.</p>
+<p>Shader debugging is hard, so debug <b>visually</b>. Output normals, half vectors or other intermediate values as colours. Check that what appears is what you expect: a wrong stride in a VAO, for example, turns a model into a mess of spikes (Figure 3).</p>
+<p>The chapter's ten suggested labs follow its sections:</p>
+<ol>
+<li>a window and a clear;</li>
+<li>a shader loader;</li>
+<li>a clip-space triangle;</li>
+<li>GLM projection and view matrices;</li>
+<li>local transforms and simple animation;</li>
+<li>Lambertian and Blinn–Phong shaders;</li>
+<li>materials;</li>
+<li>loading OBJ models;</li>
+<li>textures;</li>
+<li>integration with the ray tracer's scene files.</li>
+</ol>
+<p>Next steps include framebuffer objects and rendering to textures, environment mapping, geometry and compute shaders, and more advanced lighting. The APIs keep changing, so the official OpenGL and GLSL specifications are the lasting reference.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Host (CPU) and device (GPU) are separate machines. Data goes into device buffers once, ahead of time, and the pipeline (vertex, rasterize, fragment, blend) is programmed through shaders.</li>
+<li>OpenGL is a state machine. Set state once, change it rarely, and use the bind, configure, use, unbind pattern for every object.</li>
+<li>The display loop: clear colour and depth, draw, swap the double buffers (synchronised with the display to avoid tearing), then poll input.</li>
+<li>VBOs hold vertex data. VAOs describe it: attribute index, size, type, stride and offset. Uniforms carry matrices and materials; out/in pairs are interpolated barycentrically.</li>
+<li>Light per fragment, using the normal matrix (M⁻¹)ᵀ. Instance by redrawing one VAO with different uniforms. Textures need wrap and filter state, texture units and samplers.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../light/">Chapter 18: Light</a>: radiometry, radiance, irradiance and the measurement of light.</p>
+<footer class="chapter-source">A standalone summary of Chapter 17 (by Peter Willemsen) of <i>Fundamentals of Computer Graphics</i>, 4th edition, written in new words with redrawn diagrams. No code listings are reproduced; the shaders and simulations are my own.</footer>

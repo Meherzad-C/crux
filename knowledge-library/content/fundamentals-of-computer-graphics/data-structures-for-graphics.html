@@ -1,0 +1,133 @@
+<header class="reading-title">
+<p class="kick">Signals and surfaces · Chapter 12 of 26</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 12</span>Data structures for graphics</h1>
+<p class="lead">A few data structures turn up again and again in graphics because they capture something basic about surfaces, space or scenes. This chapter covers four families. <b>Triangle meshes</b> run from compact indexed storage, strips and fans to connectivity structures (triangle-neighbour, winged-edge, half-edge) that support editing. <b>Scene graphs</b> organise hierarchical transformations with a matrix stack. <b>Spatial data structures</b> (bounding-volume hierarchies, uniform grids and axis-aligned BSP trees) cut ray tracing from linear to sub-linear time, and polygon-aligned <b>BSP trees</b> give back-to-front order from any viewpoint. Finally, <b>tiled arrays</b> keep memory accesses local.</p>
+<p class="meta">About 14 minutes to read · 7 figures, 6 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c12-store" role="img" aria-label="A four-vertex, three-triangle mesh stored two ways: as separate triangles with nine stored positions, and as an indexed mesh with four positions and three index triples. Beside it a triangle strip and a triangle fan with their index sequences, and a bar chart of storage relative to an indexed mesh as strip length grows"></svg></div>
+<figcaption><b>Figure 1.</b> Storing the same triangles three ways. Separate triangles repeat shared vertices; an indexed mesh stores each vertex once (about half the space, since n<sub>t</sub> ≈ 2n<sub>v</sub>); strips and fans describe n triangles with n + 2 indices. The bars show index storage per triangle relative to an indexed mesh, (n + 2)/3n: most of the saving comes with short strips.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c12-mesh-s">Triangle meshes</a>
+<a href="#c12-conn-s">Mesh connectivity structures</a>
+<a href="#c12-sg-s">Scene graphs</a>
+<a href="#c12-sp-s">Spatial data structures</a>
+<a href="#c12-bsp-s">BSP trees for visibility</a>
+<a href="#c12-tile-s">Tiling multidimensional arrays</a>
+</nav>
+
+<h2 id="c12-mesh-s">Triangle meshes</h2>
+<p class="sub">A network of triangles sharing vertices, not a bag of triangles.</p>
+<p>Most real models are <b>triangle meshes</b> (also called triangular irregular networks, TINs). Their efficiency matters for disk and memory storage, for bandwidth to the GPU or across networks, which is often scarcer still, and for fast adjacency queries in algorithms like subdivision, editing and compression. The key insight is that a mesh is a connected surface, so it can be handled more efficiently than the same number of unrelated triangles. Beyond triangles and positions, vertices usually carry interpolated data (texture coordinates, normals, material parameters), and occasionally edges or faces do too.</p>
+<p><b>Topology.</b> Many algorithms need predictable connectivity. A <b>manifold</b> mesh is watertight and looks like a surface everywhere; its neighbourhoods could be flattened into a disc. Check two things:</p>
+<ul>
+<li>Every edge is shared by <b>exactly two</b> triangles; three would make a fin.</li>
+<li>Every vertex has a <b>single complete loop</b> of triangles; two loops meeting at a point fail.</li>
+</ul>
+<p>A <b>manifold with boundary</b> relaxes this to edges used by one or two triangles, and vertices whose triangles form one edge-connected fan. Checking these on input avoids crashes and infinite loops. <b>Orientation</b> is defined by counterclockwise vertex order seen from the front. Adjacent triangles are <b>consistently oriented</b> when their shared vertices appear in opposite orders. Non-manifold meshes can't be consistently oriented, and even some manifolds can't: the Möbius band is non-orientable, though that's rare in practice.</p>
+<p><b>Indexed storage.</b> Separate triangles store 9 numbers each (9n<sub>t</sub>). An <b>indexed mesh</b> keeps a vertex array plus an array of index triples (3n<sub>v</sub> + 3n<sub>t</sub>). A large mesh has about six triangles per vertex, so n<sub>t</sub> ≈ 2n<sub>v</sub>, and that's 18n<sub>v</sub> against 9n<sub>v</sub>: about half the space, and the saving grows with per-vertex attributes. <b>Triangle fans</b> share one central vertex: [0, 1, 2, 3, 4, 5] gives (0, 1, 2), (0, 2, 3) and so on. <b>Strips</b> make a triangle from every three consecutive indices, reversing every other one to keep orientation consistent: (0, 1, 2), (2, 1, 3), (2, 3, 4). Both need n + 2 indices for n triangles, up to a factor of three saving for vertex-bound programs. Returns diminish fast (relative size 0.67 at length 2, 0.5 at 4, 0.38 at 16), so even greedy short strips pay off.</p>
+
+<h2 id="c12-conn-s">Mesh connectivity structures</h2>
+<p class="sub">Constant-time neighbour queries without storing everything.</p>
+<p>Editing needs fast answers to questions like:</p>
+<ul>
+<li>Which triangles border this triangle?</li>
+<li>Which two triangles share this edge?</li>
+<li>Which faces, or which edges, meet at this vertex?</li>
+</ul>
+<p>Storing every relationship explicitly in Vertex, Edge and Triangle objects is bloated, and gives vertices variable-length lists. Better to hide a leaner structure behind an interface that recovers the rest in <b>constant time</b>.</p>
+<ul>
+<li><b>Triangle-neighbour structure.</b> Each triangle also stores its three neighbours, with nbr[k] sharing vertices k and k + 1, and each vertex stores any one adjacent triangle. To circle a vertex, find its position k in the current triangle and step to nbr[k]. Storing <i>which edge</i> of the neighbour you arrive through (two bits borrowed from the index) removes even that search, via the invariant t.nbr[j].t.nbr[t.nbr[j].i].t = t. Cost: about 4n<sub>v</sub> + 6n<sub>t</sub> ≈ 16n<sub>v</sub>. It needs manifolds, or sentinels and careful start triangles at boundaries.</li>
+<li><b>Winged-edge</b> (Baumgart, 1974) makes edges first-class. Each edge stores its head and tail vertices, its left and right faces, and the previous and next edges around each face; faces and vertices store one edge each. It handles arbitrary polygons, but every step must check which way the edge points. Dropping the "previous" pointers saves space at some cost in speed.</li>
+<li><b>Half-edge</b> splits each edge into two oppositely directed halves, one per adjacent face. Each half-edge stores its pair, the next half-edge around its face, its head vertex and its face. Orientation checks disappear: circling a face is h = h.next, and circling a vertex, starting from a half-edge that leaves it, is h = h.pair.next (clockwise). With array storage, pairs can be implicit (2i and 2i + 1).</li>
+</ul>
+<p>All three support mesh surgery: splitting and collapsing vertices, swapping edges, adding and removing triangles. For heavy deletion, linked lists beat arrays.</p>
+
+<figure class="panel">
+<div class="ctl"><span class="mono" data-appearance="control-note">Click a vertex to circle it, or a face to walk its edges.</span><label>Step <input type="range" id="c12-hstep" min="0" max="8" value="8"> <output id="c12-hstepv">all</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c12-he" data-diagram-interactive role="img" aria-label="A small triangle mesh drawn with its half-edges as pairs of opposite arrows. Selecting a vertex highlights the half-edges visited by repeatedly following pair then next around it; selecting a face highlights the half-edges visited by following next"></svg></div>
+<p class="log" id="c12-hlog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> A half-edge structure built from a plain triangle list (my own code). Around a vertex, each step follows pair (cross to the neighbouring face) then next (turn within it), giving constant-time steps with no orientation checks. Boundary vertices stop at the open edge, which is why boundary-aware variants need sentinels.</figcaption>
+</figure>
+
+<h2 id="c12-sg-s">Scene graphs</h2>
+<p class="sub">Each object's matrix is the product along its path to the root.</p>
+<p>Arranging many objects means managing many transformations, and most scenes are naturally hierarchical. In the book's <b>hinged pendulum</b>, the top piece is drawn with M₃ = translate(p) rotate(θ). The bottom piece first rotates by φ about its own hinge, then moves so its hinge sits at point b in the top piece's frame, and then rides along with the top piece: M<sub>d</sub> = M₃ translate(b) rotate(φ). A <b>scene graph</b> stores each local matrix at a node, and an object's matrix is the product along the path from the root. A ferry carries a car that drives on the deck, and the car carries wheels: ferry M₀, car M₀M₁, wheels M₀M₁M₂ and M₀M₁M₃. A <b>matrix stack</b> makes traversal cheap. push(M) appends M on the right of the current product and pop() removes it, so a recursive traversal (push local, draw, recurse into children, pop) does it all. Modern APIs are designed around this.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Top angle θ <input type="range" id="c12-th" min="-80" max="80" value="25"> <output id="c12-thv">25°</output></label><label>Bottom angle φ <input type="range" id="c12-ph" min="-120" max="120" value="-40"> <output id="c12-phv">−40°</output></label><label>Hinge x <input type="range" id="c12-px" min="-20" max="20" value="0"> <output id="c12-pxv">0.0</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c12-pend" role="img" aria-label="A two-piece hinged pendulum drawn from a scene graph, beside the scene graph itself and the matrix stack during the traversal: translate p and rotate theta for the top piece, then translate b and rotate phi pushed for the bottom piece"></svg></div>
+<p class="log" id="c12-plog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> The hinged pendulum as a scene graph. The bottom piece's own transform only knows "rotate by φ, move to b"; it inherits everything above it from the stack. Changing θ swings both pieces, while changing φ moves only the bottom one.</figcaption>
+</figure>
+
+<h2 id="c12-sp-s">Spatial data structures</h2>
+<p class="sub">Divide objects or divide space, and skip most of the scene.</p>
+<p>Ray tracers need ray–object hits, viewers need what's visible, and simulations need collisions, all fast. Chapter 4's loop over every object is O(N), and a preprocessed structure makes the search sub-linear. There are two broad strategies. <b>Object partitioning</b> splits objects into disjoint groups whose bounds may overlap in space. <b>Space partitioning</b> splits space into disjoint cells, so an object may sit in several cells, either uniformly or adaptively.</p>
+<p><b>Ray–box test.</b> We only need to know <i>whether</i> a ray hits an axis-aligned box. In 2D, compute the t range [t<sub>xmin</sub>, t<sub>xmax</sub>] where the ray is between the x slabs, and likewise for y. The ray hits the box if and only if the ranges overlap; they miss if one lies entirely before the other. A negative direction component swaps the two ends. Rays parallel to an axis divide by zero, and IEEE arithmetic handles it: the slab interval becomes (−∞, ∞) if the origin is inside the slab and (∞, ∞) or (−∞, −∞) if not, which gives the right answer with no special case. The one trap is branching on x<sub>d</sub> ≥ 0, which misfiles −0. Branching on the reciprocal a = 1/x<sub>d</sub> ≥ 0 fixes that (Williams and colleagues, 2005).</p>
+
+<figure class="panel">
+<div class="ctl"><label>Ray angle <input type="range" id="c12-ra" min="-180" max="180" value="28"> <output id="c12-rav">28°</output></label><label>Ray start y <input type="range" id="c12-ry" min="-20" max="20" value="-6"> <output id="c12-ryv">−0.6</output></label><label><input type="checkbox" id="c12-vert"> Force a vertical ray (d<sub>x</sub> = 0)</label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c12-slab" role="img" aria-label="A ray and an axis-aligned box with the x slab and y slab shaded; beside it, two t intervals on a number line, one for each slab, and their overlap which is non-empty exactly when the ray hits the box"></svg></div>
+<p class="log" id="c12-slog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> The slab test, computed live with IEEE arithmetic. The ray is inside the x slab for t in the blue interval and inside the y slab for t in the orange one; it hits the box exactly when they overlap. Tick "vertical ray" to divide by zero on purpose: the x interval becomes infinite or empty, and the test still answers correctly with no special case.</figcaption>
+</figure>
+
+<p><b>Bounding volume hierarchies</b> (Rubin and Whitted; Goldsmith and Salmon). A box around a group of objects makes misses cheap; nest boxes and you have a tree. A box bounds everything below it but needn't exclude other objects that overlap it, and sibling boxes may overlap, so a ray may need to visit both children and keep the nearer hit. A bvh-node is just another <b>surface</b> with hit() and bounding-box(), so traversal is a clean recursion. Build it by sorting the objects along an axis (cycling x, y, z, or choosing the axis that minimises the children's total volume) and splitting at the median. Alternatively, partition at the spatial midpoint of the box, which is cheaper to build and skips empty space well, though less balanced.</p>
+<p><b>Uniform spatial subdivision</b> (Cleary and others; Fujimoto and others; Amanatides and Woo) divides space into equal boxes. Each cell lists the objects overlapping it: none, one, a list, or a nested structure. The ray walks the cells in order, choosing at each step whether the next x or y boundary comes first. The crossings of each family of parallel planes are evenly spaced, so the walk is incremental. Report a hit only if it lies <i>inside the current cell</i>; otherwise an object spanning cells could be reported ahead of a nearer one in a later cell. Tiling the 3D cell array (below) improves locality.</p>
+<p><b>Axis-aligned BSP trees</b> (Glassner; Jansen; Havran) split space hierarchically with one axis-aligned plane per node. Objects crossing the plane go into both children. A ray starting at p = a + t₀b falls into four cases. If it stays on one side, test that child only. If it crosses, test the near child on [t₀, t] and then the far child on [t, t₁], where t is the plane crossing. A BSP node is cheaper to process than a BVH node, but duplicated objects mean more nodes and memory, and construction quality decides the winner.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Acceleration structure"><button class="btn" data-ac="0" aria-pressed="false">Brute force</button><button class="btn" data-ac="1" aria-pressed="true">BVH</button><button class="btn" data-ac="2" aria-pressed="false">Uniform grid</button></div>
+<label>Ray angle <input type="range" id="c12-ba" min="-60" max="60" value="12"> <output id="c12-bav">12°</output></label><label>Objects <input type="range" id="c12-bn" min="10" max="200" value="60"> <output id="c12-bnv">60</output></label><label>Grid cells <input type="range" id="c12-gc" min="4" max="24" value="10"> <output id="c12-gcv">10</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c12-accel" role="img" aria-label="A 2D scene of circles crossed by a ray, with either a bounding volume hierarchy of nested boxes or a uniform grid drawn; boxes and cells the ray visits are highlighted, objects tested are outlined, and the first hit is marked"></svg></div>
+<p class="log" id="c12-alog" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> Counting the work (my own code, 2D). Brute force tests every circle. The BVH (median splits on alternating axes) tests only circles whose boxes the ray enters; the grid walks cells in order and stops at the first cell containing a hit. Increase the object count and watch brute force grow linearly while the others barely move.</figcaption>
+</figure>
+
+<h2 id="c12-bsp-s">BSP trees for visibility</h2>
+<p class="sub">Preprocess once; get back-to-front order from any viewpoint.</p>
+<p>For a static scene of polygons viewed from many places, as in many games, a polygon-aligned <b>BSP tree</b> gives a correct <b>painter's algorithm</b> without per-frame sorting. Sorting fails on cycles such as three mutually overlapping triangles. The BSP idea: if T₂ lies entirely on the negative side of T₁'s plane, f₁(p) = 0, then from an eye with f₁(e) &lt; 0, T₁ can't hide T₂, so draw T₁ first and then T₂; otherwise draw T₂ first. Make T₁ the root, with everything on its negative side in one subtree and its positive side in the other, and recurse. Drawing is an in-order traversal that picks, at each node, the far side of the eye first. It works for any e, so the tree is a one-time preprocess.</p>
+<p>The plane can be stored as f(p) = n · (p − a) with n = (b − a) × (c − a), or as (A, B, C, D) with D = −n · a, a time–space choice best settled by profiling (the n · (p − a) form is clearest for debugging). <b>Building</b> inserts triangles one by one: all f &lt; 0 goes left, all f &gt; 0 goes right. A triangle that spans a plane is <b>cut</b>. Swap vertices (two swaps, to keep the winding) so that c is alone on one side. Find A and B on edges ac and bc from t = −(n · a + D)/(n · (c − a)), then make three triangles (a, b, A), (b, B, A) and (A, B, c), keeping the normal direction. Snap |f| &lt; ε to zero first, so near-coplanar vertices don't spawn slivers. Comparing against 0 is then safe because the zero is <i>assigned</i>, not computed. Traversal cost equals the node count, which depends on insertion order. With N! orders, try a handful of random ones and keep the best. Splitting into a triangle plus a quadrilateral is also an option.</p>
+
+<figure class="panel">
+<div class="ctl"><span class="mono" data-appearance="control-note">Drag the eye.</span><label><input type="checkbox" id="c12-bspn" checked> Show order numbers</label><label>Build order <input type="range" id="c12-bso" min="0" max="5" value="0"> <output id="c12-bsov">0</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c12-bsp" data-diagram-interactive role="img" aria-label="A 2D BSP tree of line segments with their splitting lines drawn faintly, a draggable eye, the back-to-front drawing order numbered on each segment piece, and the tree structure drawn beside it"></svg></div>
+<p class="log" id="c12-blog" aria-live="polite"></p>
+<figcaption><b>Figure 6.</b> A BSP tree in 2D, where line segments stand in for triangles (my own code). Segments crossing a splitting line are cut into pieces. Drag the eye anywhere: the same tree yields a correct back-to-front painting order every time (1 is drawn first). Changing the build order changes how many cuts, and therefore nodes, the tree needs.</figcaption>
+</figure>
+
+<h2 id="c12-tile-s">Tiling multidimensional arrays</h2>
+<p class="sub">Make vertical neighbours as close in memory as horizontal ones.</p>
+<p>A row-major N<sub>x</sub> × N<sub>y</sub> array stores (x, y) at x + N<sub>x</sub>y. Horizontal neighbours are adjacent in memory, but vertical ones are N<sub>x</sub> apart, which hurts caches for large N<sub>x</sub>. <b>Tiling</b> (or bricking) stores n × n tiles contiguously. Pad the array to a multiple of n. The tile is (b<sub>x</sub>, b<sub>y</sub>) = (x ÷ n, y ÷ n) with start n²(B<sub>x</sub>b<sub>y</sub> + b<sub>x</sub>), and the offset within it is (y mod n)n + (x mod n).</p>
+<p>Choose the tile size to match the cache line. With 128-byte lines, 2-byte values fit 8 × 8 tiles exactly, but 4-byte floats give 32 per line, between 5 × 5 and 6 × 6. That's not a power of two, so divides and mods are slow. The trick is that the index separates into F<sub>x</sub>(x) + F<sub>y</sub>(y). Tabulate both, and the tables fit in the first-level cache even for huge arrays. Two-level tiling (m × m × m bricks of n × n × n cells) also helps the TLB for 3D volumes. For example, a 40 × 20 × 19 volume becomes 4 × 2 × 2 macrobricks of 2 × 2 × 2 bricks of 5³ cells, padded to 20 in z, with m = 5 or 6 typical. It separates into F<sub>x</sub> + F<sub>y</sub> + F<sub>z</sub> again. In volume rendering, two-level tiling gave up to a <b>tenfold</b> speedup, and for out-of-core data it prevents thrashing.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Layout"><button class="btn" data-tl="0" aria-pressed="false">Row-major</button><button class="btn" data-tl="1" aria-pressed="true">2 × 2 tiles</button><button class="btn" data-tl="2" aria-pressed="false">4 × 4 tiles</button></div><span class="mono" data-appearance="control-note">Click a cell to see its neighbours' addresses.</span></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c12-tilefig" data-diagram-interactive role="img" aria-label="An 8 by 6 array with each cell labelled by its memory index under the chosen layout, the selected cell's four neighbours highlighted with their memory distances, and the separable lookup tables F x and F y"></svg></div>
+<p class="log" id="c12-tlog" aria-live="polite"></p>
+<figcaption><b>Figure 7.</b> Memory addresses under three layouts for an 8 × 6 array. In row-major order a vertical step jumps 8 addresses; with tiles most vertical neighbours are only a few apart. The index is always F<sub>x</sub>(x) + F<sub>y</sub>(y), two small tables, so no division or modulus is needed at run time.</figcaption>
+</figure>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Meshes are shared-vertex networks. Indexed storage halves space; strips and fans need n + 2 indices for n triangles. Check that meshes are manifold (two triangles per edge, one fan per vertex) and consistently oriented.</li>
+<li>For editing, use triangle-neighbour, winged-edge or half-edge structures. Half-edges circle a vertex with h = h.pair.next, with no orientation checks.</li>
+<li>Scene graphs: an object's matrix is the product along its path to the root, managed with a push/pop matrix stack.</li>
+<li>Accelerate rays with BVHs (object partitions), uniform grids (cell walking, with hits confined to the current cell) or axis-aligned BSP trees. The slab test, with IEEE infinities, decides ray–box overlap.</li>
+<li>Polygon-aligned BSP trees give view-independent back-to-front order (split spanning triangles, snap near-zero values). Tiled arrays with F<sub>x</sub> + F<sub>y</sub> tables restore memory locality.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../more-ray-tracing/">Chapter 13: More ray tracing</a>: transparency, instancing, CSG and distribution ray tracing.</p>
+<footer class="chapter-source">A standalone summary of Chapter 12 of <i>Fundamentals of Computer Graphics</i>, 4th edition, by Steve Marschner and Peter Shirley, written in new words with redrawn diagrams. All structures in the figures are built live by my own code; the book's pseudocode is not reproduced.</footer>

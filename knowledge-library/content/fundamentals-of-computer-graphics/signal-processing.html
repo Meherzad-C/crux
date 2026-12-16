@@ -1,0 +1,149 @@
+<header class="reading-title">
+<p class="kick">Signals and surfaces · Chapter 9 of 26</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 9</span>Signal processing</h1>
+<p class="lead">Images, pen strokes, motion capture and CT scans all store a continuous function as <b>samples</b> on a lattice, and graphics constantly has to turn samples back into functions and resample them. Done naively, this produces <b>aliasing</b>: jaggies, moiré and phantom frequencies. This chapter gives the toolkit. <b>Convolution</b> (discrete, continuous and mixed) is the single operation behind filtering, sampling and reconstruction. A gallery of filters (box, tent, Gaussian, B-spline, Catmull–Rom, Mitchell–Netravali) comes with the properties that matter. Then it applies them to images (blurring, sharpening, antialiasing, resizing) and closes with <b>sampling theory</b>: Fourier transforms, alias spectra and the Nyquist limit, explaining why it all works.</p>
+<p class="meta">About 17 minutes to read · 7 figures, 6 interactive</p>
+</header>
+
+<figure class="plate panel">
+<div class="ctl"><label>Samples per cycle <input type="range" id="c9-spc" min="6" max="120" value="108"> <output id="c9-spcv">10.8</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-alias" role="img" aria-label="A sine wave sampled at the chosen rate: dots mark the samples, and when the rate drops below two samples per cycle a dashed lower-frequency sine passes through exactly the same samples, showing the alias"></svg></div>
+<p class="log" id="c9-alog" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> Aliasing in one picture. At 10.8 samples per cycle the dots trace the wave faithfully. At 1.2 samples per cycle (the book's second example) they're exactly what a slow wave would give (dashed), and once sampled, nothing can tell the two apart. Below 2 samples per cycle, a high frequency "pretends" to be a low one.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c9-audio-s">Sampling in 1D: digital audio</a>
+<a href="#c9-conv-s">Convolution</a>
+<a href="#c9-filt-s">Convolution filters</a>
+<a href="#c9-img-s">Signal processing for images</a>
+<a href="#c9-theory-s">Sampling theory</a>
+</nav>
+
+<h2 id="c9-audio-s">Sampling in 1D: digital audio</h2>
+<p class="sub">Filter before sampling, filter again when reconstructing.</p>
+<p>A camera turns a function ℝ² → colours into an array ℤ² → colours. A tablet samples pen position over time (ℝ → ℝ² becomes ℤ → ℝ²), motion capture does the same in 3D, and a CT scanner samples density in a 3D grid. One body of mathematics, known to communications engineers since the 1920s and stated in its modern form by Shannon in the 1940s, covers them all. It matters as soon as you resize an image by a non-integer factor: the simplest methods alias badly.</p>
+<p>Digital audio, popularised by the compact disc in 1982, makes the chain concrete. A microphone's voltage is filtered and then measured thousands of times a second by an <b>A/D converter</b>. Playback feeds the numbers to a <b>D/A converter</b> and filters its output. Each filter has a job. The input low-pass filter removes frequencies too high for the sample rate: rates fine for a bass drum mangle a piccolo or cymbal. The output filter smooths away the DAC's stair-steps, which otherwise add a high, signal-dependent buzz. Images need the same two filters.</p>
+<p>Undersampling makes high frequencies masquerade as low ones; that's <b>aliasing</b>. A 10 kHz bell sampled at 8 kHz becomes a 6 kHz tone. In images it shows up as <b>moiré</b> where fine regular patterns, like window blinds, beat against the pixel grid, and as <b>jaggies</b>, where sharp edges produce long stair-steps on shallow lines. Three questions follow, all answered at the end of the chapter: how high a sample rate is enough, what filters to use, and how much smoothing prevents aliasing.</p>
+
+<h2 id="c9-conv-s">Convolution</h2>
+<p class="sub">A moving weighted average, and the one operation behind everything here.</p>
+<p>A <b>moving average</b> of radius r smooths a function by averaging it over [x − r, x + r], normalised so constants are unchanged. <b>Convolution</b> generalises this to a <i>weighted</i> average. For discrete sequences, (a ⋆ b)[i] = Σ<sub>j</sub> a[j] b[i − j]: each output is a sum of nearby inputs weighted by the filter b, flipped. The flip is what keeps convolution associative, and it rarely matters because most filters are symmetric. With a finitely supported filter of radius r, the sum runs over j from i − r to i + r. The <b>box filter</b>, weights 1/(2r + 1), is exactly the moving average. Filters usually sum to 1 so they don't change the overall level.</p>
+<p>Convolving a step with a 5-point box gives a ramp from 0 to 1 over five samples: (1/5)[…, 0, 1, 2, 3, 4, 5, …]. Convolution behaves like multiplication:</p>
+<ul>
+<li>It is <b>commutative</b>, so filter and signal are interchangeable.</li>
+<li>It is <b>associative</b>, so three short filters can be combined into one before touching a long signal.</li>
+<li>It is <b>distributive</b> over addition.</li>
+</ul>
+<p>Its identity is the <b>discrete impulse</b> d = […, 0, 1, 0, …]. That lets "the original minus a blurred copy" be written as one filter, a ⋆ (d − b). Read differently, the convolution is a <b>sum of shifted copies of the filter</b>, one per input sample, scaled by that sample.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Filter"><button class="btn" data-cf="0" aria-pressed="true">Box, radius 2</button><button class="btn" data-cf="1" aria-pressed="false">[1 4 6 4 1]/16</button><button class="btn" data-cf="2" aria-pressed="false">Impulse d</button><button class="btn" data-cf="3" aria-pressed="false">d − box (detail)</button></div>
+<div class="grp-b" role="group" aria-label="Signal"><button class="btn" data-cs="0" aria-pressed="true">Step</button><button class="btn" data-cs="1" aria-pressed="false">Noisy bumps</button></div>
+<label>Output index i <input type="range" id="c9-ci" min="0" max="39" value="18"> <output id="c9-civ">18</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-conv" role="img" aria-label="Discrete convolution: the input sequence, the flipped filter positioned at index i with its weights, and the output sequence with the value at i highlighted as the weighted sum"></svg></div>
+<p class="log" id="c9-clog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Discrete convolution, one output at a time. The orange bracket is the filter laid over the input at index i; the highlighted output bar is the weighted sum underneath it. The box turns the step into the five-sample ramp from the book's example; the impulse returns the signal unchanged; d − box keeps only the detail the blur removed.</figcaption>
+</figure>
+
+<p><b>Continuous convolution</b> replaces the sum with an integral, (f ⋆ g)(x) = ∫ f(t) g(x − t) dt: the area under f times a shifted, flipped g. It has the same algebraic properties. Convolving two unit boxes gives the <b>tent</b>, 1 − |x| on (−1, 1). Its identity is the <b>Dirac delta</b> δ(x), an infinitely tall, infinitely thin spike of area 1 that picks out f(0) under an integral. The two worlds connect in two ways. <b>Sampling</b> takes a[i] = f(i). <b>Reconstruction</b> uses discrete–continuous convolution, (a ⋆ f)(x) = Σ<sub>i</sub> a[i] f(x − i): sum the samples within the filter's radius of x, weighted by the filter evaluated at their offsets, or equivalently add a scaled copy of the filter at every sample. For uniform splines, that's exactly how a curve comes from its control points (Chapter 15). Everything extends to 2D and beyond with double sums or integrals; each output is a weighted average of a neighbourhood, with the 2D filter as a mask.</p>
+
+<h2 id="c9-filt-s">Convolution filters</h2>
+<p class="sub">A gallery, and the vocabulary for comparing them.</p>
+<p>Filters are defined at a <b>natural radius</b> for unit sample spacing, each integrating to 1. A filter at scale s is f(x/s)/s: stretched horizontally by s, squashed vertically so its area stays 1, with support radius sr.</p>
+<ul>
+<li><b>Box</b>, natural radius ½. One end is excluded so the radius-½ box can reconstruct without double-counting.</li>
+<li><b>Tent</b> (linear), radius 1, giving linear interpolation. Continuous filters like this one can simply be sampled to get their discrete versions.</li>
+<li><b>Gaussian</b>, e<sup>−x²/2σ²</sup>/(σ√2π), very smooth and with no natural radius. Trim its tails in practice; σ = 1 with radius 3 is a good start.</li>
+<li>The <b>B-spline cubic</b>, radius 2: the smoothest piecewise cubic (C²), and exactly box ⋆ box ⋆ box ⋆ box.</li>
+<li>The <b>Catmull–Rom cubic</b>, which is zero at ±1 and ±2 and so interpolates.</li>
+<li><b>Mitchell–Netravali</b>, ⅓ B-spline + ⅔ Catmull–Rom, recommended from a study of resampling filters as the best all-round choice.</li>
+</ul>
+<p>Vocabulary for comparing them: the <b>impulse response</b> is the filter itself. A filter is <b>interpolating</b> if f(0) = 1 and f(i) = 0 at other integers, so reconstruction passes through the samples. <b>Negative lobes</b> cause <b>ringing</b>, overshoot and undershoot at sharp steps. A filter is <b>ripple-free</b> if its integer-shifted copies sum to 1, so constants reconstruct as constants. All of the above are, at their natural size, except the Gaussian; none are guaranteed to be at non-integer scales, but dividing by the sum of the weights used removes ripple. <b>Continuity</b> runs from discontinuous (box) through C⁰ (tent) and C¹ (cubics) to C² (B-spline), and a reconstruction inherits its filter's continuity.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-gallery" role="img" aria-label="Six filter plots on a common axis from minus 2 to 2: box, tent, Gaussian with sigma 0.5, B-spline cubic, Catmull-Rom cubic with small negative lobes, and Mitchell-Netravali, with a table of their properties: interpolating, ripple-free, continuity and negative lobes"></svg></div>
+<figcaption><b>Figure 3.</b> The filter gallery, computed from the formulas, with each property checked numerically: interpolating (zero at the non-zero integers), ripple-free (integer shifts sum to 1), smoothness, and whether there are negative lobes that will ring.</figcaption>
+</figure>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Reconstruction filter"><button class="btn" data-rf="0" aria-pressed="false">Box</button><button class="btn" data-rf="1" aria-pressed="false">Tent</button><button class="btn" data-rf="2" aria-pressed="false">Gaussian σ = ½</button><button class="btn" data-rf="3" aria-pressed="false">B-spline</button><button class="btn" data-rf="4" aria-pressed="true">Catmull–Rom</button><button class="btn" data-rf="5" aria-pressed="false">Mitchell</button></div>
+<label><input type="checkbox" id="c9-norm"> Divide by sum of weights</label><label><input type="checkbox" id="c9-copies" checked> Show shifted copies</label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-recon" role="img" aria-label="Samples of a signal with a flat region, a step and a smooth bump, reconstructed into a continuous curve by the chosen filter, with the scaled shifted copies of the filter shown faintly"></svg></div>
+<p class="log" id="c9-rlog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Reconstruction is a sum of shifted, scaled filters. Box gives stair-steps; tent connects the dots with straight lines; B-spline is smooth but misses the dots; Catmull–Rom hits every dot but overshoots at the step (its negative lobes); the Gaussian at σ = ½ ripples on the flat part, which dividing by the summed weights removes.</figcaption>
+</figure>
+
+<p><b>Separable filters</b> make 2D filtering affordable. Define f₂(x, y) = f₁(x) f₁(y); every horizontal or vertical slice is a scaled copy of f₁. The separable tent is piecewise bilinear, with quadratic profiles along the diagonals. The 2D Gaussian is the only filter that's both separable and circularly symmetric. Because f₁(i − i′) factors out of the inner sum, you can filter every column first and then filter the rows of the result. That cuts the work per pixel from (2r + 1)² products to 2(2r + 1), from O(r²) to O(r), and makes large filters practical.</p>
+
+<h2 id="c9-img-s">Signal processing for images</h2>
+<p class="sub">Blur, sharpen, antialias and resize, all by convolution.</p>
+<p><b>Discrete filtering.</b> Blurs are convolutions with low-pass filters; the Gaussian looks smoothest. <b>Unsharp masking</b> sharpens by subtracting a fraction α of a blurred copy and rescaling: I<sub>sharp</sub> = (1 + α)I − α(I ⋆ g<sub>σ</sub>) = I ⋆ ((1 + α)d − αg<sub>σ</sub>), a single filter by distributivity. A <b>drop shadow</b> is the outline convolved with an off-centre impulse (a shift) and then a Gaussian; associativity makes that one three-parameter filter too.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Operation"><button class="btn" data-io="0" aria-pressed="false">Original</button><button class="btn" data-io="1" aria-pressed="false">Box blur</button><button class="btn" data-io="2" aria-pressed="true">Gaussian blur</button><button class="btn" data-io="3" aria-pressed="false">Unsharp mask</button><button class="btn" data-io="4" aria-pressed="false">Drop shadow</button></div>
+<label>Radius / σ <input type="range" id="c9-rad" min="1" max="8" value="3"> <output id="c9-radv">3</output></label><label>Sharpen α <input type="range" id="c9-alpha" min="0" max="30" value="10"> <output id="c9-alphav">1.0</output></label></div>
+<canvas id="c9-img" class="rtcv" width="640" height="240" aria-label="A small test image with text and shapes, filtered by the chosen convolution: box or Gaussian blur, unsharp-mask sharpening or a soft drop shadow"></canvas>
+<p class="log" id="c9-ilog" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> Image filters as convolutions (my own separable implementation: columns first, then rows). The log counts the multiplications per pixel for the separable pass against a direct 2D filter of the same radius.</figcaption>
+</figure>
+
+<p><b>Antialiasing when rendering.</b> When an image is computed from a continuous description, such as a ray tracer, point-sampling it aliases: jaggies at edges and moiré in repeating patterns. Filter before sampling by averaging the image over an area around each pixel (Chapter 4's methods). A box fixes edges but leaves some moiré; a Gaussian removes moiré at the cost of more blur. That's the fundamental trade-off between <b>sharpness and aliasing</b>.</p>
+<p><b>Resampling</b> changes an image's size, for example fitting a 3000 × 2000 photo to a 1280 × 1024 screen at 1278 × 852. <b>Pixel dropping</b> (nearest neighbour) is fast and fine for previews but poor in quality. Done properly, it's reconstruction followed by sampling: compute Σ a[j] f(x − j) at each new sample position. You'd also want a sampling filter, but convolving with a reconstruction filter and then a sampling filter equals convolving once with their combination, the <b>resampling filter</b>. With the Chapter 3 pixel convention, a source rectangle (x<sub>l</sub>, x<sub>h</sub>) and n output samples give spacing Δx = (x<sub>h</sub> − x<sub>l</sub>)/n, with the first sample at x<sub>l</sub> + Δx/2.</p>
+<p>Edges need care. Treating missing samples as zero darkens the borders; clamping repeats the edge pixels; best is to renormalise the filter by the part that falls inside the image, handling that border band separately for speed. Size the filter by the <b>coarser</b> grid. When <b>downsampling</b>, sampling needs more smoothing, so scale the filter to the output spacing; when <b>upsampling</b>, reconstruction dominates, so use the input spacing. Choose the shape for speed versus quality (box fastest, tent moderate, cubic excellent, Mitchell a good default). Resample rows and then columns to exploit separability.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Shrink factor <input type="range" id="c9-sf" min="15" max="60" value="30"> <output id="c9-sfv">3.0×</output></label>
+<div class="grp-b" role="group" aria-label="Resampling filter"><button class="btn" data-rs="0" aria-pressed="true">Pixel dropping</button><button class="btn" data-rs="1" aria-pressed="false">Box</button><button class="btn" data-rs="2" aria-pressed="false">Tent</button><button class="btn" data-rs="3" aria-pressed="false">Gaussian</button><button class="btn" data-rs="4" aria-pressed="false">Mitchell</button></div></div>
+<canvas id="c9-zone" class="rtcv" width="640" height="300" data-appearance="pixelated" aria-label="A zone plate of concentric rings that get finer toward the edge, shown at full resolution and downsampled by the chosen factor with the chosen resampling filter, enlarged so moiré is visible"></canvas>
+<p class="log" id="c9-zlog" aria-live="polite"></p>
+<figcaption><b>Figure 6.</b> Shrinking a hard test image: rings that get ever finer, like the book's test pattern (my own code). Pixel dropping produces strong false rings (moiré) where the real rings are too fine for the new grid. Filters sized to the output spacing suppress them, with the smoother filters blurring more. The sharpness-versus-aliasing trade-off is visible directly.</figcaption>
+</figure>
+
+<h2 id="c9-theory-s">Sampling theory</h2>
+<p class="sub">Fourier transforms explain why the filters work.</p>
+<p>You can implement everything above without this section, but theory answers the quantitative questions. The <b>Fourier transform</b> writes a function as a sum, or integral, of sinusoids. A square wave is the series (4/πn) sin 2πnx over odd n. A non-periodic box needs a continuum of cosines weighted by sin(πu)/(πu). The weights f̂(u) form the transform, and the inverse transform rebuilds f from them. The two directions differ only by a sign in the exponent, so they're essentially the same operation. Complex exponentials carry phase, but the <b>magnitude spectrum</b> is all that's needed here. Useful facts:</p>
+<ul>
+<li>Energy (the integral of f²) is preserved.</li>
+<li>Stretching f by b squashes f̂ by b.</li>
+<li>f̂(0) is the average value, the "DC" component.</li>
+<li>A real f has an even |f̂|.</li>
+<li>Above all: <b>convolution in space is multiplication in frequency</b>, and vice versa.</li>
+</ul>
+<p>Transforms of familiar filters:</p>
+<ul>
+<li>The box gives <b>sinc</b>, sin(πu)/(πu).</li>
+<li>The tent, being box ⋆ box, gives sinc².</li>
+<li>The B-spline gives sinc⁴.</li>
+<li>A Gaussian gives a Gaussian: σ = 1 becomes σ = 1/2π.</li>
+</ul>
+<p>Sampling is multiplication by an <b>impulse train</b> of period T, whose transform is another impulse train of period 1/T. So the sampled signal's spectrum is the original <b>base spectrum</b> plus <b>alias spectra</b>: copies repeated every 1/T. That's the frequency-domain version of "frequencies one sample rate apart are indistinguishable". If the copies overlap, information is irreversibly mixed; that's aliasing from <b>undersampling</b>. Reconstruction multiplies by the reconstruction filter's spectrum. A box's sinc lets substantial slices of the alias copies through, giving the blocky pattern of nearest-neighbour enlargement; that's aliasing from <b>poor reconstruction</b>.</p>
+<p>The cure follows. Copies don't overlap if the highest frequency is below half the sample rate: the <b>Nyquist criterion</b>. The Nyquist–Shannon theorem says such a <b>bandlimited</b> signal can in principle be reconstructed exactly. Signals with sharp edges aren't bandlimited, so a <b>sampling filter</b> must low-pass them first, giving up high frequencies rather than scrambling them. A good <b>reconstruction filter</b> removes the alias copies while sparing the base spectrum. Every reasonable one has zeros at all multiples of the sample frequency, which is the ripple-free property seen in frequency. Box, tent and B-spline leak progressively less. A resampling filter must do both jobs at once for the new rate.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Signal bandwidth <input type="range" id="c9-bw" min="5" max="60" value="30"> <output id="c9-bwv">0.30</output></label><label>Sample rate 1/T <input type="range" id="c9-sr" min="20" max="140" value="50"> <output id="c9-srv">0.50</output></label>
+<div class="grp-b" role="group" aria-label="Prefilter"><button class="btn" data-pf="0" aria-pressed="true">No prefilter</button><button class="btn" data-pf="1" aria-pressed="false">Low-pass to Nyquist</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-spec" role="img" aria-label="Frequency-domain picture of sampling: the base spectrum of the signal centred at zero and alias copies repeated every sample frequency, with overlapping regions highlighted as aliasing and the Nyquist limit marked"></svg></div>
+<p class="log" id="c9-slog" aria-live="polite"></p>
+<figcaption><b>Figure 7.</b> Sampling seen in frequency. The base spectrum (blue) is copied every 1/T (grey). If the signal's highest frequency exceeds half the sample rate, the copies overlap (orange): aliasing that no later filter can undo. Raise the sample rate, or low-pass the signal to the Nyquist limit first, and the overlap vanishes.</figcaption>
+</figure>
+
+<p><b>Ideal versus useful filters.</b> A box in frequency would be perfect for both jobs, removing every alias and keeping everything below Nyquist. In space that's the <b>sinc</b>, which is rarely used. It's infinitely wide and decays slowly, and its negative lobes cause trouble in sampling and <b>ringing</b> in reconstruction. In practice the <b>Gaussian</b> is an excellent sampling filter even for hard cases, because its spectrum falls off exponentially with no bumps for aliases to leak through. A tent suffices for easier cases, and the cubics handle reconstruction.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Sampling and reconstruction both need filtering: low-pass before sampling, smooth when reconstructing. Otherwise you get aliasing (jaggies, moiré, false tones).</li>
+<li>Convolution is a moving weighted average. It's commutative, associative and distributive, with the impulse as identity, and reconstruction is Σ a[i] f(x − i).</li>
+<li>Filters: box, tent, Gaussian, B-spline (C², blurs), Catmull–Rom (interpolates, rings), Mitchell (best all-round). Check interpolating, ripple-free, continuity and negative lobes.</li>
+<li>Separable 2D filters cost O(r) instead of O(r²). Resample with one combined filter sized to the coarser grid.</li>
+<li>In frequency, convolution is multiplication; sampling makes spectrum copies every 1/T. Keep content below the Nyquist limit (half the sample rate). Sinc is ideal on paper; the Gaussian is ideal in practice for sampling.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../surface-shading/">Chapter 10: Surface shading</a>: diffuse, Phong and artistic shading models.</p>
+<footer class="chapter-source">A standalone summary of Chapter 9 of <i>Fundamentals of Computer Graphics</i>, 4th edition, by Steve Marschner and Peter Shirley, written in new words with redrawn diagrams. All filters and signals are computed live by my own code.</footer>

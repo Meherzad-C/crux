@@ -1,0 +1,77 @@
+<header class="reading-title">
+<p class="kick">Signals and surfaces · Chapter 10 of 26</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 10</span>Surface shading</h1>
+<p class="lead">Shading "paints" a surface with light so that it reads as a solid. This short chapter collects the classic heuristic models. <b>Lambertian</b> diffuse shading, with ambient light, two-sided lighting and smooth vertex normals, comes from the 1970s. So does <b>Phong</b> highlighting, in both its reflection-vector and half-vector forms. Finally, <b>artistic</b> shading imitates technical illustration with silhouettes, creases and cool-to-warm tones. The book admits these are hacks, but carefully designed ones that have proven their worth.</p>
+<p class="meta">About 5 minutes to read · 4 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-vecs" role="img" aria-label="The shading vectors at a surface point: the normal n, the light direction l at angle theta, the mirror reflection r of l about n, the eye direction e at angle sigma from r, and the half vector h halfway between l and e at angle omega from n"></svg></div>
+<figcaption><b>Figure 1.</b> The cast of vectors, all unit length. Lambert uses n · l = cos θ. Phong's highlight peaks when the eye e lines up with the reflected light r (σ = 0); Blinn's variant asks instead whether the half vector h is near n (ω = 0), and ω is half of σ.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c10-diff-s">Diffuse shading</a>
+<a href="#c10-phong-s">Phong shading</a>
+<a href="#c10-art-s">Artistic shading</a>
+</nav>
+
+<h2 id="c10-diff-s">Diffuse shading</h2>
+<p class="sub">Matte surfaces look the same from every viewpoint.</p>
+<p>Paper, unfinished wood and dry stone are <b>matte</b>: stare at one point while moving your head and its colour barely changes. Such <b>Lambertian</b> surfaces follow <b>Lambert's cosine law</b>: colour is proportional to cos θ = n · l. Treating l as constant across an object amounts to a distant, <b>directional light</b>. Include the RGB <b>diffuse reflectance</b> c<sub>r</sub> (the fraction of each primary reflected, so a red surface reflects more red than blue) and an RGB light intensity c<sub>l</sub>, and clamp the light that arrives from behind:</p>
+<p class="mono" data-appearance="centered">c = c<sub>r</sub> c<sub>l</sub> max(0, n · l)</p>
+<p>Use |n · l| instead and you get <b>two-sided lighting</b>, equivalent to two opposite lights. Faces turned from the light are black, but real light bounces everywhere. Fixes include a dim light at the eye, two-sided lighting, or most commonly an <b>ambient</b> term (Gouraud, 1971): c = c<sub>r</sub>(c<sub>a</sub> + c<sub>l</sub> max(0, n · l)). Think of c<sub>a</sub> as the scene's average colour, and keep c<sub>a</sub> + c<sub>l</sub> ≤ 1 or clamp. Do all of this in <b>world coordinates</b>, never after the perspective warp, which changes angles.</p>
+<p>A triangle mesh shaded with face normals looks <b>faceted</b>. Instead, store normals of the true underlying surface at the <b>vertices</b> (Phong, 1975), shade there, and interpolate barycentrically (Chapter 8). If a model comes without normals, the simplest heuristic averages the normals of the triangles around each vertex, then normalises.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-oct" role="img" aria-label="A circle approximated by an octagon. Face normals point straight out of each flat side, while vertex normals at the corners point radially, recording the normal of the original curve"></svg></div>
+<figcaption><b>Figure 2.</b> Vertex normals remember the smooth surface. The octagon's face normals (grey) jump at every corner, giving facets; the vertex normals (orange) point the way the original circle did, and interpolating them across each side restores smooth shading.</figcaption>
+</figure>
+
+<h2 id="c10-phong-s">Phong shading</h2>
+<p class="sub">A blurred reflection of the light, coloured like the light.</p>
+<p>Polished tile, gloss paint and whiteboards are matte with <b>highlights</b> that move with the viewer, so the eye direction e enters the model. Highlights are blurred reflections of the light and take the <b>light's colour</b>: the reflection happens at the surface, while light that penetrates picks up the object's colour and scatters diffusely. The spot should be centred where e aligns with r, the light reflected about the normal, r = −l + 2(l · n)n. Plain e · r is the right colour and position but far too wide, so it's sharpened by a power, the <b>Phong exponent</b> p: c = c<sub>l</sub> max(0, e · r)<sup>p</sup> (Phong, 1975).</p>
+<p>Warn's (1983) variant avoids the negative-base check by using the <b>half vector</b> h = (e + l)/‖e + l‖: c = c<sub>l</sub>(h · n)<sup>p</sup>. It's always positive when eye and light are above the surface, at the cost of a square root and a divide. Since ω is half of σ, the same p gives a wider highlight. Adding diffuse and ambient gives c = c<sub>r</sub>(c<sub>a</sub> + c<sub>l</sub> max(0, n · l)) + c<sub>l</sub> c<sub>p</sub> (h · n)<sup>p</sup>. The RGB control c<sub>p</sub> dims or tints highlights. Setting c<sub>p</sub> = c<sub>r</sub> gives <b>metallic</b> highlights, as on gold; with one light and no ambient, c<sub>p</sub> = 1 − max(c<sub>r</sub>) keeps colours below one. Highlights change fast, so shading at vertices shows artefacts. <b>Phong normal interpolation</b> interpolates n = αn₀ + βn₁ + γn₂, renormalises, and shades every pixel.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Exponent p <input type="range" id="c10-p" min="1" max="256" value="32"> <output id="c10-pv">32</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-lobes" role="img" aria-label="Plot of highlight brightness against the angle between the eye and the mirror direction, for the Phong form using e dot r to the p and the Blinn-Phong form using h dot n to the p, showing the Blinn-Phong lobe is wider for the same exponent"></svg></div>
+<p class="log" id="c10-llog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Highlight width against exponent. For a light and eye in the same plane, the angle ω between h and n is half the angle σ between e and r, so (h · n)<sup>p</sup> falls off more slowly. A Blinn–Phong exponent about four times the Phong one gives a similar highlight. To avoid calling pow, the book's FAQ suggests powers of two, reachable by repeated squaring.</figcaption>
+</figure>
+
+<h2 id="c10-art-s">Artistic shading</h2>
+<p class="sub">Silhouettes, creases and cool-to-warm tones.</p>
+<p>Car manuals pay illustrators rather than photographers, which suggests that drawings communicate some things better. <b>Artistic shading</b> imitates them (Yessios; Dooley and Cohen; Saito and Takahashi; Williams). The book avoids the label "non-photorealistic rendering", which also covers speed hacks unrelated to art.</p>
+<ul>
+<li><b>Silhouettes</b>: draw an edge when one adjacent triangle faces the viewer and the other faces away, i.e. (e · n₀)(e · n₁) ≤ 0, with e pointing from the edge to the eye. Equivalently, the two triangles' plane equations disagree in sign at the eye.</li>
+<li><b>Visible edges</b>: draw the triangles in the background colour with hidden-surface removal, then their outlines in black. That captures silhouettes too, but over-draws smooth meshes, so draw only <b>creases</b> where n₀ · n₁ ≤ a threshold.</li>
+<li><b>Cool-to-warm shading</b> (Gooch, Gooch, Shirley and Cohen, 1998) shades with light, unsaturated tones so black lines stay readable. With a "warm light" direction l, k<sub>w</sub> = (1 + n · l)/2 blends c = k<sub>w</sub>c<sub>w</sub> + (1 − k<sub>w</sub>)c<sub>c</sub>, starting from cool (0.4, 0.4, 0.7) and warm (0.8, 0.6, 0.6). Without silhouettes it looks flat; with them, it reads like a technical illustration.</li>
+</ul>
+
+<figure class="glfig panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Shading model"><button class="btn" data-sm="0" aria-pressed="false">Lambert</button><button class="btn" data-sm="1" aria-pressed="false">Two-sided |n·l|</button><button class="btn" data-sm="2" aria-pressed="false">Phong (e·r)ᵖ</button><button class="btn" data-sm="3" aria-pressed="true">Blinn–Phong (h·n)ᵖ</button><button class="btn" data-sm="4" aria-pressed="false">Metal (c_p = c_r)</button><button class="btn" data-sm="5" aria-pressed="false">Cool-to-warm</button></div></div>
+<div class="ctl"><label>Ambient c<sub>a</sub> <input type="range" id="c10-amb" min="0" max="50" value="10"> <output id="c10-ambv">0.10</output></label><label>Exponent p <input type="range" id="c10-ep" min="1" max="200" value="40"> <output id="c10-epv">40</output></label><label>Light angle <input type="range" id="c10-la" min="0" max="360" value="45"> <output id="c10-lav">45°</output></label><label><input type="checkbox" id="c10-sil"> Silhouette lines</label></div>
+<canvas id="c10-gl" data-shader-aspect="2" aria-label="Live shader: a torus and a sphere shaded by the chosen model, with optional silhouette lines"></canvas>
+<textarea class="glsrc" id="c10-gl-src" spellcheck="false" aria-label="Editable GLSL source for the shading lab"></textarea>
+<p class="glerr" id="c10-gl-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 4.</b> The chapter's models, per pixel (my own GLSL; the torus is ray-marched from a distance function, the sphere solved exactly). The silhouette lines darken pixels where the normal is nearly perpendicular to the view, the per-pixel analogue of the edge test. Cool-to-warm with silhouettes on is the technical-illustration look.</figcaption>
+</figure>
+
+<p>FAQ: yes, all of this is hacks. Better-motivated models drawing on physics, perception and tone mapping are coming (Chapters 18–24), but they'll likely improve images only incrementally. The exercises ask why the Moon and velvet defeat these models, and why plastic highlights look white while gold's look gold.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Lambert: c = c<sub>r</sub>(c<sub>a</sub> + c<sub>l</sub> max(0, n · l)). Two-sided lighting uses |n · l|. Shade in world space with unit vectors.</li>
+<li>Smooth meshes need vertex normals; averaging adjacent face normals (then normalising) is the simplest fallback.</li>
+<li>Phong highlight: max(0, e · r)<sup>p</sup> with r = −l + 2(l · n)n. Blinn–Phong: (h · n)<sup>p</sup> with h = normalised (e + l). Highlights take the light's colour, except on metals (c<sub>p</sub> = c<sub>r</sub>).</li>
+<li>Interpolate normals and shade per pixel (Phong normal interpolation) for crisp highlights.</li>
+<li>Artistic shading: silhouettes where (e · n₀)(e · n₁) ≤ 0, creases where n₀ · n₁ is small, and cool-to-warm blending by (1 + n · l)/2.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../texture-mapping/">Chapter 11: Texture mapping</a>: looking up surface detail in images, and filtering it properly.</p>
+<footer class="chapter-source">A standalone summary of Chapter 10 of <i>Fundamentals of Computer Graphics</i>, 4th edition, by Steve Marschner and Peter Shirley, written in new words with redrawn diagrams. The live shader is my own code.</footer>

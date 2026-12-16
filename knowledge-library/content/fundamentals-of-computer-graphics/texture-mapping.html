@@ -1,0 +1,143 @@
+<header class="reading-title">
+<p class="kick">Signals and surfaces · Chapter 11 of 26</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 11</span>Texture mapping</h1>
+<p class="lead">Almost no real surface is featureless: wood has grain, skin wrinkles, cloth weave, paint brush marks, and everything picks up scratches and dirt. <b>Texture mapping</b> stores such spatially varying detail in an image and maps it onto surfaces. Two problems dominate. One is designing the <b>texture coordinate function</b> that says where each surface point looks in the texture: projections, spheres, cylinders, cubemaps, per-vertex coordinates, wrapping, perspective-correct interpolation and seams. The other is <b>antialiasing</b> the lookups: a pixel's footprint in texture space, reconstruction, <b>mipmaps</b> and anisotropic filtering. Once those are solved, textures become a general tool for colour, roughness, normals, displacement, <b>shadow maps</b>, <b>environment maps</b> and <b>procedural 3D textures</b> such as Perlin noise.</p>
+<p class="meta">About 15 minutes to read · 7 figures, 5 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c11-spaces" role="img" aria-label="Three spaces: the surface S in world space in the middle; the viewing projection pi maps it to image space on the left; the texture coordinate function phi maps it to texture space T on the right; and the composition psi equals phi after pi inverse maps a pixel to its footprint in the texture"></svg></div>
+<figcaption><b>Figure 1.</b> Two maps from the same surface. The viewing projection π sends surface points to the image; the texture coordinate function φ sends them to texture space. Rendering needs φ (where to read) and π (where to write), and antialiasing needs their combination ψ = φ ∘ π⁻¹, which turns a pixel's square into its footprint in the texture.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c11-look-s">Looking up texture values</a>
+<a href="#c11-coord-s">Texture coordinate functions</a>
+<a href="#c11-persp-s">Perspective-correct interpolation and seams</a>
+<a href="#c11-aa-s">Antialiasing texture lookups</a>
+<a href="#c11-app-s">Applications</a>
+<a href="#c11-proc-s">Procedural 3D textures</a>
+</nav>
+
+<h2 id="c11-look-s">Looking up texture values</h2>
+<p class="sub">Think backwards: from the surface to the texture.</p>
+<p>To give a floor wood grain, the shader (ray tracer or fragment stage) performs a <b>texture lookup</b>. It asks the surface for its <b>texture coordinates</b> (u, v) at the shading point, reads the nearest <b>texel</b> (pixel of the texture), and uses that colour as Lambert's diffuse colour. The key ingredient is the <b>texture coordinate function</b> φ: S → T, (x, y, z) ↦ (u, v), usually onto the unit square. It's like the viewing projection π, a 3D-to-2D map, but π is almost always a projection and there's one per image, whereas φ can take many forms and every object has its own. It runs from the surface <i>to</i> the texture, the reverse of what you might expect. For a flat floor aligned with the axes, u = ax and v = by works. A large high-contrast plane seen towards the horizon exposes the second problem: stair-steps up close, shimmering waves in the distance. That's aliasing, and it's glaring in animation.</p>
+
+<h2 id="c11-coord-s">Texture coordinate functions</h2>
+<p class="sub">Flatten the surface without wrinkling, tearing or folding.</p>
+<p>Designing φ is the cartographer's problem of flattening a globe, and every map projection trades off the same goals:</p>
+<ul>
+<li><b>Bijectivity</b>: no two surface points share a texel, unless repetition is intended, as with wallpaper.</li>
+<li>Low <b>size distortion</b>: the derivatives of φ have similar magnitude everywhere.</li>
+<li>Low <b>shape distortion</b>: little circles stay round, so the derivatives are similar in every direction.</li>
+<li><b>Continuity</b>: few seams, placed inconspicuously.</li>
+</ul>
+<p>Parametric surfaces come with a built-in φ, their own parameters. Implicit and mesh surfaces need φ either computed geometrically or stored at vertices. Other names for φ are "UV mapping" and "surface parameterisation".</p>
+<p>Geometric options:</p>
+<ul>
+<li><b>Planar projection</b>, the orthographic viewing matrix reused: (u, v, *, 1) = M<sub>t</sub>(x, y, z, 1). It's good for nearly flat parts, projecting along the average normal, but for closed shapes front and back collide and stretching is extreme where the surface turns edge-on. Swapping in a perspective matrix gives <b>projective texture coordinates</b>, the basis of shadow maps.</li>
+<li><b>Spherical</b>: project radially onto a sphere and keep the angles, u = (π + atan2(y, x))/2π and v = (π − acos(z/‖x‖))/π. It's bijective except at the poles if the whole surface is visible from the centre, but heavily distorted near the poles.</li>
+<li><b>Cylindrical</b>: project outward from an axis, u from atan2 and v = (1 + z)/2. It's better for vase-like shapes.</li>
+<li><b>Cubemaps</b>: project onto a cube and use six square textures, chosen by the coordinate with the largest magnitude, with (x, y, z) ↦ (x/z, y/z) on the +z face. Distortion is much more uniform and it's cheaper than trigonometry, at the cost of seams along every cube edge and a face-orientation convention (OpenGL's has u clockwise from v seen from inside) that must be standardised.</li>
+</ul>
+<p><b>Interpolated coordinates</b> store (u, v) at mesh vertices and interpolate barycentrically like any attribute. A triangle with vertex coordinates (0.2, 0.2), (0.8, 0.2) and (0.2, 0.8) shows exactly that corner of the texture. Drawing the mesh in texture space is the standard way to inspect and debug a layout. Shared vertices guarantee continuity, but injectivity (no overlaps in texture space) and low distortion depend on the layout. A face texture typically squeezes the nose into a small area, so the texture appears enlarged there.</p>
+<p><b>Wrapping and transforms.</b> Coordinates outside [0, 1] need a rule. Return a background colour or <b>clamp</b> to the edge texels (good for a logo on a plain field), or <b>tile</b> by taking texel indices modulo the size (floors, brick, checkerboards). Either way the texture becomes a function over the whole plane. A 3 × 3 <b>texture transform</b> M<sub>T</sub> in homogeneous coordinates scales and positions textures without touching the model's coordinates.</p>
+
+<figure class="glfig panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Texture coordinate function"><button class="btn" data-tm="0" aria-pressed="false">Planar</button><button class="btn" data-tm="1" aria-pressed="true">Spherical</button><button class="btn" data-tm="2" aria-pressed="false">Cylindrical</button><button class="btn" data-tm="3" aria-pressed="false">Cubemap</button></div>
+<div class="grp-b" role="group" aria-label="Shape"><button class="btn" data-ts="0" aria-pressed="true">Sphere</button><button class="btn" data-ts="1" aria-pressed="false">Vase</button><button class="btn" data-ts="2" aria-pressed="false">Box</button></div>
+<label>Tiling <input type="range" id="c11-tile" min="1" max="4" value="1"> <output id="c11-tilev">1×</output></label></div>
+<canvas id="c11-map" data-shader-aspect="2" aria-label="Live shader: a sphere, vase or rounded box textured with a coloured test grid using planar, spherical, cylindrical or cubemap texture coordinates"></canvas>
+<textarea class="glsrc" id="c11-map-src" spellcheck="false" aria-label="Editable GLSL source for the texture coordinate demo"></textarea>
+<p class="glerr" id="c11-map-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 2.</b> Four texture coordinate functions on three shapes (my own GLSL, with a procedural test grid whose cells are coloured by (u, v)). Planar projection smears along the sides; spherical pinches at the poles; cylindrical suits the vase; the cubemap is nearly uniform but shows its six seams. Move the pointer to turn the object.</figcaption>
+</figure>
+
+<h2 id="c11-persp-s">Perspective-correct interpolation and seams</h2>
+<p class="sub">Interpolate u/w, v/w and 1/w, then divide.</p>
+<p>Interpolating (u, v) linearly in <b>screen space</b> is wrong under perspective. Evenly spaced texture lines should bunch up with distance but don't, and triangles show kinks along their diagonals. The reason is that the screen-space parameter α along an edge isn't the world-space parameter t: they're related by t = w<sub>r</sub>α/(w<sub>R</sub> + α(w<sub>r</sub> − w<sub>R</sub>)). Converting per fragment works but is slow.</p>
+<p>The neat fix comes from the fact that perspective maps planes to planes. Any attribute that's linear in world space and goes through the same homogeneous divide as the position stays linear in screen space. So divide u, v and 1 by w at the vertices, interpolate u/w, v/w and 1/w linearly in screen space alongside the depth, and recover u = (u/w)/(1/w) per fragment. The trouble was only ever mixing quantities from before and after the divide. Solid textures interpolate world coordinates the same way.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Floor tilt <input type="range" id="c11-tilt" min="5" max="85" value="65"> <output id="c11-tiltv">65°</output></label>
+<div class="grp-b" role="group" aria-label="Interpolation"><button class="btn" data-pc="0" aria-pressed="false">Screen-space (affine)</button><button class="btn" data-pc="1" aria-pressed="true">Perspective-correct</button></div></div>
+<canvas id="c11-pc" class="rtcv" width="640" height="260" aria-label="A textured square floor made of two triangles, drawn by a software rasteriser with either affine or perspective-correct texture interpolation"></canvas>
+<p class="log" id="c11-pclog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> One square floor, two triangles, my own rasteriser. Affine interpolation keeps the grid evenly spaced on screen and bends it where the triangles meet at the diagonal; perspective-correct interpolation of u/w, v/w and 1/w makes the far squares shrink properly and the diagonal disappear.</figcaption>
+</figure>
+
+<p><b>Seams</b> are unavoidable: topology forbids a continuous bijection from any closed surface onto a texture. Spherical and cylindrical maps have seams where atan2 wraps from π to −π; cubemaps have them along the cube edges. With interpolated coordinates, a triangle straddling a seam interpolates the "long way round". A triangle near New Zealand spanning longitude +167° to −179° crosses South America, cramming a backwards copy of the whole map into a thin strip. The fix is to <b>duplicate seam vertices</b>, with the same 3D position but longitudes differing by 360°, so each side interpolates correctly.</p>
+
+<h2 id="c11-aa-s">Antialiasing texture lookups</h2>
+<p class="sub">Average the texture over each pixel's footprint, cheaply.</p>
+<p>Rendering a textured surface samples a 2D function at pixels, and textures exist precisely to add detail, so they alias readily. The ideal pixel value is the average over the pixel's area, which means averaging the texture over the pixel's <b>footprint</b> ψ(pixel). Supersampling works but needs many samples. Footprints vary constantly with distance (far means large), obliquity (grazing means elongated) and the distortion of φ. Linearising ψ around a pixel gives the 2 × 2 derivative matrix J, whose columns u<sub>x</sub> = (∂u/∂x, ∂v/∂x) and u<sub>y</sub> = (∂u/∂y, ∂v/∂y) span a <b>parallelogram footprint</b>. Averaging over that parallelogram is the accepted "right answer". It's too expensive to compute exactly, so methods differ in how they approximate it.</p>
+<p><b>Magnification</b> (footprint smaller than a texel) is a reconstruction problem. Texture lookups are irregular, so separable tricks don't apply, and <b>bilinear interpolation</b> of the four nearest texels is the usual best. Texel (0, 0) sits half a texel in from the edge. Fetching those four texels is a memory bottleneck, so GPUs have dedicated texture hardware and caches. If bilinear isn't smooth enough, upsample the texture offline with a better filter.</p>
+<p><b>Minification</b> (footprint covering many texels) would need averaging thousands of texels, so precompute averages. A <b>mipmap</b> ("multum in parvo", much in a small space) is an <b>image pyramid</b>. Level 0 is the full texture and each level halves the resolution, so a 1024² texture has 11 levels down to 1 × 1. A level-k texel averages a 2<sup>k</sup> × 2<sup>k</sup> block. Pick the level by footprint width D: k = log₂ D, with D = max(‖u<sub>x</sub>‖, ‖u<sub>y</sub>‖) as an easy measure. Either use the nearest level (seams where levels switch) or bilinearly sample the two nearest levels and blend them, <b>trilinear</b> filtering. Square averages can't follow <b>anisotropic</b> (elongated) footprints, so floors at grazing angles blur sideways. <b>Anisotropic filtering</b> chooses the level from the footprint's <i>short</i> axis and averages several lookups along the long one. Some systems use a Gaussian pixel filter instead, which becomes an elliptical Gaussian in texture space: <b>EWA</b>.</p>
+
+<figure class="glfig panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Filtering"><button class="btn" data-af="0" aria-pressed="false">Point sample</button><button class="btn" data-af="1" aria-pressed="false">Square average (mipmap-like)</button><button class="btn" data-af="2" aria-pressed="true">Anisotropic</button><button class="btn" data-af="3" aria-pressed="false">Supersampled reference</button></div>
+<label>Checks per unit <input type="range" id="c11-freq" min="1" max="8" value="2"> <output id="c11-freqv">2</output></label><label><input type="checkbox" id="c11-move" checked> Slide the floor</label></div>
+<canvas id="c11-floor" data-shader-aspect="2" aria-label="Live shader: an infinite checkerboard floor seen toward the horizon, rendered with point sampling, an isotropic footprint average, an anisotropic average, or a supersampled reference"></canvas>
+<textarea class="glsrc" id="c11-floor-src" spellcheck="false" aria-label="Editable GLSL source for the texture filtering demo"></textarea>
+<p class="glerr" id="c11-floor-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 4.</b> The book's hard case: a high-contrast floor stretching to the horizon (my own GLSL). Each pixel's exact footprint is found by intersecting rays through neighbouring pixels with the floor. Point sampling shimmers and forms moiré; averaging over a square as wide as the footprint's long side (what a mipmap does) removes aliasing but greys out the distance; anisotropic filtering averages along the long axis only and stays sharp much longer.</figcaption>
+</figure>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c11-mip" role="img" aria-label="A mipmap pyramid: a 16 by 16 texture at level 0, then 8 by 8, 4 by 4, 2 by 2 and 1 by 1, each texel the average of four below; a footprint of width D chooses level log base 2 of D, blending the two nearest levels for trilinear filtering"></svg></div>
+<figcaption><b>Figure 5.</b> A mipmap pyramid built from a 16 × 16 texture (computed here by repeated 2 × 2 averaging). A footprint about 5 texels wide picks level log₂ 5 ≈ 2.3: trilinear filtering blends a bilinear sample from level 2 (70%) with one from level 3 (30%). The whole pyramid costs only a third more memory than the base texture.</figcaption>
+</figure>
+
+<h2 id="c11-app-s">Applications of texture mapping</h2>
+<p class="sub">Any shading input, the normal, the geometry itself, shadows and lighting.</p>
+<ul>
+<li><b>Shading parameters.</b> Texture the diffuse colour for decals, paint, text, wood and stone. Texture specular reflectance or roughness too, as with packing tape that's shinier than the cardboard, or a printed mug that's darker and rougher where the logo is. Maps are often correlated.</li>
+<li><b>Normal maps</b> supply the shading normal from a texture. Object-space maps are simple but tied to the geometry and break when it deforms. <b>Tangent-space</b> maps use a frame built from the tangents along constant u and v (squared up), so the stored normals cluster near (0, 0, 1). They usually come from a more detailed model or measurement. <b>Bump maps</b> author them indirectly as a height field: bright is raised, a dark line is a scratch, a white dot a bump. The normal comes from the height map's derivatives. A wood floor gets colour, roughness that varies where finish soaks in, and bumps for gaps and imperfections.</li>
+<li><b>Displacement maps.</b> Normal maps are only a shading trick: silhouettes stay smooth and nothing shows parallax in motion. A displacement map uses the same height field to actually move a finely tessellated surface along its normals, often via texture lookups in the vertex stage. It's especially handy for terrain. Ray tracing displaced surfaces has no ideal method: either cache generated triangles or intersect restricted displacements directly.</li>
+<li><b>Shadow maps.</b> The region a point light (say a spotlight) illuminates is exactly the region visible from the light. So render the scene from the light, keeping only depth: the <b>shadow map</b>, the z-buffer's twin. In the main pass, project each fragment into it with the same perspective matrix (projective texture coordinates) and compare its distance d with the stored d<sub>map</sub>. It's lit if d − d<sub>map</sub> &lt; ε, the <b>shadow bias</b> that tolerates precision errors. Interpolating depths across shadow edges makes no sense, so use nearest lookups, and soften by averaging several 0-or-1 results: <b>percentage-closer filtering</b>.</li>
+<li><b>Environment maps</b> store distant illumination as a function of direction, on a sphere map or more efficiently a cubemap. Rays that miss everything look up the background; in rasterisers, <b>reflection mapping</b> looks up the reflected view direction to fake mirror reflection, ignoring other objects. Computing all lighting from the map, <b>environment lighting</b>, needs Monte Carlo integration or many shadow-mapped lights.</li>
+</ul>
+
+<figure class="panel">
+<div class="ctl"><label>Shadow bias ε <input type="range" id="c11-bias" min="0" max="250" value="25"> <output id="c11-biasv">0.25</output></label><label>Shadow-map texels <input type="range" id="c11-res" min="8" max="64" value="24"> <output id="c11-resv">24</output></label><label><input type="checkbox" id="c11-pcf"> Percentage-closer filtering</label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c11-shadow" role="img" aria-label="A 2D cross-section of shadow mapping: a light above a sloped floor and a floating block; the light's depth map is drawn as a fan of texels with stored depths; floor points are tested against the map and coloured lit, shadowed, or wrongly shadowed (acne) depending on the bias"></svg></div>
+<p class="log" id="c11-slog" aria-live="polite"></p>
+<figcaption><b>Figure 6.</b> Shadow mapping in a 2D slice (my own code). The light stores one depth per texel (the fan); each floor point compares its own distance with the texel it projects into. With bias near zero, the sloped floor shadows itself in stripes (acne), because a texel's single depth can't match every point it covers; too much bias detaches the shadow from the block ("peter-panning"). Percentage-closer filtering averages neighbouring tests to soften the edge.</figcaption>
+</figure>
+
+<h2 id="c11-proc-s">Procedural 3D textures</h2>
+<p class="sub">A colour for every point in space, computed rather than stored.</p>
+<p>Instead of mapping a surface into 2D, define c<sub>r</sub>(p) for every 3D point (Peachey; Perlin, 1985) and evaluate it at surface points. Mapping is trivial and undistorted, ideal for objects "carved" from a solid like marble. But 3D raster volumes cost too much memory, so such textures are usually <b>procedural</b>. <b>Stripes</b> switch colours on the sign of sin(πx/w), or blend smoothly with t = (1 + sin(πx/w))/2. <b>Solid noise</b> (Perlin noise, which won its inventor a technical Academy Award) gives mottled randomness without TV-static whiteness. It improves on interpolating a lattice of random values in three ways:</p>
+<ul>
+<li>Cubic <b>Hermite weights</b> ω(t) = 2|t|³ − 3|t|² + 1 avoid Mach bands.</li>
+<li>Random <b>gradient vectors</b> dotted with the offset move extremes off the lattice points.</li>
+<li>A hashed <b>permutation table</b> of n = 256 entries fakes an infinite lattice in little memory.</li>
+</ul>
+<p>The random unit vectors come by <b>rejection</b>: pick points in a cube until one lands inside the unit sphere. Noise lies in [−1, 1], so display (noise + 1)/2, scaled for contrast, or |noise|, whose dark curves trace the zero crossings. <b>Turbulence</b> n<sub>t</sub>(x) = Σ |n(2<sup>i</sup>x)|/2<sup>i</sup> stacks octaves for detail at many scales, and feeding it into the stripe phase gives marble.</p>
+
+<figure class="glfig panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Solid texture"><button class="btn" data-pt="0" aria-pressed="false">Stripes</button><button class="btn" data-pt="1" aria-pressed="false">Smooth stripes</button><button class="btn" data-pt="2" aria-pressed="false">(noise + 1)/2</button><button class="btn" data-pt="3" aria-pressed="false">|noise|</button><button class="btn" data-pt="4" aria-pressed="false">Turbulence</button><button class="btn" data-pt="5" aria-pressed="true">Turbulent stripes (marble)</button></div>
+<label>Octaves <input type="range" id="c11-oct" min="1" max="8" value="5"> <output id="c11-octv">5</output></label><label><input type="checkbox" id="c11-bump"> Bump map from noise</label></div>
+<canvas id="c11-proc" data-shader-aspect="2" aria-label="Live shader: a sphere and a cube carved from a procedural solid texture: stripes, Perlin-style gradient noise, turbulence or marble, optionally with noise used as a bump map"></canvas>
+<textarea class="glsrc" id="c11-proc-src" spellcheck="false" aria-label="Editable GLSL source for the procedural texture demo"></textarea>
+<p class="glerr" id="c11-proc-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 7.</b> Solid textures evaluated at 3D surface points (my own GLSL gradient noise with Hermite weights and hashed gradients, not Perlin's exact tables). Because the texture lives in space, the sphere and cube look carved from the same block, with no seams or stretching. "Bump map" perturbs the shading normal by the noise gradient without changing the silhouette.</figcaption>
+</figure>
+
+<p>FAQ: textured images often look too clean, because people readily spot the missing small geometric imperfections. The notes credit Segal and colleagues (1992) and Eberly for the perspective-correct derivation.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>A texture coordinate function φ maps surface to texture. Aim for bijectivity, low size and shape distortion, and few, hidden seams. Use planar, spherical, cylindrical, cubemap or per-vertex (u, v), plus wrap modes and texture transforms.</li>
+<li>Under perspective, interpolate u/w, v/w and 1/w and divide per pixel. Duplicate vertices at seams.</li>
+<li>Antialiasing means averaging over the pixel footprint (from the derivative J): bilinear when magnifying, mipmaps when minifying (k = log₂ D, trilinear blending), and anisotropic filtering at grazing angles.</li>
+<li>Textures drive colour, roughness, normals (normal and bump maps), geometry (displacement), shadows (shadow maps with bias and PCF) and lighting (environment and reflection maps).</li>
+<li>Procedural solid textures define colour everywhere in 3D: stripes, Perlin gradient noise and turbulence (marble).</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../data-structures-for-graphics/">Chapter 12: Data structures for graphics</a>: meshes, scene graphs, spatial acceleration structures and BSP trees.</p>
+<footer class="chapter-source">A standalone summary of Chapter 11 of <i>Fundamentals of Computer Graphics</i>, 4th edition, by Steve Marschner and Peter Shirley, written in new words with redrawn diagrams. All renderers in the figures are my own code; no images from the book are used.</footer>

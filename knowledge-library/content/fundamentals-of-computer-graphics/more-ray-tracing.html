@@ -1,0 +1,97 @@
+<header class="reading-title">
+<p class="kick">Advanced techniques · Chapter 13 of 26</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 13</span>More ray tracing</h1>
+<p class="lead">Ray tracing is a great base for advanced effects: things that take real work in a rasteriser are often a few lines here. This chapter extends Chapter 4 in three directions. For materials, it adds <b>refraction</b> through glass and water with Snell's law, total internal reflection, Fresnel reflectance (Schlick's approximation) and Beer's-law tinting. For geometry, it adds <b>instancing</b> (intersect a transformed object by inverse-transforming the ray) and <b>constructive solid geometry</b> (set operations on the ray's inside-intervals). Finally, <b>distribution ray tracing</b> (Cook, Porter and Carpenter, 1984) sends many random rays per pixel for antialiasing, soft shadows, depth of field, glossy reflection and motion blur. The cost is many more rays, so Chapter 12's acceleration structures become essential.</p>
+<p class="meta">About 8 minutes to read · 5 figures, 4 interactive (including a live distribution ray tracer)</p>
+</header>
+
+<figure class="plate panel">
+<div class="ctl"><label>Incidence angle θ <input type="range" id="c13-th" min="0" max="89" value="40"> <output id="c13-thv">40°</output></label><label>Refractive index n<sub>t</sub> <input type="range" id="c13-n" min="100" max="242" value="151"> <output id="c13-nv">1.51</output></label>
+<div class="grp-b" role="group" aria-label="Direction"><button class="btn" data-sd="0" aria-pressed="true">Air → glass</button><button class="btn" data-sd="1" aria-pressed="false">Glass → air</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c13-snell" role="img" aria-label="Refraction at a flat interface: the incoming ray d at angle theta to the normal, the reflected ray r, and the transmitted ray t bent to angle phi by Snell's law; going from glass to air beyond the critical angle there is no transmitted ray (total internal reflection). A plot shows Schlick's reflectance against angle"></svg></div>
+<p class="log" id="c13-slog" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> Snell's law, n sin θ = n<sub>t</sub> sin φ, live. Arrow thickness follows Schlick's estimate of how much light reflects (R) versus transmits (1 − R). Leaving glass past the critical angle, the square root goes negative: no transmitted ray, and everything reflects. Typical indices: water 1.33, window glass 1.51, diamond 2.42.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c13-refr-s">Transparency and refraction</a>
+<a href="#c13-inst-s">Instancing</a>
+<a href="#c13-csg-s">Constructive solid geometry</a>
+<a href="#c13-dist-s">Distribution ray tracing</a>
+</nav>
+
+<h2 id="c13-refr-s">Transparency and refraction</h2>
+<p class="sub">Bend by Snell, split by Fresnel, tint by Beer.</p>
+<p><b>Dielectrics</b> (diamond, glass, water, air) transmit and bend light, and may filter it: green glass absorbs more red and blue. Going from index n into index n<sub>t</sub>, <b>Snell's law</b> gives n sin θ = n<sub>t</sub> sin φ. Cosines are dot products, so rewrite it as cos² φ = 1 − n²(1 − cos² θ)/n<sub>t</sub>². Building a basis from the normal n and the in-plane vector b, with d = sin θ b − cos θ n, gives the transmitted direction</p>
+<p class="mono" data-appearance="centered">t = n(d − n(d · n))/n<sub>t</sub> − n √(1 − n²(1 − (d · n)²)/n<sub>t</sub>²)</p>
+<p>(the leading n in each term is the index; the trailing n and the n inside the parentheses are the normal). It works whichever index is larger. A negative value under the root means <b>total internal reflection</b>: all energy reflects, which gives glass much of its richness. Reflectivity rises towards grazing angles according to the <b>Fresnel equations</b>. <b>Schlick's approximation</b> (1994) gives R(θ) = R₀ + (1 − R₀)(1 − cos θ)⁵ with R₀ = ((n<sub>t</sub> − 1)/(n<sub>t</sub> + 1))², always using the angle on the air side.</p>
+<p><b>Beer's law</b> handles coloured glass. Intensity decays as dI/dx = −CI, so I(s) = I₀ e<sup>ln(a) s</sup>, where a is the RGB fraction remaining after unit distance, usually tuned by eye. To know whether a ray is entering or leaving, assume objects sit in air (n ≈ 1) with outward normals. If d · n &lt; 0 the ray is entering: refract with 1/n and no attenuation yet. If d · n &gt; 0 it's leaving: attenuate by e<sup>−at</sup> for the distance travelled inside, and refract with n, or return only the reflection on total internal reflection. Then blend R × reflected + (1 − R) × transmitted.</p>
+
+<h2 id="c13-inst-s">Instancing</h2>
+<p class="sub">Transform the ray, not the object.</p>
+<p>An <b>instance</b> stores a base object plus a matrix M. A unit circle scaled by (2, 1), rotated 45° and shifted is an ellipse, but it's kept as "circle + M" and never built. To intersect a ray a + tb with M × object, intersect the inverse-transformed ray M⁻¹a + tM⁻¹b with the base object. The hit's t is the same in both spaces, so it needs no conversion. The normal comes back with the inverse transpose, (M⁻¹)ᵀn, and M itself needn't even be stored. The payoffs: simpler intersection code (a sphere instead of an ellipsoid) and shared storage (a traffic jam of cars from a few base models). One catch: ray directions must <b>not</b> be forced to unit length, since M⁻¹b generally isn't.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c13-inst" role="img" aria-label="Instancing: on the left, a ray a plus t b hits an ellipse that is a transformed unit circle; on the right, the inverse-transformed ray hits the plain unit circle at the same parameter t, and the normal is mapped back with the inverse transpose"></svg></div>
+<figcaption><b>Figure 2.</b> The same intersection in two spaces (computed live). The world-space ray hits the ellipse M(circle) at the same t as the transformed ray M⁻¹a + tM⁻¹b hits the unit circle. Only the normal needs converting back, using (M⁻¹)ᵀ from Chapter 6.</figcaption>
+</figure>
+
+<h2 id="c13-csg-s">Constructive solid geometry</h2>
+<p class="sub">Set operations on the intervals where a ray is inside each solid.</p>
+<p>Anything a ray can intersect can join a ray tracer, including <b>CSG</b> (Roth, 1982): solids combined by union, intersection and difference. You never need to build the combined model, because the set operations can be done on the ray. Find <i>all</i> hits with each primitive, not just the nearest, so the ray is "inside the sphere" for t ∈ [1, 2], and so on. Combine these inside-intervals with interval operations (Chapter 2), and the first boundary with t &gt; 0 is the visible hit; its normal and material come from whichever primitive created it. Keep lists of intervals, and drop slivers thinner than a tolerance, since users will happily intersect two solids that merely touch.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="CSG operation"><button class="btn" data-co="0" aria-pressed="false">C ∪ S</button><button class="btn" data-co="1" aria-pressed="false">C ∩ S</button><button class="btn" data-co="2" aria-pressed="true">C − S</button><button class="btn" data-co="3" aria-pressed="false">S − C</button></div>
+<label>Ray height <input type="range" id="c13-cy" min="-30" max="30" value="8"> <output id="c13-cyv">0.8</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c13-csg" role="img" aria-label="A circle C and a square S combined by the chosen set operation and drawn filled, with a horizontal ray across them; below, the ray's inside intervals for C, for S and for the combination on a t axis, and the first hit marked"></svg></div>
+<p class="log" id="c13-clog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> CSG by interval arithmetic (my own code). The ray's inside-intervals for the circle and the square combine with the same operation as the solids; the start of the first resulting interval is the visible surface. The filled shape is drawn by applying the same set test at every point.</figcaption>
+</figure>
+
+<h2 id="c13-dist-s">Distribution ray tracing</h2>
+<p class="sub">Replace each single ray with a random spread of them.</p>
+<p>Classic ray-traced images are too clean: hard shadows, perfect mirrors, everything in focus. Real versions of these effects need Chapter 23, but <b>distribution ray tracing</b> gets most of the look by averaging many rays whose parameters are randomised:</p>
+<ul>
+<li><b>Antialiasing.</b> Average the colour over the pixel's area rather than at its centre. Regular n × n sampling equals rendering n times larger and box-downsampling, but its regularity can produce moiré. Random sampling turns that into noise, which is objectionable unless there are many samples. <b>Jittered</b> (stratified) sampling, one random point per sub-square, is the usual compromise.</li>
+<li><b>Soft shadows.</b> Real lights have area, so points can be partly lit: the <b>umbra</b> is fully shadowed, the <b>penumbra</b> partly, and the rest is sometimes called the anti-umbra. Approximating an area light by N point lights needs dozens of them and leaves bands. Instead, send each sample's shadow ray to a random point r = c + ξ₁a + ξ₂b on a parallelogram light. Jitter the light samples too, but <b>shuffle</b> them (Fisher–Yates) so pixel samples and light samples aren't correlated; otherwise the top-left of every pixel would always aim at the top-left of the light.</li>
+<li><b>Depth of field.</b> Put the sample window on the <b>focus plane</b> and start each ray from a random point on the lens (a square works almost as well as a disc), again shuffled. Points on the focus plane stay sharp and everything else blurs.</li>
+<li><b>Glossy reflection</b> (brushed metal): perturb the ideal reflection direction r to r′ = r + uu + vv, with u and v uniform in a square of side a perpendicular to r. The width a controls the blur, and rays that end up below the surface return black.</li>
+<li><b>Motion blur.</b> Give each ray a random time T in the shutter interval [T₀, T₁] and intersect objects at their positions at time T. Bounding volumes must enclose the whole path.</li>
+</ul>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Sampling pattern"><button class="btn" data-sp="0" aria-pressed="false">Regular</button><button class="btn" data-sp="1" aria-pressed="false">Random</button><button class="btn" data-sp="2" aria-pressed="true">Jittered</button></div>
+<label>n (n² samples) <input type="range" id="c13-sn" min="2" max="8" value="4"> <output id="c13-snv">4 → 16</output></label><button class="btn" id="c13-reroll">New random numbers</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c13-samp" role="img" aria-label="Sample positions inside one pixel for regular, random and jittered sampling, with the jittered strata outlined; beside it, the estimated coverage of a diagonal edge through the pixel and its error against the exact value"></svg></div>
+<p class="log" id="c13-plog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Three ways to place n² samples in a pixel. A diagonal edge crosses the pixel (exact coverage shown); each pattern's estimate is the fraction of its samples below the edge. Regular samples give the same, possibly biased answer every time; random samples can clump and leave gaps; jittered samples keep one per stratum, so they're random yet evenly spread, with lower error on average.</figcaption>
+</figure>
+
+<figure class="glfig panel">
+<div class="ctl"><label>Samples per pixel <input type="range" id="c13-spp" min="0" max="4" value="2"> <output id="c13-sppv">16</output></label><label>Light size <input type="range" id="c13-ls" min="0" max="30" value="12"> <output id="c13-lsv">1.2</output></label><label>Aperture <input type="range" id="c13-ap" min="0" max="20" value="0"> <output id="c13-apv">0.00</output></label></div>
+<div class="ctl"><label>Gloss width a <input type="range" id="c13-gl" min="0" max="40" value="10"> <output id="c13-glv">0.10</output></label><label>Glass index <input type="range" id="c13-ior" min="100" max="242" value="150"> <output id="c13-iorv">1.50</output></label><label>Motion blur <input type="range" id="c13-mb" min="0" max="10" value="4"> <output id="c13-mbv">0.4</output></label></div>
+<canvas id="c13-drt" data-shader-aspect="2" aria-label="Live distribution ray tracer: a glass sphere, a diffuse sphere and a moving sphere on a glossy floor under an area light, with adjustable samples, light size, lens aperture, gloss, refractive index and motion blur"></canvas>
+<textarea class="glsrc" id="c13-drt-src" spellcheck="false" aria-label="Editable GLSL source for the distribution ray tracer"></textarea>
+<p class="glerr" id="c13-drt-err" aria-live="polite" hidden></p>
+<p class="log" id="c13-dlog" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> The whole chapter on your GPU (my own GLSL). Each pixel averages jittered samples; each sample picks its own point on the area light (soft shadows), on the lens (depth of field, focused on the middle sphere), around the mirror direction on the floor (gloss) and in the shutter interval (motion blur, on the right-hand sphere). The glass sphere uses Snell's law, Schlick's Fresnel term, total internal reflection and Beer's-law tinting. Set samples to 1 to see the raw noise that averaging removes.</figcaption>
+</figure>
+
+<p><b>Further reading and FAQ.</b> The notes point to Glassner's <i>An Introduction to Ray Tracing</i> and <i>Principles of Digital Image Synthesis</i>, Shirley's <i>Realistic Ray Tracing</i>, and Pharr and Humphreys' <i>Physically Based Rendering</i>. Which acceleration structure is best? BSP trees with axis-aligned planes (<b>k-d trees</b>), grids and BVHs are all far better than brute force. If implementing just one, choose the BVH for its simplicity and robustness. Boxes rather than spheres or ellipsoids are used because they bound polygonal pieces tightly.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Refraction: n sin θ = n<sub>t</sub> sin φ. A negative square root means total internal reflection. Blend reflection and transmission with Schlick's R = R₀ + (1 − R₀)(1 − cos θ)⁵, and tint by Beer's law e<sup>ln(a) s</sup>.</li>
+<li>Instancing: intersect M⁻¹(ray) with the base object; t is unchanged and normals come back via (M⁻¹)ᵀ. Don't normalise ray directions.</li>
+<li>CSG: gather each primitive's inside-intervals along the ray, apply the set operation, and take the first t &gt; 0.</li>
+<li>Distribution ray tracing randomises one more variable per effect: pixel position (antialiasing), light point (soft shadows), lens point (depth of field), reflection direction (gloss) and time (motion blur).</li>
+<li>Use jittered samples and shuffle them between effects to avoid correlation.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../sampling/">Chapter 14: Sampling</a>: integration, Monte Carlo estimates and how to draw well-distributed random samples.</p>
+<footer class="chapter-source">A standalone summary of Chapter 13 of <i>Fundamentals of Computer Graphics</i>, 4th edition, by Steve Marschner and Peter Shirley, written in new words with redrawn diagrams. The live renderer is my own code.</footer>

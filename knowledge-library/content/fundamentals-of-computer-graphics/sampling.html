@@ -1,0 +1,95 @@
+<header class="reading-title">
+<p class="kick">Advanced techniques · Chapter 14 of 26</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 14</span>Sampling</h1>
+<p class="lead">Graphics keeps needing <b>fair random samples</b> of odd spaces (points on a lens, directions on a hemisphere, lines through a pixel) and keeps needing to estimate integrals too hard to solve by hand. This chapter supplies the machinery. <b>Measures</b> say what "fair" means, even for lines. <b>Probability densities</b>, expected values and variance describe random samples. <b>Monte Carlo integration</b> estimates any integral as an average of f/p, sharpened by <b>importance</b> and <b>stratified</b> sampling. Three ways to warp uniform numbers into a desired distribution follow: <b>function inversion</b>, <b>rejection</b> and <b>Metropolis</b>.</p>
+<p class="meta">About 9 minutes to read · 4 figures, 4 interactive</p>
+</header>
+
+<figure class="plate panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Line sampling"><button class="btn" data-lm="0" aria-pressed="false">Naive: random slope and intercept</button><button class="btn" data-lm="1" aria-pressed="true">Fair: normal coordinates (p, θ)</button></div>
+<label>Lines <input type="range" id="c14-ln" min="20" max="600" value="300"> <output id="c14-lnv">300</output></label><button class="btn" id="c14-lre">Resample</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-lines" role="img" aria-label="Random lines through the unit square drawn by the chosen method; beside it the region of normal-coordinate space (theta, r) that corresponds to lines hitting the square, with each sampled line as a dot, and the running average length of the lines inside the square compared with pi over 4"></svg></div>
+<p class="log" id="c14-llog" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> What is a "random line"? Picking slope and intercept uniformly over-weights steep lines, because the measure dm db isn't rotation-invariant. Picking points uniformly under r<sub>max</sub>(θ) in normal coordinates, where the fair measure is just dp dθ, is uniform. Fair lines give an average chord length near π/4 ≈ 0.785 (the Cauchy–Crofton value, π × area / perimeter), which answers one of the chapter's exercises.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c14-int-s">Integration and measures</a>
+<a href="#c14-prob-s">Continuous probability</a>
+<a href="#c14-mc-s">Monte Carlo integration</a>
+<a href="#c14-pts-s">Choosing random points</a>
+</nav>
+
+<h2 id="c14-int-s">Integration and measures</h2>
+<p class="sub">A measure is just "size" for subsets: length, area, volume, or something fairer.</p>
+<p>Non-rigorously, a <b>measure</b> maps subsets to non-negative sizes in a way consistent with length, area and volume. The area measure A takes a subset of the plane to its area: a unit square has area 1, while a point, or the whole x-axis, has area zero (a <b>zero-measure</b> set). A measure must give the empty set zero, and must satisfy μ(A ∪ B) = μ(A) + μ(B) − μ(A ∩ B). Integration is really just notation for measuring: A(S) = ∫<sub>x∈S</sub> dA(x). A non-negative weight makes a new measure, such as ∫‖x‖² dA. The <b>average</b> of f over S with respect to μ is ∫f dμ / ∫dμ. For example, the average of x² over [0, 2]² is 4/3.</p>
+<p>Choosing the measure is the subtle part. Take lines in the plane. Treated as points (m, b) in slope–intercept space, dm db is unfair: equal-width bundles of lines get different measures depending on their angle. In angle–intercept form (φ, b) the fair measure is cos φ dφ db, the only one (up to a constant) invariant under rotation and translation. Converted to other parameterisations, it becomes:</p>
+<ul>
+<li>dm db/(1 + m²)<sup>3/2</sup> for slope and intercept;</li>
+<li>du dv/(u² + v²)<sup>3/2</sup> for ux + vy + 1 = 0;</li>
+<li>ab da db/(a² + b²)<sup>3/2</sup> for x- and y-intercepts.</li>
+</ul>
+<p>Best of all are <b>normal coordinates</b> (distance p and normal angle θ, with x cos θ + y sin θ − p = 0), where the fair measure is simply dp dθ: area in the dual space. Lines in 3D are 4D objects. Charting a line by where it crosses the xy-plane plus its direction gives dx dy sin θ dθ dφ. Two parallel planes (u, v, s, t) give approximately du dv ds dt near the axis, as image-based rendering uses. Two points on a sphere give the product of their area elements, so two uniform random points on a sphere define a uniformly random line (Sbert). Whether lines are directed matters when light flows differently each way.</p>
+
+<h2 id="c14-prob-s">Continuous probability</h2>
+<p class="sub">Densities, expectations, variance and the law of large numbers.</p>
+<p>A continuous random variable x has a <b>probability density function</b> (pdf) p: the probability that x falls in [a, b] is ∫<sub>a</sub><sup>b</sup> p. Densities are non-negative and integrate to 1, and p(x₁) = 2p(x₂) means values near x₁ are twice as likely. The <b>canonical random number</b> ξ is uniform on [0, 1). The <b>expected value</b> is E(f(x)) = ∫ f(x)p(x) dx, and it is <b>linear even for correlated variables</b>: E(x + y) = E(x) + E(y), the property Monte Carlo relies on.</p>
+<p>The same works over any space with a measure, such as areas (dA) or directions (dω = sin θ dθ dφ). A uniform point on a disc of radius R has p = 1/πR². Its angle is uniform but its radius isn't, so P(r &lt; R/2) = ¼, computed with dA = r dr dφ. <b>Variance</b> V(x) = E([x − E(x)]²) = E(x²) − E(x)² adds for independent variables. Its square root is the <b>standard deviation</b> σ. Averaging N independent, identically distributed samples estimates E(x), and the <b>law of large numbers</b> says the average converges with probability 1 as N → ∞, though for finite N you only ever gain statistical confidence.</p>
+
+<h2 id="c14-mc-s">Monte Carlo integration</h2>
+<p class="sub">Average g/p at random samples; shape p like g, or stratify.</p>
+<p>Substituting g = f p turns expectation into a general integral estimator: ∫ g dμ ≈ (1/N) Σ g(x<sub>i</sub>)/p(x<sub>i</sub>), valid wherever p &gt; 0 when g ≠ 0. Its weakness is <b>diminishing returns</b>. Variance falls as 1/N, so the error falls as 1/√N, and halving the error costs four times the samples. Two cures:</p>
+<ul>
+<li><b>Importance sampling</b>: make p roughly proportional to g, so g/p varies little.</li>
+<li><b>Stratified sampling</b>: split the domain into equal-measure pieces with one sample each, which is jittering again. It's never worse than unstratified sampling, and usually much better, because each piece varies less than the whole. White noise is the exception that gains nothing.</li>
+</ul>
+<p>The book's example is ∫₀⁴ x dx = 8. Its table shows a poorly shaped p of (6 − x)/16 needing about 887,500 samples for a standard error of 0.008. Uniform p needs about 333,000, p = (x + 2)/16 about 98,000, and the perfect p = x/8 just one. Stratification, whose variance falls as 1/N³ here, needs about 70. Lesson: stratification often beats importance sampling (Mitchell, 1996). <b>Quasi-Monte Carlo</b> swaps random points for deterministic, evenly spread ones, where any region of area A holds about A × N points. They drop in wherever random points in [0, 1]<sup>d</sup> were used, but watch for aliasing.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Sampling density"><button class="btn" data-mc="0" aria-pressed="false">p = (6 − x)/16</button><button class="btn" data-mc="1" aria-pressed="false">uniform 1/4</button><button class="btn" data-mc="2" aria-pressed="false">(x + 2)/16</button><button class="btn" data-mc="3" aria-pressed="false">x/8 (ideal)</button><button class="btn" data-mc="4" aria-pressed="true">stratified</button></div>
+<label>Samples N <input type="range" id="c14-mn" min="1" max="7" value="3"> <output id="c14-mnv">16</output></label><button class="btn" id="c14-mrun">Run 2,000 estimates</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-mc" role="img" aria-label="Left: the integrand g of x equals x on zero to four and the chosen sampling density p. Right: a histogram of 2000 Monte Carlo estimates of the integral, whose true value is 8, with the measured variance compared with the book's table"></svg></div>
+<p class="log" id="c14-mlog" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Reproducing the book's variance table by experiment (my own code). Each run makes 2,000 independent N-sample estimates of ∫₀⁴ x dx = 8. The narrower the histogram, the better the method: p shaped like g narrows it, the ideal p = x/8 collapses it to a spike, and one jittered sample per stratum is dramatically better than any density here.</figcaption>
+</figure>
+
+<h2 id="c14-pts-s">Choosing random points</h2>
+<p class="sub">Warp uniform (ideally jittered) numbers into the distribution you need.</p>
+<p>Renderers start from well-spread points on the unit square and need them on a lens, a hemisphere or under a filter, without destroying their stratification. The tempting map for a disc, φ = 2πu with r = vR, covers it but clumps points at the centre, because it doesn't take equal areas to equal areas. Three general methods fix this.</p>
+<p><b>Function inversion.</b> For a 1D density f, compute the <b>cumulative distribution</b> P(x) = ∫f up to x, and transform α = P⁻¹(ξ). Invert numerically if needed; an inverse always exists. For p(x) = 3x²/2 on [−1, 1], P(x) = (x³ + 1)/2 and x = ∛(2ξ − 1). In 2D, pick the first coordinate from its marginal distribution and the second from the conditional one; separable densities just factor. A uniform disc becomes φ = 2πξ₁, <b>r = R√ξ₂</b>. Phong-like lobes on the hemisphere, p ∝ cos<sup>n</sup> θ (n = 1 is diffuse), invert to θ = arccos((1 − ξ₁)<sup>1/(n+1)</sup>) and φ = 2πξ₂. For n = 1 this simplifies, without trig-of-inverse-trig, to the vector (cos 2πξ₁ √ξ₂, sin 2πξ₁ √ξ₂, √(1 − ξ₂)) in the local uvw frame. These warps carry jittered samples to jittered samples.</p>
+<p><b>Rejection.</b> Sample something simple and discard what falls outside the target. Draw points in [−1, 1]² and keep those inside the unit circle. Draw points in a box over p's graph and keep those below the curve. Normalise kept points from inside the unit ball to get uniform directions. It's easy to code, but it rarely preserves stratification and so converges slowly, which makes it best for debugging or awkward cases.</p>
+<p><b>Metropolis</b> samples densities you can only evaluate, through a chain of random mutations. From x<sub>i</sub>, propose y with transition density t(x<sub>i</sub> → y). Accept it with probability a(x<sub>i</sub> → y); otherwise stay at x<sub>i</sub>. Balancing the flow between every pair of states, f(x)t(x → y)a(x → y) = f(y)t(y → x)a(y → x), makes the chain's samples converge to a density proportional to f. The usual choice sets the larger of the two acceptance probabilities to 1. Successive samples are correlated, it's hard to know how many are needed, and discarding the first n ("burn-in") helps. It's one ingredient of Metropolis light transport (Veach and Guibas, 1997), not the same thing.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Warp"><button class="btn" data-wp="0" aria-pressed="false">Disc: r = R·v (wrong)</button><button class="btn" data-wp="1" aria-pressed="true">Disc: r = R√v</button><button class="btn" data-wp="2" aria-pressed="false">Hemisphere cosⁿθ</button><button class="btn" data-wp="3" aria-pressed="false">Rejection in square</button></div>
+<label>Phong n <input type="range" id="c14-pn" min="0" max="60" value="1"> <output id="c14-pnv">1</output></label><label><input type="checkbox" id="c14-jit" checked> Jittered input</label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-warp" role="img" aria-label="On the left, 256 input points on the unit square, jittered or random, with a few strata coloured; on the right, the same points after the chosen warp: onto a disc with the wrong or right radius mapping, onto a hemisphere with a cosine-power lobe seen from above and from the side, or kept by rejection inside a circle"></svg></div>
+<p class="log" id="c14-wlog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Warping samples. Colours track a few input strata so you can see where they land. r = R·v crowds the centre; r = R√v spreads points evenly by area. The cos<sup>n</sup> θ warp concentrates directions around the normal as n grows (n = 1 is diffuse). Rejection keeps the in-circle points, but the colours show it throws away strata, losing stratification.</figcaption>
+</figure>
+
+<figure class="panel">
+<div class="ctl"><label>Step size <input type="range" id="c14-ms" min="2" max="200" value="40"> <output id="c14-msv">0.40</output></label><label>Discard first (burn-in) <input type="range" id="c14-mb" min="0" max="500" value="100"> <output id="c14-mbv">100</output></label><button class="btn" id="c14-mgo">Run 20,000 steps</button></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-metro" role="img" aria-label="The Metropolis method sampling a two-humped target function: a histogram of the chain's samples overlaid on the normalised target, and a trace of the first 300 steps of the chain wandering between the humps"></svg></div>
+<p class="log" id="c14-tlog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Metropolis in action (my own code), with symmetric proposals y = x + uniform(−s, s), accepted with probability min(1, f(y)/f(x)). The histogram matches the target even though f was never normalised or inverted. Tiny steps accept almost everything but crawl and get stuck in one hump; huge steps are mostly rejected. Both show in the trace and in the acceptance rate.</figcaption>
+</figure>
+
+<p><b>Worked example: random lines in a square.</b> To pick lines through [0, 1]² fairly, try inversion first so that stratification survives. In normal coordinates, the lines hitting the square fill the region under r<sub>max</sub>(θ): 0, cos θ, √2 cos(θ − π/4), or sin θ across the four quarters of θ ∈ [−π, π]. The total area is 4. So choose θ by inverting its cumulative distribution (arcsin and arccos pieces), then r = ξ₂ r<sub>max</sub>(θ). Slope–intercept space works too, with density (1 + |m|)/4 against its fair measure, but it isn't simpler (Figure 1 compares the two). FAQ: probability asks how likely events are, while statistics infers properties of finite populations, a kind of applied probability.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>A measure defines "fair". For lines, normal coordinates (p, θ) make the fair measure plain area, dp dθ.</li>
+<li>Expectation is linear even for dependent variables; variance adds for independent ones; error falls as 1/√N.</li>
+<li>Monte Carlo: ∫g ≈ (1/N) Σ g(x<sub>i</sub>)/p(x<sub>i</sub>). Importance sampling shapes p like g; stratification (jittering) usually helps more.</li>
+<li>Inversion warps ξ through P⁻¹: discs use r = R√ξ₂, Phong lobes use θ = arccos((1 − ξ₁)<sup>1/(n+1)</sup>). Inversion preserves stratification.</li>
+<li>Rejection is simple but breaks stratification. Metropolis samples any evaluable f with accept probability min(1, f(y)t(y→x)/f(x)t(x→y)).</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../curves/">Chapter 15: Curves</a>: parametric curves, splines, Bézier and B-spline curves.</p>
+<footer class="chapter-source">A standalone summary of Chapter 14 of <i>Fundamentals of Computer Graphics</i>, 4th edition, by Steve Marschner and Peter Shirley, written in new words with redrawn diagrams. All samplers and experiments in the figures are my own code.</footer>

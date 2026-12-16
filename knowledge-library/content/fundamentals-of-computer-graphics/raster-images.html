@@ -1,0 +1,133 @@
+<header class="reading-title">
+<p class="kick">Foundations · Chapter 3 of 26</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 3</span>Raster images</h1>
+<p class="lead">Nearly every image a computer shows or captures is a <b>raster</b>: a rectangular grid of pixels. This chapter looks at the devices that display, print and measure rasters. It then abstracts a raster image into a device-independent set of <b>point samples</b> of a continuous image, with careful coordinate conventions. It covers what pixel values mean: their formats, clipping and banding, and the <b>gamma</b> non-linearity of displays, which you can measure with a checkerboard. It finishes with RGB colour, <b>alpha compositing</b>, and the common image file formats.</p>
+<p class="meta">About 8 minutes to read · 6 figures, 3 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-devices" role="img" aria-label="Family tree of raster devices. Output devices split into displays, transmissive LCD and emissive LED, and hardcopy, binary ink-jet and continuous-tone dye sublimation. Input devices split into 2D array sensors such as digital cameras and 1D array sensors such as flatbed scanners. Beside it, raster images versus vector images"></svg></div>
+<figcaption><b>Figure 1.</b> Raster devices and raster versus vector. Displays, printers, cameras and scanners all work on grids of samples. A vector image instead stores shapes and must be rasterised before it can be shown; it stays sharp at any resolution, which suits text and diagrams.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c3-dev-s">Raster devices</a>
+<a href="#c3-geo-s">Images, pixels and geometry</a>
+<a href="#c3-val-s">Pixel values</a>
+<a href="#c3-gamma-s">Monitor intensities and gamma</a>
+<a href="#c3-rgb-s">RGB colour</a>
+<a href="#c3-alpha-s">Alpha compositing and storage</a>
+</nav>
+
+<h2 id="c3-dev-s">Raster devices</h2>
+<p class="sub">Displays emit or filter light; printers lay down ink; sensors measure.</p>
+<p>A raster image is a 2D array of pixel values, usually three numbers each for red, green and blue. Images rarely map one to one onto display pixels, though. They get resized, rotated, colour-corrected or pasted onto 3D surfaces. So it's best to treat a raster image as a <b>device-independent description</b>, and each device as a way of approximating it. The alternative is a <b>vector image</b>, a description of shapes bounded by lines and curves. It's resolution-independent but must be rasterised to be shown, and it suits text, diagrams and mechanical drawings rather than photographs.</p>
+<p><b>Displays</b> are now almost all fixed pixel arrays of two kinds:</p>
+<ul>
+<li><b>Emissive</b> displays such as <b>LED</b> panels have pixels that make their own light. Each pixel has red, green and blue subpixels with LEDs made of different materials, blended by distance in the eye.</li>
+<li><b>Transmissive</b> displays such as <b>LCDs</b> filter a backlight (or a projector lamp). A liquid crystal sits between two crossed polarising films. With no rotation all light is blocked; rotating the light's polarisation by 90° lets it all through; intermediate voltages give intermediate intensities. Colour filters make the subpixels.</li>
+</ul>
+<p>A display's <b>resolution</b> is just its grid size. A 1920 × 1200 monitor has 2,304,000 pixels, and any other image must be resampled to it (Chapter 9).</p>
+<p><b>Printers</b> are raster devices too, but they make images by scanning:</p>
+<ul>
+<li>An <b>ink-jet</b> head sprays identical droplets as it sweeps, and the paper advances between sweeps. Each grid point gets a drop or not, so it's a <b>binary</b> device. Its resolution comes from droplet size and paper advance, and is quoted in dots per inch (dpi).</li>
+<li>A <b>thermal dye transfer</b> printer heats a dye ribbon with a row of elements. Hotter means more dye, so it's <b>continuous tone</b>, quoted in pixels per inch (ppi). One with 300 heating elements per inch prints at 300 ppi.</li>
+</ul>
+<p>Binary printers need far finer grids, both to avoid stair-stepped edges (aliasing) and to fake intermediate tones with dot patterns called <b>halftones</b>. That's why dpi should be reserved for binary devices and ppi for continuous ones.</p>
+<p><b>Input devices</b> measure light per pixel. A <b>camera</b> lens focuses the scene onto a CCD or CMOS sensor grid. Most colour cameras put a <b>colour-filter mosaic</b> (typically the Bayer pattern, with twice as many green sites as red or blue) over the sensor, so each pixel sees only one colour. Software then fills in the rest by <b>demosaicking</b>. A 3000 × 2000 sensor is "6 megapixels", where camera sellers mean 10⁶, but a mosaic sensor records less colour information than one measuring all three colours at every pixel. A <b>flatbed scanner</b> sweeps a 3 × n<sub>x</sub> array of red-, green- and blue-filtered sensors down the page, so its resolution across the page is fixed and its resolution along the page depends on sweep speed.</p>
+
+<h2 id="c3-geo-s">Images, pixels and geometry</h2>
+<p class="sub">A pixel is a point sample, not a little square.</p>
+<p>Physically, an image is light spread over a rectangle: emitted by a screen, falling on a sensor, or reflected from paper. In the abstract it's a function I(x, y): R → V from a rectangle R ⊂ ℝ² to pixel values V, such as ℝ⁺ for ideal greyscale or (ℝ⁺)³ for colour. A camera pixel measures the average image over a small area, and a display pixel is driven so its average colour matches the value. In both cases the stored value is a local average around a grid point, a <b>point sample</b>: "the image near here has this value". Chapter 9 develops the idea. As Alvy Ray Smith put it, "A pixel is not a little square!"</p>
+<p>The book's convention: pixel (i, j) is column i and row j, counting from the <b>bottom left</b>. Sample points sit at integer coordinates, and the image rectangle extends half a pixel beyond the outermost samples. So an n<sub>x</sub> × n<sub>y</sub> image covers [−0.5, n<sub>x</sub> − 0.5] × [−0.5, n<sub>y</sub> − 0.5]. Many APIs and file formats instead count rows from the top, a legacy of analogue TV scanning, and some place samples at half-integers. These conventions matter when building cameras and viewing transformations later.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-grid" role="img" aria-label="A screen four pixels wide and three pixels tall. Sample points sit at integer coordinates from (0,0) at the bottom left to (3,2) at the top right, and the image rectangle extends from minus 0.5 to 3.5 in x and from minus 0.5 to 2.5 in y"></svg></div>
+<figcaption><b>Figure 2.</b> The book's pixel coordinates for a 4 × 3 image. Samples (dots) sit at integer points with (0, 0) at the bottom left; the image domain reaches half a pixel past them on every side, here [−0.5, 3.5] × [−0.5, 2.5]. The dashed squares are only regions of influence, not what a pixel "is".</figcaption>
+</figure>
+
+<h2 id="c3-val-s">Pixel values: range, precision and their artefacts</h2>
+<p class="sub">Floats are roomy but costly; integers clip and band.</p>
+<p>Storing three 32-bit floats per pixel gives precision and range, but one 10-megapixel photo would then take about 115 MB. Images meant for display don't need unbounded range, since every device has a maximum brightness, so values are usually mapped to [0, 1]. An 8-bit channel stores 0, 1/255, …, 254/255, 1; dividing by 255 rather than 256 is awkward, but it represents both 0 and 1 exactly. Float images with wide range are called <b>high dynamic range</b> (HDR, Chapter 21); fixed-range integer images are low dynamic range (LDR). Typical formats:</p>
+<ul>
+<li><b>1-bit</b> greyscale for text, which needs high resolution.</li>
+<li><b>8-bit RGB</b> (24 bits a pixel) for the web and consumer photos.</li>
+<li><b>8 to 10 bits</b> a channel for display links.</li>
+<li><b>12 to 14 bits</b> for raw camera files.</li>
+<li><b>16 bits</b> for professional photography and processing, and 16-bit greyscale for medical imaging.</li>
+<li><b>16-bit half floats</b> for HDR and real-time rendering.</li>
+<li><b>32-bit floats</b> as a general software intermediate.</li>
+</ul>
+<p>Fewer bits bring two artefacts. <b>Clipping</b> happens when values brighter than the maximum are set to it, such as sun glints on a bright day. <b>Quantisation</b>, or <b>banding</b>, happens when rounding to representable levels creates visible steps. Bands that look acceptable in a still image can become glaring in animation as they move.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Bits per channel <input type="range" id="c3-bits" min="1" max="8" value="4"> <output id="c3-bitsv">4</output></label><label>Exposure <input type="range" id="c3-exp" min="50" max="400" value="100"> <output id="c3-expv">1.00×</output></label></div>
+<canvas id="c3-band" class="rtcv" width="640" height="220" aria-label="A smooth gradient and a sunset-like scene quantised to the chosen number of bits per channel and multiplied by the exposure, showing banding and clipping"></canvas>
+<p class="log" id="c3-blog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Banding and clipping. The top strip is a linear ramp, the lower panel a soft sky with a bright sun; both are stored with the chosen number of bits. Few bits give visible bands; raising the exposure pushes the bright sun and sky past 1.0, where they clip to flat white and lose detail.</figcaption>
+</figure>
+
+<h2 id="c3-gamma-s">Monitor intensities and gamma</h2>
+<p class="sub">Displays are deliberately non-linear; measure the curve with a checkerboard.</p>
+<p>Treat a monitor's darkest output as black (0) and full output as white (1). "Halfway" means half the light energy, which is not the same as looking half as bright (Chapter 20). The first key fact is that displays are <b>non-linear</b>: inputs 0, 0.5 and 1 might produce 0, 0.25 and 1 of full intensity. That's modelled roughly as</p>
+<p class="mono" data-appearance="centered">displayed intensity = maximum intensity × a<sup>γ</sup></p>
+<p>where a is the pixel value in [0, 1] and γ is the display's <b>gamma</b>. With γ = 2, an input of 0.5 gives a quarter of full intensity; 0 and 1 are unaffected. To measure it, find the input a whose intensity is halfway between black and white, so 0.5 = a<sup>γ</sup> and γ = ln 0.5 / ln a. Show a fine black-and-white checkerboard, which averages to exactly half intensity when blurred, beside a grey patch, and adjust the patch until they match from a distance. (Analogue monitors with slow horizontal transitions did better with horizontal stripes.) Then <b>gamma-correct</b> by storing a′ = a<sup>1/γ</sup>, so the displayed intensity becomes proportional to a.</p>
+<p>The second key fact is that inputs are <b>quantised</b>, usually to 8 bits. Only 256 intensities, M(k/255)<sup>γ</sup>, are available, and precise work would need all 256 to be measured, possibly at several screen positions and viewing angles. Few applications need that. Why not just build linear monitors? Because perception is non-linear too. A gamma between 1.5 and 3 spaces the 256 levels roughly evenly in <i>perceived</i> brightness, so gamma is a feature, not a flaw.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Grey patch value a <input type="range" id="c3-ga" min="30" max="95" value="73"> <output id="c3-gav">0.73</output></label></div>
+<div class="glrow">
+<div><canvas id="c3-check" width="320" height="200" class="raster-preview" aria-label="A fine black and white checkerboard pattern beside a grey square whose value is set by the slider"></canvas></div>
+<div><svg class="dg" id="c3-gcurve" role="img" aria-label="Plot of displayed intensity against input value for the estimated gamma, with the gamma-corrected straight line for comparison"></svg></div>
+</div>
+<p class="log" id="c3-glog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Measure your own display's gamma. Step back or blur your eyes until the checkerboard (left half, drawn one device pixel per square) and the grey patch (right half) look equally bright. The slider value is then the a with a<sup>γ</sup> = 0.5, and the plot shows the curve that implies. Most screens land near a ≈ 0.73, which means γ ≈ 2.2; browser zoom or scaling can blur the checkerboard and spoil the match.</figcaption>
+</figure>
+
+<h2 id="c3-rgb-s">RGB colour</h2>
+<p class="sub">Three lights, mixed additively, fill a unit cube.</p>
+<p>Displays mix red, green and blue light <b>additively</b>: red + green = yellow, green + blue = cyan (a blue-green), blue + red = magenta (a purple), and all three make white. That's unlike the subtractive mixing of paints taught in school, where yellow + blue = green. Dimming each light from 0 to 1 spans the <b>RGB colour cube</b>. Its corners are black (0, 0, 0), the three primaries, the three secondaries yellow (1, 1, 0), magenta (1, 0, 1) and cyan (0, 1, 1), and white (1, 1, 1). Components are usually stored as bytes, 0–255 each, for "24-bit colour", and gamma applies to each channel separately. Chapter 19 treats colour properly.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-rgb" role="img" aria-label="Additive mixing of red, green and blue light circles: overlaps make yellow, cyan and magenta, and the centre is white. Beside it, the RGB cube with labelled corners"></svg></div>
+<figcaption><b>Figure 5.</b> Additive colour. Overlapping lights add: red and green give yellow, green and blue give cyan, blue and red give magenta, and all three give white. Every displayable colour is a point in the unit cube on the right.</figcaption>
+</figure>
+
+<h2 id="c3-alpha-s">Alpha compositing and image storage</h2>
+<p class="sub">Coverage-weighted blending, and lossless versus lossy files.</p>
+<p>Often a foreground should only <b>partly</b> replace a background. Glass is one case, but the commonest is partial <b>coverage</b>: the edge of an object, or tiny gaps such as between the leaves of a distant tree, covering only some of a pixel. The fraction covered is <b>α</b> (alpha), and compositing foreground colour c<sub>f</sub> over background c<sub>b</sub> uses</p>
+<p class="mono" data-appearance="centered">c = α c<sub>f</sub> + (1 − α) c<sub>b</sub></p>
+<p>For an opaque layer, α is the covered area. For a transparent layer, like paint on glass or tracing paper, the foreground blocks 1 − α of the light behind and adds α of its own colour. Because the weights sum to 1, compositing a colour over itself changes nothing. Alpha can live in a separate greyscale <b>mask</b>, or as a fourth <b>alpha channel</b> in an RGBA image, which at 8 bits a channel gives a convenient 32 bits a pixel. Porter and Duff (1984) catalogue other ways of combining with α.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Foreground α scale <input type="range" id="c3-al" min="0" max="100" value="100"> <output id="c3-alv">1.00</output></label><label>Edge softness <input type="range" id="c3-soft" min="0" max="40" value="10"> <output id="c3-softv">10 px</output></label>
+<div class="grp-b" role="group" aria-label="Show"><button class="btn" data-cv="0" aria-pressed="true">Composite</button><button class="btn" data-cv="1" aria-pressed="false">α channel</button><button class="btn" data-cv="2" aria-pressed="false">Foreground only</button></div></div>
+<canvas id="c3-comp" class="rtcv" width="640" height="260" aria-label="A semi-transparent foreground disc with soft edges composited over a striped background using the alpha over formula; move the pointer to probe one pixel"></canvas>
+<p class="log" id="c3-clog" aria-live="polite"></p>
+<figcaption><b>Figure 6.</b> The over operator, pixel by pixel. The disc's α channel combines its soft edge (partial coverage) with an overall opacity. Move the pointer over the image to read c = αc<sub>f</sub> + (1 − α)c<sub>b</sub> at that pixel.</figcaption>
+</figure>
+
+<p>At 8 bits per channel, a million-pixel RGB image is about 3 MB raw, so formats compress either <b>losslessly</b> or <b>lossily</b>:</p>
+<ul>
+<li><b>JPEG</b> is lossy, discarding what the visual system barely notices, and suits natural images.</li>
+<li><b>TIFF</b> usually holds binary images or losslessly compressed 8- or 16-bit RGB.</li>
+<li><b>PPM</b> is simple, uncompressed and lossless.</li>
+<li><b>PNG</b> is lossless, with good open-source tools.</li>
+</ul>
+<p>Use libraries to read and write these. For quick experiments, a raw PPM is just a short header followed by a dump of the pixel array.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Displays are emissive (LED) or transmissive (LCD); printers are binary (dpi, halftones) or continuous-tone (ppi); cameras use mosaics and demosaicking.</li>
+<li>A pixel is a point sample of a continuous image. Here (0, 0) is the bottom-left sample, and an n<sub>x</sub> × n<sub>y</sub> image spans [−0.5, n<sub>x</sub> − 0.5] × [−0.5, n<sub>y</sub> − 0.5].</li>
+<li>Fixed-range pixels clip highlights and band when quantised; HDR float images avoid both at a memory cost.</li>
+<li>Displays output roughly a<sup>γ</sup>. Find a with a<sup>γ</sup> = 0.5 using a checkerboard, then γ = ln 0.5 / ln a, and correct with a<sup>1/γ</sup>.</li>
+<li>RGB mixes additively within the unit cube. Composite with c = αc<sub>f</sub> + (1 − α)c<sub>b</sub>, where α is coverage.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../ray-tracing/">Chapter 4: Ray tracing</a>: building a complete renderer from rays, intersections, shading and shadows.</p>
+<footer class="chapter-source">A standalone summary of Chapter 3 of <i>Fundamentals of Computer Graphics</i>, 4th edition, by Steve Marschner and Peter Shirley, written in new words with redrawn diagrams. One short quotation (Alvy Ray Smith) is attributed in the text.</footer>

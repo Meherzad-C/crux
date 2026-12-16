@@ -1,0 +1,118 @@
+<header class="reading-title">
+<p class="kick">Core rendering · Chapter 4 of 26</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 4</span>Ray tracing</h1>
+<p class="lead">Rendering turns a 3D scene into an array of pixels, and there are two ways to organise it. <b>Object-order</b> rendering loops over objects and finds the pixels each one covers. <b>Image-order</b> rendering loops over pixels and finds the objects each one sees. Ray tracing is the classic image-order method, and the book starts with it because a working renderer needs little maths: <b>generate</b> a ray for each pixel, <b>intersect</b> it with the scene to find the nearest hit, and <b>shade</b> that point. This chapter builds the whole thing: perspective and orthographic cameras, ray–sphere and ray–triangle tests, Lambert and Blinn–Phong shading, ambient light, multiple lights, shadows, and mirror reflection.</p>
+<p class="meta">About 12 minutes to read · 6 figures, 3 interactive (including a live ray tracer)</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-basic" role="img" aria-label="An eye looks through one pixel of an image plane; the viewing ray continues into the scene and passes through three triangles T1, T2 and T3. Only T2, the first one hit, is shaded for that pixel"></svg></div>
+<figcaption><b>Figure 1.</b> The basic ray-tracing step. Each pixel sends a viewing ray from the eye through its position on the image plane; the nearest surface hit (here T2) is what the pixel shows, because it blocks everything behind it. The three parts of a ray tracer are visible: ray generation, ray intersection and shading.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c4-order-s">Image order and the basic algorithm</a>
+<a href="#c4-persp-s">Perspective</a>
+<a href="#c4-rays-s">Computing viewing rays</a>
+<a href="#c4-isect-s">Ray–object intersection</a>
+<a href="#c4-shade-s">Shading</a>
+<a href="#c4-prog-s">The program, shadows and mirrors</a>
+</nav>
+
+<h2 id="c4-order-s">Image order and the basic algorithm</h2>
+<p class="sub">Swap the loop nesting and you swap the algorithm.</p>
+<p>Every renderer must decide how each object contributes to each pixel. With "for each pixel" as the outer loop, you get image-order rendering; with "for each object" outside, object-order. Both can produce identical images. Image order is generally simpler to get working and more flexible, making accurate <b>shadows and reflections</b> easy, but it usually takes far longer per image. Chapter 8 compares them properly. A basic ray tracer is three steps in one loop: for each pixel, compute the viewing ray; find the first object hit and its normal; set the pixel colour from the hit point, the lights and the normal. Real systems add faster intersection (Chapter 12), richer shading (Chapter 10) and more effects (Chapter 13).</p>
+
+<h2 id="c4-persp-s">Perspective</h2>
+<p class="sub">Straight lines stay straight; the question is where projection lines go.</p>
+<p>Artists solved the 3D-to-2D problem centuries ago. Fisheye lenses and cubism exist, but the standard is <b>linear perspective</b>: projection that keeps straight lines straight. In <b>parallel projection</b>, points slide along a common direction to the image plane. If that direction is perpendicular to the plane it's <b>orthographic</b>; otherwise it's <b>oblique</b>. Parallel views keep parallel lines parallel and preserve the size of objects facing the plane, which is ideal for engineering drawings. But real eyes and cameras gather light through a single point, so distant things shrink. <b>Perspective projection</b> sends every projection line through one <b>viewpoint</b>. All the artist's rules of one-, two- and three-point perspective, vanishing points included, then follow automatically from one principle: project each point straight towards the eye and draw it where it meets the image plane.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-proj" role="img" aria-label="Three projections of a box onto an image plane: orthographic, with parallel projection lines perpendicular to the plane; oblique, with parallel lines at an angle; and perspective, with lines converging on a single viewpoint"></svg></div>
+<figcaption><b>Figure 2.</b> Three ways to project. Orthographic and oblique views use parallel projection lines, perpendicular or slanted to the image plane. Perspective sends every line through the viewpoint, so the far end of the box projects smaller than the near end.</figcaption>
+</figure>
+
+<h2 id="c4-rays-s">Computing viewing rays</h2>
+<p class="sub">A camera frame, an image rectangle, and one formula for pixel positions.</p>
+<p>A ray is a parametric line p(t) = e + t(s − e) from the eye e towards a point s on the image plane: p(0) = e, p(1) = s, larger t is farther away, and negative t is behind the eye. Everything is built in a right-handed <b>camera frame</b>: the eye e, plus <b>u</b> (right), <b>v</b> (up) and <b>w</b> (backwards, opposite the view direction). It comes from the viewpoint, the view direction (−w) and an up vector, using the two-vector basis construction from Chapter 2, so v is as close to "up" as possible. The image is a rectangle on the u–v plane with edges at u = l, r and v = b, t (usually l &lt; 0 &lt; r and b &lt; 0 &lt; t). Pixel (i, j) of an n<sub>x</sub> × n<sub>y</sub> image sits at</p>
+<p class="mono" data-appearance="centered">u = l + (r − l)(i + 0.5)/n<sub>x</sub> ,  v = b + (t − b)(j + 0.5)/n<sub>y</sub></p>
+<p>The half-pixel offset centres the grid, as in Chapter 3. Many systems assume l = −r and b = −t, so a width and height suffice.</p>
+<ul>
+<li><b>Orthographic</b>: direction −w for every ray, origin e + u<b>u</b> + v<b>v</b>. Rays start on the plane through e rather than at infinity, so you can still render inside a room. An <b>oblique</b> view just substitutes a separate direction d for −w.</li>
+<li><b>Perspective</b>: every ray starts at e, with direction −d<b>w</b> + u<b>u</b> + v<b>v</b>. Here d is the image-plane distance, loosely the <b>focal length</b>: larger d narrows the view, like a telephoto lens. Oblique perspective again swaps in a separate direction.</li>
+</ul>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Projection"><button class="btn" data-pj="0" aria-pressed="false">Orthographic</button><button class="btn" data-pj="1" aria-pressed="true">Perspective</button></div>
+<label>Focal distance d <input type="range" id="c4-d" min="5" max="30" value="12"> <output id="c4-dv">1.2</output></label><label>Pixels across n<sub>x</sub> <input type="range" id="c4-nx" min="2" max="12" value="6"> <output id="c4-nxv">6</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-gen" role="img" aria-label="Top-down view of ray generation in the camera frame: the image row from u equals l to u equals r is divided into pixels with sample points at their centres; rays leave either in parallel from each sample (orthographic) or from the eye through each sample (perspective)"></svg></div>
+<p class="log" id="c4-glog" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> One row of viewing rays, seen from above (my own drawing of the book's construction). Orthographic rays share a direction but start at different points; perspective rays share an origin but fan out. Lengthen d and the perspective fan narrows: a smaller field of view.</figcaption>
+</figure>
+
+<h2 id="c4-isect-s">Ray–object intersection</h2>
+<p class="sub">Spheres give a quadratic; triangles give a 3 × 3 linear system.</p>
+<p>The useful general question is: what's the first hit with t in an interval [t₀, t₁]? Viewing rays use [0, ∞).</p>
+<p><b>Spheres.</b> Substitute the ray into the implicit sphere (p − c) · (p − c) − R² = 0. That gives a quadratic in t, (d · d)t² + 2d · (e − c)t + (e − c) · (e − c) − R² = 0. A negative discriminant is a miss, zero is a graze, and positive gives an entry and an exit. Check the discriminant before anything else; for a bounding sphere, that check is the whole test. The normal at hit point p is the gradient, 2(p − c), so the unit normal is (p − c)/R.</p>
+<p><b>Triangles.</b> Set the ray equal to the triangle's barycentric parametric plane, e + td = a + β(b − a) + γ(c − a). That's three equations in three unknowns, t, β and γ. The hit is inside the triangle if β &gt; 0, γ &gt; 0 and β + γ &lt; 1. As a linear system it's solved fastest by <b>Cramer's rule</b>: each unknown is a ratio of 3 × 3 determinants, with sub-terms such as "ei − hf" shared between them. The routine can bail out early: compute t and reject it if outside [t₀, t₁], then γ, then β. It needs no stored data beyond the vertices. The book's two debugging cases are worth keeping. The ray (1, 1, 1) + t(−1, −1, −1) hits the unit sphere at t = 1 ± 1/√3 (about 0.423 and 1.577). It hits the triangle (1, 0, 0), (0, 1, 0), (0, 0, 1) at t = 2/3 with β = γ = 1/3.</p>
+<p><b>Polygons.</b> Intersect the polygon's plane (p − p₁) · n = 0 to get t = (p₁ − e) · n / (d · n). Then test whether the hit point is inside by casting a 2D ray from it and <b>counting edge crossings</b>: odd means inside. Project to whichever of the xy, yz or zx planes the normal is most aligned with, so the polygon doesn't collapse to a line. In practice polygons are usually split into triangles. A <b>group</b> of objects is itself an object: test each member, shrinking t₁ to each new hit, and return the nearest.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Ray height <input type="range" id="c4-ry" min="-50" max="50" value="12"> <output id="c4-ryv">0.12</output></label><label>Ray tilt <input type="range" id="c4-tilt" min="-30" max="30" value="0"> <output id="c4-tiltv">0°</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-sph" role="img" aria-label="A ray crossing a circle in cross-section, with the entry and exit points at the two roots of the quadratic, the discriminant value, and a plot of the quadratic in t beside it"></svg></div>
+<p class="log" id="c4-slog" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Ray–sphere intersection is a quadratic in t. The right-hand plot is the left-hand side of the quadratic along the ray; its zero crossings are the entry and exit points. Raise the ray until it grazes the circle and the two roots merge as the discriminant hits zero; above that, the ray misses.</figcaption>
+</figure>
+
+<h2 id="c4-shade-s">Shading</h2>
+<p class="sub">Lambert for matte, Blinn–Phong for highlights, ambient to lift the shadows.</p>
+<p>Shading models mostly mimic light reflecting from point sources. The key unit vectors are <b>l</b> towards the light, <b>v</b> towards the eye and <b>n</b> the surface normal, plus surface properties. Forgetting to normalise them is a very common bug. Real point lights fall off with distance squared, but simple renderers usually skip that. Lights are best left neutral in colour.</p>
+<ul>
+<li><b>Lambertian</b> (after Lambert, 18th century): light landing on a surface is proportional to the cosine of the angle between the normal and the light, so L = k<sub>d</sub> I max(0, n · l). It's computed per colour channel, with k<sub>d</sub> the diffuse colour and I the light intensity. It's <b>view-independent</b>, which looks matte and chalky.</li>
+<li><b>Blinn–Phong</b> (Phong 1975, Blinn's form 1976) adds a <b>specular highlight</b> that peaks in the mirror configuration. Take the <b>half vector</b> h = (v + l)/‖v + l‖ and add k<sub>s</sub> I max(0, n · h)<sup>p</sup>. The <b>Phong exponent</b> p sets shininess: about 10 is eggshell, 100 mildly shiny, 1,000 glossy and 10,000 nearly a mirror. A grey k<sub>s</sub> is a safe default.</li>
+<li><b>Ambient</b>: unlit surfaces would be pure black, but real surfaces are lit indirectly by others. A crude fix adds a constant k<sub>a</sub>I<sub>a</sub>, often with k<sub>a</sub> equal to the diffuse colour.</li>
+</ul>
+<p>The full model is L = k<sub>a</sub>I<sub>a</sub> + k<sub>d</sub>I max(0, n · l) + k<sub>s</sub>I max(0, n · h)<sup>p</sup>. Light obeys <b>superposition</b>, so with several lights you sum the diffuse and specular terms, each with its own I<sub>i</sub>, l<sub>i</sub> and h<sub>i</sub>.</p>
+
+<h2 id="c4-prog-s">The program, shadows and mirrors</h2>
+<p class="sub">A surface class with hit(), then shadow rays and recursive reflection rays.</p>
+<p>Put together: for each pixel, compute the viewing ray; if it hits something with t in [0, ∞), compute the normal and evaluate the shading model; otherwise use the background colour. The recommended design is an abstract <b>surface</b> class (Kirk and Arvo) with hit(ray, t₀, t₁, hit-record) and bounding-box(). Spheres, triangles and groups are subclasses, and later so are acceleration structures, since anything a ray can hit belongs in the hierarchy. That lets you debug the whole program with spheres alone. A separate <b>material</b> class holds reflectance; where textures should live is left for Chapter 11.</p>
+<p><b>Shadows</b> are a few lines more. Point p is in shadow if a <b>shadow ray</b> p + sl hits anything before the light. Testing s from 0 picks up the surface p itself because of rounding, causing shadow acne (Chapter 1), so test from a small <b>ε</b> instead. The ambient term is added whether or not p is shadowed. Each light gets its own shadow ray. Directions needn't be unit length here, which matters later for instancing.</p>
+<p><b>Ideal specular (mirror) reflection</b> is recursive. The eye looking along d sees whatever lies in the reflected direction r = d − 2(d · n)n, so add k<sub>m</sub> × raycolor(p + sr, ε, ∞). The RGB mirror colour k<sub>m</sub> lets gold tint its reflections. Cap the recursion depth, or rays bouncing between two mirrors never stop, and skip the reflection ray when k<sub>m</sub> is black.</p>
+
+<figure class="glfig panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Shading"><button class="btn" data-sh="0" aria-pressed="false">Hit only (flat)</button><button class="btn" data-sh="1" aria-pressed="false">Lambert</button><button class="btn" data-sh="2" aria-pressed="true">Blinn–Phong</button></div>
+<div class="grp-b" role="group" aria-label="Camera"><button class="btn" data-cm="0" aria-pressed="false">Orthographic</button><button class="btn" data-cm="1" aria-pressed="true">Perspective</button></div></div>
+<div class="ctl"><label>Phong exponent <input type="range" id="c4-p" min="0" max="40" value="20"> <output id="c4-pv">100</output></label><label>Ambient <input type="range" id="c4-amb" min="0" max="40" value="10"> <output id="c4-ambv">0.10</output></label><label>Mirror bounces <input type="range" id="c4-bn" min="0" max="4" value="1"> <output id="c4-bnv">1</output></label><label>Light angle <input type="range" id="c4-la" min="0" max="360" value="40"> <output id="c4-lav">40°</output></label>
+<label><input type="checkbox" id="c4-shd" checked> Shadows</label><label><input type="checkbox" id="c4-two"> Second light</label></div>
+<canvas id="c4-rt" data-shader-aspect="2" aria-label="Live WebGL ray tracer: three spheres and a triangle floor lit by one or two point lights, with switchable shading, camera, shadows and mirror reflections"></canvas>
+<textarea class="glsrc" id="c4-rt-src" spellcheck="false" aria-label="Editable GLSL source for the ray tracer"></textarea>
+<p class="glerr" id="c4-rt-err" aria-live="polite" hidden></p>
+<p class="log" id="c4-rlog" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> The whole chapter, running on your GPU (my own GLSL; one fragment-shader thread per pixel, so this is image order). It covers ray generation for both cameras, ray–sphere tests with the quadratic, ray–triangle tests with Cramer's rule for the two floor triangles, Lambert and Blinn–Phong shading with ambient light, shadow rays with an ε offset, and a capped loop of mirror bounces (the floor and the middle sphere are mirrors). Move the pointer to orbit the camera.</figcaption>
+</figure>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-secondary" role="img" aria-label="Secondary rays. Left: point p has a clear shadow ray to the light and is lit, while point q's shadow ray is blocked by an object, so q is in shadow; shadow rays start a small epsilon off the surface. Right: a viewing ray d hits a mirror and reflects as r equals d minus two d dot n n"></svg></div>
+<figcaption><b>Figure 6.</b> Secondary rays. Shadow rays ask whether anything lies between a point and the light, starting ε off the surface to dodge self-intersection. Reflection rays recurse along r = d − 2(d · n)n, with each bounce scaled by the mirror colour and the depth capped.</figcaption>
+</figure>
+
+<p><b>History and FAQ.</b> Ray tracing appeared early (Appel, 1968) but waited for computing power (Kay and Greenberg, 1979; Whitted, 1980). It has lower asymptotic complexity than basic object-order rendering, and real-time ray tracing is increasingly common. A ray tracer needs no perspective matrix, because perspective comes free from fanning rays out of the eye, whereas the z-buffer pipeline needs the matrix to turn perspective into a parallel projection. Small scenes can be ray traced interactively on ordinary PCs. Even hardware-rasterising programs use ray casting for <b>picking</b>: finding which object is under the mouse.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Ray tracing is image order: for each pixel, generate a ray, find the nearest hit, shade it.</li>
+<li>Camera frame: u right, v up, w backwards. Pixel centres: u = l + (r − l)(i + 0.5)/n<sub>x</sub>. Orthographic rays share a direction; perspective rays share the eye.</li>
+<li>Ray–sphere is a quadratic (check the discriminant first). Ray–triangle solves for t, β and γ with Cramer's rule, then tests β, γ &gt; 0 and β + γ &lt; 1.</li>
+<li>Shading: L = k<sub>a</sub>I<sub>a</sub> + Σ [k<sub>d</sub>I max(0, n·l) + k<sub>s</sub>I max(0, n·h)<sup>p</sup>], with h = normalised (v + l). Normalise every vector.</li>
+<li>Shadows and mirrors are more rays: start them at ε to avoid self-hits, use r = d − 2(d·n)n, and cap the recursion.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../linear-algebra/">Chapter 5: Linear algebra</a>: determinants, matrices and eigenvalues, the machinery behind transforms.</p>
+<footer class="chapter-source">A standalone summary of Chapter 4 of <i>Fundamentals of Computer Graphics</i>, 4th edition, by Steve Marschner and Peter Shirley, written in new words with redrawn diagrams. The live ray tracer is my own code; the book's pseudocode is not reproduced.</footer>

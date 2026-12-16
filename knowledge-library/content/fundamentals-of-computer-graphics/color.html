@@ -1,0 +1,149 @@
+<header class="reading-title">
+<p class="kick">Perception · Chapter 19 of 26 (by Erik Reinhard and Garrett Johnson)</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 19</span>Color</h1>
+<p class="lead">Colour isn't a property of light but a sensation the brain builds from it, so studying it touches physics, chemistry, neuroscience and psychology. Graphics usually swaps spectra for three numbers, and this chapter explains why that works and how to do it properly. <b>Colorimetry</b> measures colour through human matching experiments (Grassmann's laws, cones, metamerism, standard observers, chromaticity). <b>Colour spaces</b> turn those measurements into practical encodings (device RGB, sRGB, LMS, CIELAB). <b>Chromatic adaptation</b> and <b>colour appearance</b> account for the viewing environment.</p>
+<p class="meta">About 11 minutes to read · 5 figures, 4 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c19-xy" role="img" aria-label="The CIE 1931 xy chromaticity diagram: the horseshoe-shaped spectral locus labelled with wavelengths from 400 to 700 nanometres, closed by the straight purple line, with the sRGB primaries forming a triangle and the D65 white point inside"></svg></div>
+<figcaption><b>Figure 1.</b> The CIE 1931 chromaticity diagram. Pure spectral colours trace the horseshoe-shaped <b>spectral locus</b>. The straight line closing it holds purples, mixtures of the two ends. Every real colour lies inside. A display's three primaries span a triangle (sRGB shown) of the colours it can mix, around its white point (D65). The interior is deliberately left uncoloured: no display can show it all, and painting it would mislead.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c19-in-s">Light, matter and the observer</a>
+<a href="#c19-cm-s">Colorimetry</a>
+<a href="#c19-ch-s">Chromaticity</a>
+<a href="#c19-cs-s">Colour spaces</a>
+<a href="#c19-lab-s">CIELAB and colour difference</a>
+<a href="#c19-ad-s">Chromatic adaptation and appearance</a>
+</nav>
+
+<h2 id="c19-in-s">Light, matter and the observer</h2>
+<p class="sub">No observer, no colour.</p>
+<p>Photons travel like waves, interact with matter like particles, and are finally absorbed in the retina, where the brain turns their signals into colour. Each photon has one wavelength, related to its energy by λ ΔE = 1239.9 (nm and electron volts). A large collection of photons forms a <b>spectrum</b>: energy plotted against wavelength over roughly 380–800 nm.</p>
+<p>A <b>spectral renderer</b> carries whole spectra along rays. Most renderers use three values instead, and human vision is the reason that's acceptable. Ray tracing models propagation but ignores polarisation, diffraction and interference. Reflectance functions, whether measured with gonioreflectometers or fitted, describe what surfaces do without explaining it. Why a banana reflects the spectrum it does is molecular orbital theory.</p>
+<p>Why we call that spectrum "yellow" is perception. Perception depends on the illumination, varies between people, and changes over time. A photo of a banana on a monitor sits in a different environment from the banana itself, and may look different. The standard definition makes the dependence explicit: colour is the aspect of visual perception by which an observer distinguishes otherwise identical fields that differ in spectral composition. Fortunately much of it can be measured and computed, which lets images be corrected so they look as their designer intended.</p>
+
+<h2 id="c19-cm-s">Colorimetry</h2>
+<p class="sub">Three cone types make colour three-dimensional, and different spectra can match.</p>
+<p><b>Colorimetry</b> measures and describes colour. Since colour is a human response, measurement starts with people. The retina has <b>rods</b>, used in dim light, and three types of <b>cones</b>, used in normal light, which provide colour vision. Recording cone signals directly would be invasive, would ignore differences between observers, and wasn't possible when the field began. Instead, colour is measured through <b>matching experiments</b>, averaged into <b>standard observers</b>.</p>
+<p>The <b>trichromatic generalisation</b> says that any colour can be matched by an additive mix of three suitably adjusted sources. Displays rely on it, and so do three-channel renderers. <b>Grassmann's laws</b> (1853) give matching its algebra:</p>
+<ul>
+<li><b>symmetry</b>: if A matches B, then B matches A;</li>
+<li><b>transitivity</b>: if A matches B and B matches C, then A matches C;</li>
+<li><b>proportionality</b>: if A matches B, then αA matches αB;</li>
+<li><b>additivity</b>: if A matches B and C matches D, then A + C matches B + D. All of colorimetry rests on this law.</li>
+</ul>
+<p>The <b>S</b>, <b>M</b> and <b>L</b> cones (short, medium and long wavelength) each respond across most of the visible range, but peak at different places. A cone's response to a spectrum Φ(λ) is the integral of Φ times its sensitivity. The three integrals are <b>tristimulus values</b>. Because cones integrate rather than detect wavelengths, two different spectra can give identical responses. This is <b>metamerism</b>, and every colour reproduction device depends on it.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Target spectrum"><button class="btn" data-mt="0" aria-pressed="true">Daylight-like</button><button class="btn" data-mt="1" aria-pressed="false">Banana yellow</button><button class="btn" data-mt="2" aria-pressed="false">Spectral 500 nm cyan</button><button class="btn" data-mt="3" aria-pressed="false">Muted violet</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c19-meta" role="img" aria-label="A target spectrum and a mixture of three display primaries with weights chosen so that both give the same XYZ tristimulus values, plotted together with bars for the three weights"></svg></div>
+<p class="log" id="c19-mlog"></p>
+<figcaption><b>Figure 2.</b> A colour-matching experiment, computed. The dials are three display primaries (red, green and blue bumps), and the weights solve a 3 × 3 system so the mixture has the same X, Y and Z as the target. The two spectra look nothing alike, yet they are metamers: the same colour to the standard observer. For a saturated spectral cyan, one weight comes out negative, so the colour is out of the primaries' gamut. In the lab, that light would be added to the target side instead.</figcaption>
+</figure>
+
+<p>In a matching experiment, an observer turns the dials of three <b>primaries</b> until their mix looks like a test light. The dial settings then describe the test colour, with no need to know cone curves. Matching every monochromatic wavelength with the CIE primaries at 435.8, 546.1 and 700 nm, averaged over many observers, gives the <b>colour matching functions</b> r̄, ḡ and b̄. Their tristimulus values are R, G and B. Two spectra match if all three integrals agree.</p>
+<p>Some wavelengths need <b>negative</b> amounts of a primary. There is no negative light, so by Grassmann's laws the light is added to the test side instead. In the 1930s, integrating functions with negative parts was a chore, and the CIE already had a luminance function V(λ). So it chose <b>imaginary primaries</b> that give all-positive matching functions x̄, ȳ and z̄, with ȳ = V(λ). This is the <b>CIE 1931 standard observer</b>. Its tristimulus values X, Y and Z come from (R, G, B) by a fixed 3 × 3 matrix, though in practice one integrates against x̄, ȳ and z̄ directly. Y is luminance.</p>
+
+<h2 id="c19-ch-s">Chromaticity</h2>
+<p class="sub">Factor out luminance to get a 2D map, but don't trust its distances.</p>
+<p>Plotting colours in (X, Y, Z) gives a <b>colour space</b>, and the region the colours fill is its <b>gamut</b>. To look at colour without brightness, normalise:</p>
+<ul>
+<li>x = X/(X + Y + Z), y = Y/(X + Y + Z), and z = 1 − x − y is redundant.</li>
+<li>Chromaticity (x, y) plus luminance Y recovers the rest: X = (x/y)Y and Z = ((1 − x − y)/y)Y.</li>
+</ul>
+<p>Monochromatic light traces the horseshoe of Figure 1. A set of real primaries spans a polygon inside it, the colours their additive mixtures can make. The chapter shows the CIE RGB primaries and a typical HDTV.</p>
+<p>Two cautions. The interior shouldn't be painted, since no device can show all of it. And x̄, ȳ and z̄ aren't cone sensitivities, so distances on the diagram don't predict how different two colours look. The <b>CIE u′v′</b> diagram is more uniform, with u′ = 4X/(X + 15Y + 3Z) and v′ = 9Y/(X + 15Y + 3Z), and is generally preferred.</p>
+
+<h2 id="c19-cs-s">Colour spaces</h2>
+<p class="sub">Device RGB to and from XYZ by a matrix built from primaries and white, then a transfer curve.</p>
+<p>XYZ's primaries are imaginary. No display can be built on them, and many XYZ triples correspond to no physical colour, which wastes bits in storage and processing. So other spaces are designed for realisability, efficient encoding, perceptual uniformity or intuitive control. XYZ remains the <b>device-independent</b> hub, and each space is defined by its transform to and from it: a 3 × 3 matrix for linear additive displays, and often a nonlinear curve afterwards.</p>
+<p>To build the matrix for a display:</p>
+<ol>
+<li>Measure the chromaticities of its three primaries (each alone at full) and of its <b>white point</b> (all three at full). Extend each to (x, y, z) with z = 1 − x − y.</li>
+<li>From the white's luminance, form its (X<sub>W</sub>, Y<sub>W</sub>, Z<sub>W</sub>) and solve three linear equations for the luminance scales S<sub>R</sub>, S<sub>G</sub> and S<sub>B</sub>.</li>
+<li>The RGB-to-XYZ matrix has columns (x<sub>R</sub>, y<sub>R</sub>, z<sub>R</sub>)S<sub>R</sub>, and so on. Its middle row gives luminance, and its inverse goes back to RGB.</li>
+</ol>
+<p>An image of unknown origin is best assumed to be <b>ITU-R BT.709</b>, the HDTV standard, whose primaries and D65 white sRGB shares. Applied to those chromaticities, the procedure reproduces the familiar sRGB matrix (its Y row is 0.2126, 0.7152, 0.0722). At full drive the white is (95.05, 100, 108.90).</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Colour space"><button class="btn" data-cs="0" aria-pressed="true">sRGB / BT.709</button><button class="btn" data-cs="1" aria-pressed="false">Adobe RGB (1998)</button><button class="btn" data-cs="2" aria-pressed="false">NTSC (1953)</button><button class="btn" data-cs="3" aria-pressed="false">CIE RGB primaries</button></div>
+<div class="grp-b" role="group" aria-label="Diagram"><button class="btn" data-dg="0" aria-pressed="true">x, y</button><button class="btn" data-dg="1" aria-pressed="false">u′, v′</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c19-mat" role="img" aria-label="Gamut triangles of a chosen RGB colour space and sRGB on the chromaticity diagram, beside the RGB-to-XYZ matrix built from that space's primaries and white point"></svg></div>
+<p class="log" id="c19-xlog"></p>
+<figcaption><b>Figure 3.</b> Building an RGB-to-XYZ matrix from four chromaticities. The scales S<sub>R</sub>, S<sub>G</sub> and S<sub>B</sub> solve for the white point, and each column is a primary's (x, y, z) times its scale. For BT.709 with D65 this gives exactly the sRGB matrix quoted in the chapter. Compare gamuts on the x, y diagram, then switch to u′v′, where the green region shrinks and areas better reflect perceived differences. The CIE primaries are monochromatic and sit on the locus, with white at equal energy.</figcaption>
+</figure>
+
+<p>Every device has its own primaries and white, so device RGB is <b>device-dependent</b>. The same numbers look different on different screens unless colours are managed: convert from a known RGB space to XYZ, then to the target device's RGB. Standard spaces add a <b>nonlinear transfer curve</b>, which spends code values where vision is most sensitive and so reduces visible quantisation. All of them share one shape, a straight segment of slope s near black (below the threshold t) and a power curve (1 + f)R<sup>γ</sup> − f above it:</p>
+<ul>
+<li><b>sRGB</b>: γ = 1/2.4, f = 0.055, s = 12.92, t = 0.0031308.</li>
+<li><b>BT.709, NTSC, PAL and SMPTE-C</b>: γ = 0.45, f = 0.099, s = 4.5, t = 0.018.</li>
+<li><b>Adobe RGB</b>: a pure power of about 1/2.2.</li>
+</ul>
+<p>Cone signals come from XYZ through the <b>Hunt–Pointer–Estévez</b> matrix, which gives the <b>LMS</b> space used for adaptation and appearance modelling. In it, S is simply Z.</p>
+
+<h2 id="c19-lab-s">CIELAB and colour difference</h2>
+<p class="sub">An opponent space where straight-line distance roughly matches perceived difference.</p>
+<p>Opponent spaces have one achromatic channel and two opponent channels, red–green and yellow–blue, each positive one way, negative the other, and zero for neutral. Vision computes similar signals early on. That's why nobody sees a reddish green or a yellowish blue, though orange (yellowish red) and greenish blue are everywhere.</p>
+<p><b>CIE 1976 L*a*b*</b> (CIELAB) takes the stimulus XYZ and the XYZ of a diffuse white under the same light (X<sub>n</sub>, Y<sub>n</sub>, Z<sub>n</sub>). That already makes it a rudimentary <b>appearance</b> space. With f(r) = r<sup>1/3</sup> (a straight line near zero):</p>
+<ul>
+<li>L* = 116 f(Y/Y<sub>n</sub>) − 16 is lightness, from 0 for black to 100 for white;</li>
+<li>a* = 500[f(X/X<sub>n</sub>) − f(Y/Y<sub>n</sub>)] is red–green;</li>
+<li>b* = 200[f(Y/Y<sub>n</sub>) − f(Z/Z<sub>n</sub>)] is yellow–blue.</li>
+</ul>
+<p>a* and b* typically lie within about ±128. They depend on luminance, so they can't be drawn on a chromaticity diagram. Because the space is roughly perceptually uniform, the Euclidean distance <b>ΔE*<sub>ab</sub></b> = √(ΔL*² + Δa*² + Δb*²) estimates how different two colours look. E is for <i>Empfindung</i>, German for sensation. The transform inverts in closed form.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Colour difference ΔE*ab <input type="range" id="c19-de" min="2" max="20" value="10"> <output id="c19-dev">10</output></label><div class="grp-b" role="group" aria-label="Diagram"><button class="btn" data-lg="0" aria-pressed="true">Plotted in x, y</button><button class="btn" data-lg="1" aria-pressed="false">Plotted in u′, v′</button></div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c19-lab" role="img" aria-label="Loops of constant CIELAB colour difference around a grid of colours, drawn on the xy or u'v' chromaticity diagram; the loops are large and stretched in the green region and small near blue"></svg></div>
+<p class="log" id="c19-llog"></p>
+<figcaption><b>Figure 4.</b> Equal perceived differences, drawn on chromaticity diagrams. Each loop collects colours exactly ΔE*ab away from a centre colour, at the same lightness (L* = 60, D65 white), and is clipped to the sRGB gamut. If either diagram measured perceived difference, the loops would be equal circles. Instead they change size and shape from colour to colour, on x, y and on u′v′ alike (the log gives the spread), so chromaticity distance is a poor guide to how different two colours look. u′v′'s advantage shows mainly for small, just-noticeable differences, and CIELAB is itself only roughly uniform.</figcaption>
+</figure>
+
+<h2 id="c19-ad-s">Chromatic adaptation and appearance</h2>
+<p class="sub">Vision white-balances itself; von Kries scaling in cone space imitates it.</p>
+<p>Viewing conditions range from starlight to sunlight and from candles to fluorescent tubes. Vision copes by <b>adaptation</b>:</p>
+<ul>
+<li><b>Light adaptation</b>: dazzle on entering brightness, which fades quickly.</li>
+<li><b>Dark adaptation</b>: details slowly emerge in the dark, which takes much longer.</li>
+<li><b>Chromatic adaptation</b>: largely discounting the colour of the illuminant, the biological version of a camera's white balance.</li>
+</ul>
+<p>The result is approximate <b>colour constancy</b>: a sheet of paper looks white under daylight, tungsten or fluorescent light. It isn't complete, though. Colours look richer on a sunny day than a cloudy one, even though we don't think the objects have changed.</p>
+<p>The simplest model assumes each cone type adjusts its gain independently, which is <b>von Kries adaptation</b>: L<sub>a</sub> = αL, M<sub>a</sub> = βM, S<sub>a</sub> = γS. The gains are the reciprocals of the <b>adapting white</b> (L<sub>w</sub>, M<sub>w</sub>, S<sub>w</sub>). That white can be measured from a white, ideally Lambertian, surface, or estimated from an image's maximum values.</p>
+<p>To find <b>corresponding colours</b>, what to show under illuminant 2 so it matches a colour seen under illuminant 1, divide by the first white and multiply by the second, all in LMS. Better transforms exist, but von Kries works remarkably well. It lets a rendered image be white-balanced for the viewer's environment as a post-process instead of re-rendering. Render to floating point first, though: in 8 bits, the scaling amplifies quantisation errors.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Scene illuminant"><button class="btn" data-il="0" aria-pressed="false">Incandescent (2856 K)</button><button class="btn" data-il="1" aria-pressed="false">Warm white (3500 K)</button><button class="btn" data-il="2" aria-pressed="true">Daylight (6500 K)</button><button class="btn" data-il="3" aria-pressed="false">Blue sky (12000 K)</button></div><label><input type="checkbox" id="c19-vk" checked> Von Kries adaptation</label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c19-adapt" role="img" aria-label="A chart of twelve coloured patches, each a reflectance spectrum lit by the chosen blackbody illuminant and rendered in sRGB, shown without adaptation and with von Kries adaptation to the illuminant's white"></svg></div>
+<p class="log" id="c19-alog"></p>
+<figcaption><b>Figure 5.</b> White balance as von Kries scaling. Twelve smooth reflectance spectra are lit by a blackbody illuminant and integrated against the colour matching functions. The top row shows them as a camera fixed for daylight would, the bottom row after dividing by the illuminant's white in LMS (Hunt–Pointer–Estévez) and multiplying by the 6500 K white's. The reference strip shows the same patches under 6500 K light. Under tungsten light the unadapted chart is drenched in orange; adapted, the whites turn white and most patches return close to their daylight appearance. The log gives the remaining average error in CIELAB units.</figcaption>
+</figure>
+
+<p>Colorimetry specifies colour, and adaptation predicts matches across illuminants, but neither says what a colour actually <b>looks like</b>. That depends on the surround, the background and the adaptation state. <b>Colour appearance models</b> take measurements of both the stimulus and the viewing environment, and produce descriptions independent of viewing conditions. That is what's needed to make a print match a screen. Current models are complex, so the chapter refers readers to Fairchild. The notes recommend:</p>
+<ul>
+<li>Reinhard et al., written for engineers;</li>
+<li>Berns and Stone, as general introductions;</li>
+<li>Wyszecki and Stiles, for data and formulae;</li>
+<li>Hunt, for colour reproduction;</li>
+<li>Poynton, for video and HDTV.</li>
+</ul>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Colour is a perception. Three cone types integrate spectra into tristimulus values, so different spectra can match (metamerism). Grassmann's laws make matching linear.</li>
+<li>The CIE 1931 observer uses positive x̄, ȳ and z̄ (ȳ = luminance) from imaginary primaries. Chromaticity is x = X/(X + Y + Z), y = Y/(X + Y + Z), and u′v′ is more uniform.</li>
+<li>RGB to XYZ: columns are primary chromaticities scaled to hit the white point. sRGB/BT.709 with D65 gives the 0.2126 / 0.7152 / 0.0722 luminance row, plus a piecewise power transfer curve.</li>
+<li>CIELAB: L*, a* and b* relative to a reference white, with ΔE*ab as Euclidean distance. LMS through Hunt–Pointer–Estévez.</li>
+<li>Adaptation: von Kries divides by the adapting white in cone space, and multiplies by another to get corresponding colours. Appearance models add the viewing environment.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../visual-perception/">Chapter 20: Visual perception</a>: the eye, the brain, and what they mean for graphics.</p>
+<footer class="chapter-source">A standalone summary of Chapter 19 (by Erik Reinhard and Garrett Johnson) of <i>Fundamentals of Computer Graphics</i>, 4th edition, written in new words with redrawn diagrams. Spectral integrals use analytic fits to the CIE 1931 matching functions; the spectral locus uses standard tabulated chromaticities.</footer>

@@ -1,0 +1,134 @@
+<header class="reading-title">
+<p class="kick">Applications · Chapter 25 of 26 (by Naty Hoffman)</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 25</span>Computer graphics in games</h1>
+<p class="lead">Games are graphics' most visible application. The graphics techniques chosen shape the engine code, the art pipeline and sometimes the gameplay itself. This chapter, from a game developer's point of view, covers:</p>
+<ul>
+<li>the <b>platforms</b> games run on;</li>
+<li>the <b>limited resources</b> they must budget: processor time, storage and memory bandwidth, and above all the team's time;</li>
+<li>common <b>optimisations</b>;</li>
+<li>how <b>game type</b> drives technique;</li>
+<li>the <b>production process</b>, from greenlight to gold, and the stages an art asset passes through.</li>
+</ul>
+<p class="meta">About 9 minutes to read · 4 figures, 3 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl"><label>CPU work per frame <input type="range" id="c25-cpu" min="4" max="60" value="22"> <output id="c25-cpuv">22 ms</output></label><label>GPU work per frame <input type="range" id="c25-gpu" min="4" max="60" value="28"> <output id="c25-gpuv">28 ms</output></label><div class="grp-b" role="group" aria-label="Target"><button class="btn" data-fps="30" aria-pressed="true">30 fps</button><button class="btn" data-fps="60" aria-pressed="false">60 fps</button></div><label><input type="checkbox" id="c25-buf" checked> Buffer a whole frame of commands</label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c25-frame" role="img" aria-label="A timeline of several frames showing CPU work in one row and GPU work in another, with vsync intervals marked, illustrating frame time, whether the frame budget is met and the latency from input to display"></svg></div>
+<p class="log" id="c25-flog"></p>
+<figcaption><b>Figure 1.</b> The frame budget. At 30 fps each frame has 33 ms: the CPU gathers input, runs game logic and physics, traverses the scene and writes rendering commands. The GPU executes the previous frame's commands at the same time. With a full frame buffered, the GPU never starves and the frame time is set by the slower processor. The cost is memory for two frames of commands and an extra frame of input latency. Without buffering, the two processors take turns. Frames that miss a refresh wait for the next one.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c25-pl-s">Platforms</a>
+<a href="#c25-res-s">Limited resources</a>
+<a href="#c25-opt-s">Optimisation techniques</a>
+<a href="#c25-type-s">Game types</a>
+<a href="#c25-prod-s">The production process</a>
+</nav>
+
+<h2 id="c25-pl-s">Platforms</h2>
+<p class="sub">Hardware, operating system and API; one game now ships on several.</p>
+<p>A <b>platform</b> is a combination of hardware, operating system and API, from browser virtual machines to consoles. Single-platform games have become rare: development is so expensive that supporting several platforms pays for itself by doubling or tripling the market. Platforms differ in several ways:</p>
+<ul>
+<li><b>Windows PCs</b> are loosely defined. Games must run well even on hardware that didn't exist when they shipped, which the APIs' abstractions make possible. Developers <b>scale</b> quality to the machine, usually under user control. Resolution is the easiest setting to adjust, then antialiasing, then effects such as shadows and motion blur, down to switching them off. Minimum and recommended specifications cover machines that still can't keep up.</li>
+<li><b>Consoles</b> are strictly defined. A cheaper hardware revision must behave identically, timing included. Their APIs are lower-level, which brings its own difficulties. Multiplatform development is hardest of all, with neither a fixed target nor a single high-level API.</li>
+<li><b>Browser virtual machines</b> such as Flash are stable and widespread, but lowest-common-denominator and slower than native code. They suit games with modest graphics.</li>
+</ul>
+<p><b>Openness</b> is a business distinction, not a technical one. Windows is open. The iPhone requires certification. Consoles tightly control their tools, though online marketplaces such as Xbox LIVE Community Games, with peer review and a managed virtual machine, have loosened this. The platform also shapes play: mouse and keyboard on PCs; gamepads and shared-screen multiplayer on consoles; different controls again on handhelds and touch phones.</p>
+<p>Some trends are common to all platforms. Processing is split among many CPU and GPU cores. Gains come mainly from more cores rather than faster ones, and GPU cores grow more general. Storage grows more slowly than computing power, and bandwidth more slowly still.</p>
+
+<h2 id="c25-res-s">Limited resources</h2>
+<p class="sub">Frame time, memory and bandwidth, and the team's hours.</p>
+<p><b>Processing time.</b> CPU and GPU cores must be synchronised without deadlocks or long stalls. A rendering command takes an unpredictable amount of time, so the GPU is decoupled through a <b>command buffer</b> queue. Buffering a whole frame guarantees the GPU never starves, but needs room for two frames of commands and adds latency, a problem for fast-paced games (Figure 1).</p>
+<p>The <b>frame rate</b> sets the budget. Consoles can enforce strict limits because what the developer measures is what the player gets. Most games target 30 fps for richer graphics; latency-sensitive genres such as music games and first-person shooters target 60. Audio and networking run in parallel with their own deadlines.</p>
+<p>CPU cores are mostly interchangeable (the PlayStation 3's Cell is an exception). GPUs are a <b>heterogeneous</b> mix of fixed-function units (rasterisation, blending, texture sampling) and programmable cores. Older GPUs had separate vertex and pixel cores; newer ones have unified shader cores. Each resource is budgeted separately, and usually only one is the <b>bottleneck</b>. Spare capacity elsewhere can buy quality for free, but cutting work on a non-bottleneck resource gains nothing. Even relieving the bottleneck may help only until the next one takes over.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Resolution scale <input type="range" id="c25-res" min="50" max="200" value="100"> <output id="c25-resv">100%</output></label><label>Triangles <input type="range" id="c25-tri" min="1" max="40" value="10"> <output id="c25-triv">1.0 M</output></label><label>Shader cost per pixel <input type="range" id="c25-sh" min="10" max="100" value="40"> <output id="c25-shv">40 ops</output></label><label>Texture fetches per pixel <input type="range" id="c25-tx" min="1" max="16" value="4"> <output id="c25-txv">4</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c25-bott" role="img" aria-label="Bars showing the time each GPU unit needs per frame: vertex processing, pixel shading, texture fetching and blending, with the longest bar marked as the bottleneck that sets the frame time"></svg></div>
+<p class="log" id="c25-blog"></p>
+<figcaption><b>Figure 2.</b> A toy GPU with four units working in parallel. The frame takes as long as the busiest unit. Raise the resolution and the pixel-bound units grow; add triangles and the vertex unit grows. Lowering a non-bottleneck load changes nothing, and relieving the bottleneck helps only until the next-busiest unit takes over. The costs are illustrative, not from real hardware.</figcaption>
+</figure>
+
+<p><b>Storage</b> is a hierarchy:</p>
+<ul>
+<li>Optical discs are very slow and used mainly for delivery. PCs install everything to the hard drive; consoles more often use the drive only as a cache.</li>
+<li>RAM, often split into system RAM and fast <b>VRAM</b>. Levels too big for RAM are paged by virtual memory on PCs, or by custom <b>streaming</b> systems on consoles.</li>
+<li>Small on-chip caches, managed by the API.</li>
+</ul>
+<p>Graphics dominates memory: textures first, then vertex data, then animations. Audio and game logic take their share. Budgets are loose on PCs, where virtual memory hides sins, and strict on consoles, where the lead programmer may track every megabyte in a spreadsheet.</p>
+<p>Speed has two dimensions:</p>
+<ul>
+<li><b>Latency</b> ranges from a few cycles on chip to millions for the disc. A <b>blocking</b> read stalls its core; a non-blocking one doesn't. GPUs hide texture latency by doing unrelated arithmetic while waiting, so shaders need enough computation per texture read. The ideal ratio keeps shifting towards computation as memory falls behind.</li>
+<li><b>Bandwidth</b> is the transfer rate, in gigabytes per second.</li>
+</ul>
+<p><b>Development resources</b> matter as much. Each technique costs engineering time, plus often more time in <b>tools</b> to prepare its data. Above all, it affects the productivity of <b>artists</b>, by far the largest group on a modern team, whose work ultimately decides the game's visual quality.</p>
+
+<h2 id="c25-opt-s">Optimisation techniques</h2>
+<p class="sub">Shade each pixel once, draw only what could be seen, and precompute what you can.</p>
+<p>Pixel shading is often the bottleneck. Hierarchical depth-culling hardware skips shaders for hidden fragments, so draw opaque objects <b>front to back</b>, or first render a <b>depth prepass</b>, writing depth only, so every visible pixel is shaded exactly once at the cost of drawing everything twice.</p>
+<p>Not drawing at all is fastest, and it saves vertex work and CPU submission time too. View-frustum culling (Chapter 8) is universal. <b>Occlusion culling</b> with potentially visible sets or BSP trees narrows things further. <b>Level of detail</b> (LOD) swaps in simpler models by distance, screen coverage or importance, mainly saving vertex work. And <b>precomputation</b> moves work out of the frame, most often global illumination baked into <b>lightmaps</b>.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Draw order"><button class="btn" data-ov="0" aria-pressed="false">No depth culling</button><button class="btn" data-ov="1" aria-pressed="false">Back to front</button><button class="btn" data-ov="2" aria-pressed="true">Front to back</button><button class="btn" data-ov="3" aria-pressed="false">Depth prepass</button></div><label>Objects <input type="range" id="c25-n" min="4" max="40" value="16"> <output id="c25-nv">16</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c25-over" role="img" aria-label="A screen covered by overlapping opaque rectangles at different depths, shaded by how many times each pixel ran the pixel shader under the chosen draw order, with the total shader invocations reported"></svg></div>
+<p class="log" id="c25-olog"></p>
+<figcaption><b>Figure 3.</b> Overdraw. Opaque rectangles at random depths cover the screen; colour shows how many times each pixel's shader ran. Without depth culling, and when drawing back to front, every covered layer is shaded. Front to back, the depth test rejects most hidden fragments before shading. A depth prepass shades exactly one fragment per covered pixel, but rasterises everything twice.</figcaption>
+</figure>
+
+<h2 id="c25-type-s">Game types</h2>
+<p class="sub">Genre decides frame rate, scene structure, precomputation and expectations.</p>
+<p>Frame rate follows gameplay. Most console games target 30 fps; music games such as Guitar Hero and shooters such as Call of Duty target 60. Scenes divide into mostly static <b>background</b> geometry, which can carry lightmaps, and dynamic <b>foreground</b> objects, which receive precomputed light through volumetric representations.</p>
+<p>The world's shape matters too:</p>
+<ul>
+<li><b>Enclosed</b> games, such as Street Fighter, or Devil May Cry and God of War with their game-controlled cameras, spend long stretches in each room. They can lavish processing, memory and art on every space.</li>
+<li><b>Open worlds</b>, such as Grand Theft Auto and World of Warcraft, let players see far and go anywhere, often with a changing time of day. Budgeting is hard, and precomputed lighting difficult or impossible.</li>
+<li>Most games, such as shooters, sit between the two, often with a fixed time of day per level so lighting can be precomputed.</li>
+</ul>
+<p>Character counts range from hundreds of units in strategy games such as Command and Conquer to two highly detailed fighters. The number visible at once affects processing; the number that could appear soon affects memory.</p>
+<p><b>Expectations</b> differ by genre. First-person shooters are expected to look highly realistic (Crysis); puzzle games aren't. Some games choose stylisation instead, such as Ōkami's ink-painting look. Schedules differ too: one to two years then ship, plus downloadable content, or never-ending development for persistent online worlds, sometimes for decades. The craft lies in exploiting a game's particular constraints. LittleBigPlanet's two-and-a-half-dimensional layered world, for instance, let its developers combine unusual techniques to striking effect.</p>
+
+<h2 id="c25-prod-s">The production process</h2>
+<p class="sub">From concept to gold master, and the specialised stages of every art asset.</p>
+<p>A game moves through these stages:</p>
+<ol>
+<li><b>Concept</b>, with little prototyping for a sequel or a lot for a new kind of game.</li>
+<li>Often a <b>greenlight</b> demo to win publisher approval and funding.</li>
+<li><b>Pre-production</b>: a small core team updates the engine and tools while everyone else finishes the previous game. Their deadline is strict: dozens of idle developers are expensive.</li>
+<li>Full <b>production</b>: all hands create assets, build levels and tune gameplay. It is iterative, and planning and prototyping aim to minimise thrown-away work.</li>
+<li>Finally <b>alpha</b> (internal testing), <b>beta</b> (external testing) and <b>gold</b> (submitted to the console maker), with QA at the studio, publisher, console maker and contractors generating bug reports.</li>
+</ol>
+<p>After shipping, a small team may stay on patches and downloadable content while another starts pre-production of the next game.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c25-prod" role="img" aria-label="Two flowcharts: the game production timeline from concept and greenlight through pre-production, production, alpha, beta and gold to patches and downloadable content; and the art asset pipeline from modelling and texture parameterisation through detail sculpting, normal map baking, texture painting, shader setup, then lighting for scenery or rigging, skinning, animation and morph targets for characters"></svg></div>
+<figcaption><b>Figure 4.</b> Production and asset pipelines. Top: a game's life. Bottom: the specialised stages an asset passes through, each signed off by the art director or a lead artist before the next. Backgrounds branch to lighting and lightmaps; characters branch to rigging and animation. Stages depend on each other: a character can't be animated before it's rigged, or rigged before it's modelled.</figcaption>
+</figure>
+
+<p>Art assets were once made start to finish by one artist. Now each stage is specialised:</p>
+<ul>
+<li><b>Modelling</b> in Maya, Max or Softimage, with a low vertex count but good silhouettes, and meshes built to animate well. This stage also creates a <b>texture parameterisation</b>, which should be as continuous as possible, because seams duplicate vertices and cause filtering artefacts.</li>
+<li><b>Texturing</b>: detail is sculpted in ZBrush or Mudbox and <b>baked</b> into a <b>normal map</b> on the coarse mesh, since millions of triangles would be needed otherwise. Diffuse colour, specular colour and smoothness maps are painted in the sculpting tool or in Photoshop, with frequent trips to a 3D preview.</li>
+<li><b>Shading</b>: a game-defined shader is assigned in the modelling tool, the textures are wired to its inputs, and the remaining parameters are tuned with live feedback.</li>
+<li><b>Lighting</b>: for scenery, artists place lights and a preprocess bakes lightmaps.</li>
+<li><b>Animation</b>: characters are <b>rigged</b> with a hierarchy of transforms, with each joint's influence painted onto vertices for <b>skinning</b>. Then they are animated: dozens of clips, or hundreds for a main character, plus transitions between them. Faces may use <b>morph targets</b>: stored deformed copies of the mesh, blended at run time.</li>
+</ul>
+<p>The notes recommend <i>Game Developer</i> magazine, GDC and Gamefest talks, the <i>GPU Gems</i> and <i>ShaderX</i> series, Lengyel's mathematics book, Ericson's <i>Real-Time Collision Detection</i>, and <i>Real-Time Rendering</i>, which the author co-wrote. And play many kinds of games, regularly.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Platforms range from loose (PC: scale quality, publish specifications) to strict (consoles: fixed hardware, low-level APIs). Multiplatform development is the norm and the hardest case.</li>
+<li>The frame rate (30 or 60 fps) sets the budget. Command buffers decouple CPU from GPU at a cost in latency. GPU units are heterogeneous, and only the bottleneck matters.</li>
+<li>Memory is a hierarchy (disc, drive, RAM and VRAM, caches) with latency and bandwidth limits. Textures dominate. Shaders hide texture latency with arithmetic.</li>
+<li>Optimise by shading each pixel once (front-to-back order or depth prepass), not drawing (frustum and occlusion culling), simplifying (LOD) and precomputing (lightmaps).</li>
+<li>Genre decides techniques. Production runs concept, greenlight, pre-production, production, alpha, beta, gold. Assets go model, UVs, sculpt, normal map bake, textures, shader, lighting or rig and animation.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../visualization/">Chapter 26: Visualization</a>: showing data so people can see what it means.</p>
+<footer class="chapter-source">A standalone summary of Chapter 25 (by Naty Hoffman) of <i>Fundamentals of Computer Graphics</i>, 4th edition, written in new words with redrawn diagrams. The timing, bottleneck and overdraw models are simplified simulations of my own.</footer>

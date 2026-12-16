@@ -1,0 +1,95 @@
+<header class="reading-title">
+<p class="kick">Advanced techniques · Chapter 23 of 26</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 23</span>Global illumination</h1>
+<p class="lead">Most surfaces get much of their light from other surfaces, not from lamps: think of a ceiling. Accounting for this <b>indirect</b> light is the <b>global illumination</b> problem, since any object may light any other, potentially O(N²) interactions. The chapter presents two Monte Carlo solutions to the rendering equation of Chapter 18. <b>Particle tracing</b> fires light from the luminaires and stores the result in textures. <b>Path tracing</b> follows rays from the eye. Then it shows how to compute <b>direct lighting</b> accurately with shadow rays, including the clever sampling of spherical lights.</p>
+<p class="meta">About 8 minutes to read · 3 figures, 3 interactive (1 live shader)</p>
+</header>
+
+<figure class="plate glfig">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Estimator"><button class="btn" data-pt="0" aria-pressed="false">Brute-force path tracing</button><button class="btn" data-pt="1" aria-pressed="false">Direct light only</button><button class="btn" data-pt="2" aria-pressed="false">Indirect only</button><button class="btn" data-pt="3" aria-pressed="true">Direct + indirect (shadow rays)</button></div><label>Paths per pixel <input type="range" id="c23-spp" min="1" max="32" value="8"> <output id="c23-sppv">8</output></label></div>
+<canvas id="c23-pt" data-shader-aspect="2" aria-label="Live shader: a path-traced box room with a red left wall, a green right wall, two white spheres and a square ceiling light, rendered by brute-force path tracing, direct light only, indirect light only, or direct plus indirect with shadow rays"></canvas>
+<textarea class="glsrc" id="c23-pt-src" spellcheck="false" aria-label="Editable GLSL source for the path tracer"></textarea>
+<p class="glerr" id="c23-pt-err" aria-live="polite" hidden></p>
+<figcaption><b>Figure 1.</b> A path tracer for Lambertian surfaces (my own GLSL, up to 4 bounces, a fixed random seed per pixel). In <b>brute force</b>, a path contributes only if it happens to hit the small light, so the image is very noisy at low sample counts. <b>Direct only</b> sends one shadow ray to a random point on the light per hit: it is clean but misses the colour bleeding and the lit ceiling. <b>Indirect only</b> shows what the other surfaces contribute. <b>Direct + indirect</b> adds shadow rays at every bounce and ignores light hit by chance, so each lighting path is counted exactly once. It gives the full picture with far less noise than brute force.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c23-pt-s">Particle tracing for Lambertian scenes</a>
+<a href="#c23-path-s">Path tracing</a>
+<a href="#c23-dl-s">Accurate direct lighting</a>
+<a href="#c23-faq-s">Practice</a>
+</nav>
+
+<h2 id="c23-pt-s">Particle tracing for Lambertian scenes</h2>
+<p class="sub">Fire power from the lights, bounce it with Russian roulette, and deposit it in texels.</p>
+<p>The research history runs from Appel (1968) through radiosity (Goral et al.) to Kajiya's rendering equation (1986). For a Lambertian surface with reflectance R, the transport equation reduces to L<sub>s</sub> = (R/π) ∫ L<sub>f</sub>(k<sub>i</sub>) cos θ<sub>i</sub> dσ<sub>i</sub>. The <b>finite element</b> approach divides the scene into N patches, each with radiance L<sub>i</sub>, emission E<sub>i</sub> and reflectance R<sub>i</sub>. This gives N linear equations, L<sub>i</sub> = E<sub>i</sub> + (R<sub>i</sub>/π) Σ k<sub>ij</sub>L<sub>j</sub>. Solving them yields constant-coloured patches. This is <b>radiosity</b>.</p>
+<p>A statistical alternative is <b>particle tracing</b>. A Lambertian surface of area A sending out power Φ has radiance L = Φ/(πA), so with emitted power Φ<sub>e</sub> and incident power Φ<sub>i</sub>, L = (Φ<sub>e</sub> + RΦ<sub>i</sub>)/(πA). Give every triangle a texture of n<sub>t</sub> texels, initialised to its emitted radiance. Then, for each luminaire:</p>
+<ol>
+<li>Fire particles from uniformly random points on the luminaire, in <b>cosine-distributed</b> directions, each carrying a share of its power.</li>
+<li>At each hit, add n<sub>t</sub>Rφ/(πA) to the texel hit.</li>
+<li>Decide by <b>Russian roulette</b> whether the particle survives: with probability p it continues, in a new cosine direction, with power Rφ/p.</li>
+</ol>
+<p>Letting p = R mimics nature, with no gain or loss, but a particle carrying RGB or a spectrum has no single R. Any constant p &lt; 1 works: the power may grow at some wavelengths, but the path still ends. The chapter uses p = 0.5, so survivors carry 2Rφ.</p>
+<p>A cosine-weighted direction about +z comes from two uniform random numbers: (cos(2πξ₁)√ξ₂, sin(2πξ₁)√ξ₂, √(1 − ξ₂)). For a triangle, express it in a basis with w along the normal, u along an edge, and v = w × u. Afterwards, the textures hold each surface's radiance, viewable from <b>any</b> viewpoint with no further computation, which makes this ideal for walkthroughs such as maze games.</p>
+
+<figure class="panel">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Scene"><button class="btn" data-pm="0" aria-pressed="true">Room lit from the ceiling</button><button class="btn" data-pm="1" aria-pressed="false">Closed glowing box (E = 0.25, R = 0.5)</button></div><label>Particles <input type="range" id="c23-np" min="20" max="50" value="35"> <output id="c23-npv">3,162</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c23-part" role="img" aria-label="A 2D room whose walls are divided into texels coloured by the radiance deposited by light particles, with a few particle paths drawn, beside bars comparing each texel's particle estimate with the radiosity solution"></svg></div>
+<p class="log" id="c23-plog"></p>
+<figcaption><b>Figure 2.</b> Particle tracing in a 2D room (flatland, so cosine sampling uses sin θ = 2ξ − 1). The walls are 64 texels. Particles leave the ceiling light, deposit Rφ where they land, and survive with probability 0.5 carrying 2Rφ. A few paths are drawn. Right: each texel's estimate (dots) against an exact radiosity solve using crossed-string form factors (line). The error falls as 1/√N. The glowing box is the chapter's debugging case: every surface should converge to E/(1 − R) = 0.5.</figcaption>
+</figure>
+
+<h2 id="c23-path-s">Path tracing</h2>
+<p class="sub">Estimate the rendering equation recursively from the eye, one random direction at a time.</p>
+<p>Particle tracing struggles with general BRDFs and with large scenes. The simplest general method is <b>path tracing</b> (Kajiya, 1986), which traces from the eye back to the light. Start from the full equation, L<sub>s</sub>(k<sub>o</sub>) = L<sub>e</sub>(k<sub>o</sub>) + ∫ ρ L<sub>f</sub> cos θ<sub>i</sub> dσ<sub>i</sub>. Apply one-sample Monte Carlo (Chapter 14): pick a direction k<sub>i</sub> with density p, and estimate L<sub>e</sub> + ρL<sub>f</sub> cos θ<sub>i</sub>/p. The unknown L<sub>f</sub>(k<sub>i</sub>) is estimated the same way, by casting a ray in that direction and recursing until a luminaire is hit (lights here don't reflect).</p>
+<p>For Lambertian surfaces with cosine sampling, p = cos θ/π, and the cosines cancel: the estimate is just L<sub>e</sub> + R·L<sub>f</sub>. The ray-colour function of Chapter 4 becomes: return the emitted light plus R times the colour of a random bounce, up to a maximum depth. Done brute force, this is very noisy unless lights are large or samples many. Lights must also be very bright, often thousands of times the final pixel values, because only the rare rays that hit them contribute. Materials should supply both a random-direction generator and its density, so new BRDFs plug in cleanly.</p>
+
+<h2 id="c23-dl-s">Accurate direct lighting</h2>
+<p class="sub">Shadow rays to random points on the light, with the right density.</p>
+<p>Light that bounces exactly once between luminaire and eye is best computed separately with <b>shadow rays</b>, while making sure the global method counts it only once. For example, particle tracing would then skip logging particles straight from the light, so its textures hold only indirect light, and shadows come out crisp far more cheaply.</p>
+<p>Direct light from one luminaire is an integral over its <b>area</b>: L<sub>s</sub>(x) = ∫ ρ L<sub>e</sub>(x′) v(x, x′) cos θ<sub>i</sub> cos θ′ / ‖x − x′‖² dA′, where v is visibility. Pick a point x′ with density p and the one-sample estimate divides by p. For a <b>uniform</b> point on a planar light, p = 1/A, giving ρ L<sub>e</sub> v cos θ<sub>i</sub> cos θ′ A/‖x − x′‖². In code, with the unnormalised direction d = x′ − x, both cosines and the squared distance fold into (n·d)(−n′·d)/‖d‖⁴. Clamp negative cosines to zero.</p>
+<p>The penumbra depends on the light's size more than its shape. One sample gives noisy shadows; a hundred give smooth ones.</p>
+<p>Uniform area sampling of a <b>sphere</b> is noisy, because half the samples land on the far side and the cosine varies wildly. Sampling the <b>cone of directions</b> the sphere subtends is much better:</p>
+<ul>
+<li>The cone's half-angle is α<sub>max</sub> = arcsin(R/‖x − c‖).</li>
+<li>Uniform density over its solid angle is q = 1/(2π(1 − cos α<sub>max</sub>)).</li>
+<li>Draw cos α = 1 − ξ₁ + ξ₁ cos α<sub>max</sub> and φ = 2πξ₂ in a basis with w towards the centre, then intersect the ray with the sphere to find x′.</li>
+<li>Convert densities with p(x′) = q cos θ′/‖x − x′‖².</li>
+</ul>
+<p>A good debugging case: a sphere with L<sub>e</sub> = 1 touching a sphere of reflectance 1. At the contact point, the lit sphere's radiance should be exactly 1.</p>
+
+<figure class="panel">
+<div class="ctl"><label>Shadow rays per pixel <input type="range" id="c23-ns" min="1" max="64" value="1"> <output id="c23-nsv">1</output></label></div>
+<canvas id="c23-sph" class="rtcv" width="640" height="320" aria-label="Two top-down views of a floor lit by a spherical light, computed with uniform sampling of the sphere's area on the left and uniform sampling of the cone of directions it subtends on the right"></canvas>
+<p class="log" id="c23-slog"></p>
+<figcaption><b>Figure 3.</b> Irradiance on a floor under a spherical light (radius 0.5, centre 1 unit up), seen from above. Left: random points uniform over the sphere's area. Half land on the hidden back and contribute nothing, and the rest vary with cos θ′/d². Right: uniform directions within the cone the sphere subtends, where every sample hits the visible side and the estimate is L<sub>e</sub> cos θ<sub>i</sub> times the cone's solid angle. The log compares RMS error against the exact answer, πL<sub>e</sub> sin²α cos θ<sub>c</sub>.</figcaption>
+</figure>
+
+<p><b>Non-diffuse luminaires</b>, such as television screens or headlights, just make L<sub>e</sub> depend on position and direction. A Phong-like emitter, L<sub>e</sub> = (n + 1)E(x′) cos<sup>n−1</sup>θ′/(2π), keeps the total output equal to the radiant exitance E. It is diffuse at n = 1.</p>
+
+<h2 id="c23-faq-s">Practice</h2>
+<p class="sub">Tonemap the result, separate direct light, and choose the method by the job.</p>
+<ul>
+<li>Pixel values are no longer in [0, 1]: tonemap them (Chapter 21).</li>
+<li>In practice, batch rendering of complex scenes often uses path tracing with one level of reflection, sometimes after a particle-tracing (photon) preprocess (Jensen). Walkthroughs use world-space preprocesses like the one above. Very complex specular transport may call for Metropolis light transport (Veach and Guibas).</li>
+<li>The <b>ambient</b> term approximates indirect irradiance divided by π. Crude, but better than zero, and per-surface values beat a single global one.</li>
+<li>Direct light is computed separately for three reasons. Indirect light is smooth and tolerates coarse representations. Small lights are rarely hit by chance from the eye, while shadow rays find them directly. And direct lighting can be stratified, so it converges quickly; Metropolis uses shadow rays for the same reason.</li>
+<li>Matte-plus-mirror scenes match photographs well under the Lambertian/specular assumption.</li>
+<li>Typically 16–400 shadow rays per pixel are needed, fewer with narrow penumbrae, strong indirect light or masking textures.</li>
+<li>Complex lamps (a filament inside a reflector) are replaced by simple equivalent emitters for lighting, though eye rays still see the detailed geometry. The sky is a luminaire too, but such large sources are often better handled by brute force.</li>
+</ul>
+<p>The field grew out of heat transfer and illumination engineering. The notes list Ashdown, Cohen and Wallace, Sillion and Puech, Glassner, Jensen, Dutré et al., and Pharr and Humphreys, with the sampling methods from Shirley, Wang and Zimmerman.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Global illumination adds light reflected between surfaces. Radiosity solves a linear system over patches; Monte Carlo methods estimate the transport integral by random sampling.</li>
+<li>Particle tracing fires cosine-distributed particles from lights, deposits Rφ into texels (L = Φ/(πA)), and uses Russian roulette with power Rφ/p. The result is view-independent textures.</li>
+<li>Path tracing estimates L<sub>e</sub> + ρL<sub>f</sub> cos θ/p recursively from the eye. Cosine sampling of Lambertian surfaces leaves L<sub>e</sub> + R·L<sub>f</sub>. Brute force is noisy because lights are hit only by chance.</li>
+<li>Direct light uses shadow rays: uniform area sampling gives ρL<sub>e</sub>v cos cos′ A/d². For spheres, sample the subtended cone and convert densities with cos θ′/d². Count each path once.</li>
+<li>Debugging: a closed box with emission E and reflectance R has L = E/(1 − R) everywhere.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../reflection-models/">Chapter 24: Reflection models</a>: real materials, physically based BRDFs and their sampling.</p>
+<footer class="chapter-source">A standalone summary of Chapter 23 of <i>Fundamentals of Computer Graphics</i>, 4th edition, written in new words with redrawn diagrams. The path tracer, particle tracer and samplers are my own code.</footer>
