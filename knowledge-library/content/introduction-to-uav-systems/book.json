@@ -1,0 +1,39 @@
+{
+  "title": "Introduction to UAV Systems",
+  "libraryOrder": 9,
+  "author": "Paul Gerin Fahlstrom, Thomas James Gleason and Mohammad H. Sadraey",
+  "edition": "5th edition",
+  "publisher": "Wiley",
+  "year": 2022,
+  "subject": "Aerospace engineering",
+  "description": "A systems-level guide to unmanned aircraft: the air vehicle, control stations, payloads, data links, and launch and recovery, and how their tradeoffs shape a working UAV system.",
+  "theme": {
+    "cover": ["#1e2a33", "#151d24"],
+    "accent": ["#08739a", "#4fc3ea"],
+    "support": ["#a8550a", "#f2a65a"],
+    "tint": ["#e1f0f6", "#13262f"],
+    "heading": ["#0f5d7c", "#8fd3ee"]
+  },
+  "chapters": [
+    { "number": 1, "slug": "history-and-overview", "title": "History and overview", "part": "Part I · Introduction", "interactive": true },
+    { "number": 2, "slug": "classes-and-missions-of-uavs", "title": "Classes and missions of UAVs", "part": "Part I · Introduction", "interactive": true },
+    { "number": 3, "slug": "aerodynamics", "title": "Aerodynamics", "part": "Part II · The Air Vehicle", "interactive": true },
+    { "number": 4, "slug": "performance", "title": "Performance", "part": "Part II · The Air Vehicle", "interactive": true },
+    { "number": 5, "slug": "flight-stability-and-control", "title": "Flight stability and control", "part": "Part II · The Air Vehicle", "interactive": true },
+    { "number": 6, "slug": "propulsion", "title": "Propulsion", "part": "Part II · The Air Vehicle", "interactive": true },
+    { "number": 7, "slug": "air-vehicle-structures", "title": "Air vehicle structures", "part": "Part II · The Air Vehicle", "interactive": true },
+    { "number": 8, "slug": "mission-planning-and-control-station", "title": "Mission planning and control station", "part": "Part III · Mission Planning and Control", "interactive": true },
+    { "number": 9, "slug": "control-of-air-vehicle-and-payload", "title": "Control of air vehicle and payload", "part": "Part III · Mission Planning and Control", "interactive": true },
+    { "number": 10, "slug": "reconnaissance-surveillance-payloads", "title": "Reconnaissance and surveillance payloads", "part": "Part IV · Payloads", "interactive": true },
+    { "number": 11, "slug": "weapon-payloads", "title": "Weapon payloads", "part": "Part IV · Payloads", "interactive": true },
+    { "number": 12, "slug": "other-payloads", "title": "Other payloads", "part": "Part IV · Payloads", "interactive": true },
+    { "number": 13, "slug": "data-link-functions-and-attributes", "title": "Data-link functions and attributes", "part": "Part V · Data Links", "interactive": true },
+    { "number": 14, "slug": "data-link-margin", "title": "Data-link margin", "part": "Part V · Data Links", "interactive": true },
+    { "number": 15, "slug": "data-rate-reduction", "title": "Data-rate reduction", "part": "Part V · Data Links", "interactive": true },
+    { "number": 16, "slug": "data-link-tradeoffs", "title": "Data-link tradeoffs", "part": "Part V · Data Links", "interactive": true },
+    { "number": 17, "slug": "launch-systems", "title": "Launch systems", "part": "Part VI · Launch and Recovery", "interactive": true },
+    { "number": 18, "slug": "recovery-systems", "title": "Recovery systems", "part": "Part VI · Launch and Recovery", "interactive": true },
+    { "number": 19, "slug": "launch-and-recovery-tradeoffs", "title": "Launch and recovery tradeoffs", "part": "Part VI · Launch and Recovery", "interactive": true },
+    { "number": 20, "slug": "rotary-wing-uavs-and-quadcopters", "title": "Rotary-wing UAVs and quadcopters", "part": "Part VI · Launch and Recovery", "interactive": true }
+  ]
+}

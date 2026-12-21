@@ -1,0 +1,188 @@
+<header class="reading-title">
+<p class="kick">Part II · The Air Vehicle · Chapter 6 of 20</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 6</span>Propulsion</h1>
+<p class="lead">Every propulsion device, whether propeller, rotor, fan, jet or rocket, makes force the same way: it throws air backward or downward and feels the reaction. Momentum theory gives one result that shapes UAV design: lift or thrust per unit power is highest when a large mass of air is moved slowly. The engine behind the propeller then sets the rest of the trade. Engine type determines vibration, reliability, altitude performance and endurance.</p>
+<p class="meta">About 18 minutes to read · 6 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-classes" viewBox="0 0 680 270" role="img" aria-label="Classification of aircraft engines. Non-air-breathing engines: rocket, battery electric and solar electric. Air-breathing engines: piston engines and gas turbines; gas turbines divide into turbojet, turbofan, turboprop and turboshaft. Turbojets, turbofans and rockets make thrust directly through a nozzle or fan; electric, piston and turboprop engines drive propellers."></svg></div>
+<figcaption><b>Figure 1.</b> Aircraft engines by how they get their oxygen. Electric motors and rockets carry everything they need. Piston engines and gas turbines breathe air. Propeller-driven engines are highlighted: they make shaft power and let a propeller turn it into thrust. Jets make thrust directly.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c6-classify">Engine types</a>
+<a href="#c6-momentum">How thrust is made</a>
+<a href="#c6-powered-lift">Powered lift and VTOL</a>
+<a href="#c6-piston">Piston and rotary engines</a>
+<a href="#c6-turbine">Gas turbines</a>
+<a href="#c6-electric">Electric motors</a>
+<a href="#c6-energy">Batteries, solar and fuel cells</a>
+<a href="#c6-propeller">Power, thrust and the propeller</a>
+</nav>
+
+<h2 id="c6-classify">Engine types</h2>
+<p class="sub">Eight families, grouped by whether they breathe air and whether they turn a propeller.</p>
+<p>The propulsion system exists to make <b>thrust</b>, and for hovering aircraft <b>powered lift</b>, which is simply upward thrust under a different historical name. The chapter covers both halves of the problem: the aerodynamics of producing force, and the engines and energy stores that supply the power. Eight engine types appear on aircraft: battery-electric, solar-electric, piston (reciprocating), turbojet, turbofan, turboprop, turboshaft and rocket.</p>
+<p>A second grouping matters more for design. <b>Jet engines</b> (turbojet, turbofan) make thrust directly through a nozzle or ducted fan. <b>Propeller-driven engines</b> (electric, solar, piston, turboprop) make shaft power, and a propeller converts it into thrust. In practice, most model aircraft, micro- and mini-UAVs and multicopters use electric motors. Some small UAVs use piston engines. HALE aircraft often use turbofans. Overall propulsion efficiency differs enormously between them. The authors put reciprocating engines at about 20–30% and electric motors at about 60–80%.</p>
+
+<h2 id="c6-momentum">How thrust is made</h2>
+<p class="sub">Newton’s third law, written as a rate of change of momentum.</p>
+<p>A propeller is a high-aspect-ratio wing that rotates, and its “lift” is called thrust. You can explain the force through Bernoulli, as low pressure on the curved surface pulling the blade forward. The more fundamental statement is that force equals the rate of change of the air’s momentum. Any device that makes lift or thrust is a <b>momentum generator</b>:</p>
+<div class="eq"><math display="block"><mi>F</mi><mo>=</mo><mfrac><mrow><mi>d</mi><mi>m</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac><mo>(</mo><msub><mi>v</mi><mtext>out</mtext></msub><mo>−</mo><msub><mi>v</mi><mtext>in</mtext></msub><mo>)</mo><mspace width="2em"/><mfrac><mrow><mi>d</mi><mi>m</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac><mo>=</mo><mi>ρ</mi><mi>v</mi><mi>A</mi></math></div>
+<p>dm/dt is the <b>mass flow rate</b> through area A. Treat a wing of span b as acting on a stream tube of area πb²/4 and deflecting it down by an angle θ. The lift is (dm/dt)·v sin θ. The power spent doing that, the <b>induced power</b>, is the kinetic energy given to the air each second:</p>
+<div class="eq"><math display="block"><mi>P</mi><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mfrac><mrow><mi>d</mi><mi>m</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac><msup><mi>v</mi><mn>2</mn></msup><msup><mi>sin</mi><mn>2</mn></msup><mi>θ</mi><mo>=</mo><mfrac><mrow><mn>2</mn><msup><mi>L</mi><mn>2</mn></msup></mrow><mrow><mi>π</mi><mi>ρ</mi><mi>v</mi><msup><mi>b</mi><mn>2</mn></msup></mrow></mfrac></math></div>
+<p>The power needed for a given lift falls with the <b>square</b> of the span, or of a propeller’s diameter. This is the momentum-theory version of Chapter 3’s finding that long wings have low induced drag.</p>
+
+<h2 id="c6-powered-lift">Powered lift and the price of hovering</h2>
+<p class="sub">Large, slow airflow is efficient; small, fast airflow is not.</p>
+<p>A hovering rotor, quadcopter propeller or ducted fan can be modelled as an <b>actuator disk</b> of area A. Air is drawn in and leaves the disk at velocity v<sub>d</sub>, then keeps accelerating to an exit velocity v<sub>e</sub> = 2v<sub>d</sub> far below. Then</p>
+<div class="eq"><math display="block"><mi>L</mi><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>ρ</mi><mi>A</mi><msubsup><mi>v</mi><mi>e</mi><mn>2</mn></msubsup><mspace width="1.5em"/><mi>P</mi><mo>=</mo><mfrac><msup><mi>L</mi><mrow><mn>3</mn><mo>/</mo><mn>2</mn></mrow></msup><msqrt><mrow><mn>2</mn><mi>ρ</mi><mi>A</mi></mrow></msqrt></mfrac><mspace width="1.5em"/><mfrac><mi>L</mi><mi>P</mi></mfrac><mo>=</mo><msqrt><mfrac><mrow><mn>2</mn><mi>ρ</mi></mrow><mrow><mi>L</mi><mo>/</mo><mi>A</mi></mrow></mfrac></msqrt><mo>=</mo><mfrac><mn>2</mn><msub><mi>v</mi><mi>e</mi></msub></mfrac></math></div>
+<p>L/A is the <b>disk loading</b> and L/P the <b>power loading</b>. Power loading is inversely proportional to the square root of disk loading and to the exit velocity, and proportional to the square root of density. That ranks all momentum generators on one scale. Helicopter rotors, with large disks and slow wakes, give the most lift per unit power. Tilt-rotors and tilt-wings come next, then ducted fans, then turbofans and turbojets, and finally rockets, with the fastest exhausts of all.</p>
+
+<figure class="plate">
+<div class="ctl">
+<label>Take-off mass (kg) <input type="number" id="c6-m" min="0.05" max="5000" step="0.01" value="1.24"></label>
+<label>Rotor diameter (m) <input type="number" id="c6-d" min="0.05" max="20" step="0.01" value="0.24"></label>
+<label>Rotors <select id="c6-n"><option value="1">1</option><option value="2">2</option><option value="4" selected>4</option><option value="6">6</option><option value="8">8</option></select></label>
+<label>Altitude <input type="range" id="c6-alt" min="0" max="6000" step="250" value="0"> <output id="c6-alt-out" for="c6-alt"></output></label>
+<div class="grp-b" role="group" aria-label="Presets">
+<button class="btn" type="button" data-h="quad">Small quadcopter</button>
+<button class="btn" type="button" data-h="heli">200 kg helicopter</button>
+<button class="btn" type="button" data-h="fan">Ducted-fan vehicle</button>
+</div>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-hover" viewBox="0 0 680 330" role="img" aria-label="Ideal power loading against disk loading on logarithmic axes, from momentum theory at the selected altitude. Bands mark typical helicopters at low disk loading, tilt rotors in the middle and fans at high disk loading. A dot marks the selected aircraft."></svg></div>
+<div class="stats" aria-live="polite">
+<div><b id="c6-dl">–</b>disk loading</div>
+<div><b id="c6-p">–</b>ideal hover power</div>
+<div><b id="c6-pl">–</b>power loading</div>
+<div><b id="c6-ve">–</b>wake exit speed</div>
+</div>
+<p class="log" id="c6-hover-log" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Momentum theory for a hovering rotor, L/P = √(2ρ/(L/A)). Enter a mass and rotor size and the dot shows where the aircraft sits. Shrinking the rotors raises disk loading and costs power. Climbing to thinner air also costs power. The values are ideal: real rotors have profile drag and losses and need noticeably more. The quadcopter preset uses the book’s 1.24 kg Phantom 4 mass with illustrative 24 cm rotors.</figcaption>
+</figure>
+
+<p>Forward flight changes the picture. A fixed wing driven by a propeller or jet is much more efficient for cruise than a rotor. The propeller’s power goes straight into forward motion, and lift comes almost free from the wing. A rotor makes only lift. Its advancing and retreating blades do not push the aircraft forward, and power spent on rotor drag is wasted. To move forward, the rotor disk must tilt, turning some of its force into thrust, and then total force (and power) must rise to keep holding the weight. The penalty grows with speed. Designers fight back in three ways:</p>
+<ul>
+<li><b>Tilt-rotors and tilt-wings</b> hover on rotors and then convert to wing-borne flight for most of the mission. The advantage disappears if the mission is mostly hovering.</li>
+<li><b>Ducted fans with wings</b> turn their exit flow backward with vanes, losing 10–40% depending on the turning angle.</li>
+<li><b>Small wings on fast helicopters</b> share the lift in forward flight, provided they are set at the right angle for the nose-down cruise attitude.</li>
+</ul>
+<p>VTOL UAVs have other drawbacks. They are hard to control in the hover and mechanically complex, both of which add cost. An engine failure is more serious than for a fixed-wing aircraft, which can glide or parachute. Many rotary-wing designers therefore choose costlier but more reliable gas turbines. Yet VTOL wins for many missions. It needs no launcher or recovery net, so the system gains battlefield mobility and is easier to ship: a Marine unit would rather carry ammunition than two 5-ton trucks of launch and recovery gear. It can land in small clearings among trees, where even a flapped fixed-wing aircraft cannot descend steeply enough to reach a net. Small ships have no room for a net, and large ships cannot let nets get in the way of helicopter operations. Whether VTOL is worth its cost depends on the mission.</p>
+
+<h2 id="c6-piston">Piston and rotary engines</h2>
+<p class="sub">Four-stroke, two-stroke, Wankel: different paths to the same Otto cycle, with very different vibration.</p>
+<p>Four engine families power most UAVs: reciprocating internal-combustion engines, rotary engines, gas turbines and electric motors. Combustion engines burn gasoline, a gasoline–oil mix, jet fuel or diesel. Electric motors draw on batteries, solar cells or fuel cells. A combustion engine’s cycle can be drawn as a pressure–volume (<b>indicator</b>) diagram, whose enclosed area indicates the work done per cycle.</p>
+<h3>Four-stroke</h3>
+<p>The familiar car engine has four strokes. On <b>intake</b>, the piston moves down and draws in, or is injected with, a fuel–air charge. On <b>compression</b>, it moves up and squeezes the charge. On <b>combustion and power</b>, a spark just before top centre ignites the charge and the pressure rise drives the piston down, turning the crankshaft. On <b>exhaust</b>, the piston rises again and pushes out the burnt gas. Valves open and close the ports at the right moments. Four-strokes are air- or liquid-cooled, mechanically complex because of their valve gear, and prone to vibration, but efficient and reliable. Predator (14.8 m span, 1,020 kg) uses a Rotax 914F four-stroke of 115 hp.</p>
+<h3>Two-stroke</h3>
+<p>The two-stroke engine of lawn mowers, chain saws and model aircraft does the same work in two strokes, with no valves. As the piston rises, fresh mixture is drawn into the sealed crankcase while burnt gas leaves through the exhaust port. Near top centre both ports are covered and the charge is compressed and fired. As the piston descends, it pushes the crankcase charge through a transfer port into the cylinder, and that charge helps scavenge the exhaust. The engine is simple, but fresh and burnt gas mix. The authors note that UAV programmes using two-strokes have met considerable frustration, for these reasons:</p>
+<ul>
+<li><b>Higher fuel consumption.</b> Some fresh charge escapes with the exhaust, and pumping losses are higher because more air is handled, air is drawn into the crankcase as well as the cylinder, and exhaust losses are larger.</li>
+<li><b>Poor low-load running</b>, the most serious problem. At low throttle, typical of an approach to recovery, the small fresh charge is diluted by residual gas until it will not burn reliably. The engine sputters, pops and may stop. Fuel injection helps with both problems.</li>
+</ul>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-torque" viewBox="0 0 680 316" role="img" aria-label="Shaft torque over one 720-degree four-stroke cycle for single-, two- and four-cylinder engines with the same mean torque. The single cylinder has one large spike during its power stroke and negative torque during compression. Two cylinders give two smaller spikes. Four cylinders give a much smoother torque with low peaks."></svg></div>
+<figcaption><b>Figure 3.</b> Torque over one four-stroke cycle (illustrative model) for engines with equal mean torque. More cylinders mean lower peaks and less vibration. A rotary engine behaves like three cylinders per rotor, and a gas turbine has steady combustion and pure rotation.</figcaption>
+</figure>
+
+<p>Torque from a piston engine is quoted as an average, but it swings widely through the cycle: a peak in the power stroke, and low or negative values while the piston draws in, compresses and expels gas. More cylinders smooth this out. Vibration matters greatly for UAVs, because it is the enemy of electronics and of stabilised electro-optic payloads, and much of their poor reliability traces to it.</p>
+<h3>Rotary (Wankel)</h3>
+<p>The <b>rotary engine</b> removes reciprocating motion. A three-sided rotor turns inside a two-lobed housing whose shape is an <b>epitrochoid</b>, with its three apexes always touching the wall. Each face runs a full intake–compression–power–exhaust cycle once per rotor revolution. One rotor is therefore like a three-cylinder engine, with three power pulses per revolution and very low vibration. An internal gear on the rotor runs around a fixed pinion. Sealing is the weak point. Side seals act like piston rings, and apex seals are sliding vanes held out by centrifugal force (sometimes helped by springs). With modern materials the seals are less of a problem, and the engines are very reliable. Pioneer and Skyeye (Chapter 2) both offered rotary engines.</p>
+
+<h2 id="c6-turbine">Gas turbines</h2>
+<p class="sub">The most reliable and smoothest engines, but thirsty and hard to shrink.</p>
+<p>Gas turbines are the most reliable engines and vibrate least, thanks to continuous burning and pure rotation. The core has five parts: <b>inlet</b>, <b>compressor</b>, <b>burner</b>, <b>turbine</b> and <b>nozzle</b>. The compressor is either centrifugal (cheap, but with a large frontal area) or axial (many small blades, more expensive, and now universal). Compressed air is mixed with fuel and burned in the combustion chamber. The hot gas drives the turbine, which turns the compressor. Energy spent on the compressor is not available for thrust. The remainder leaves through a nozzle, or a geared turbine drives a propeller or rotor.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-turbine-fig" viewBox="0 0 680 300" role="img" aria-label="Gas turbine core: inlet, compressor, burner, turbine and nozzle in a line, with the turbine shaft driving the compressor. In a turbojet the nozzle makes all the thrust. In a turbofan the turbine also drives a fan whose bypass air flows around the core. In a turboprop or turboshaft the turbine drives a gearbox that turns a propeller or rotor."></svg></div>
+<figcaption><b>Figure 4.</b> One core, three ways to use it. A turbojet makes all its thrust from the nozzle. A turbofan drives a fan whose bypass air flows around the core (bypass ratio = fan flow ÷ core flow). A turboprop or turboshaft gears the turbine down to a propeller or rotor. Examples are Global Hawk’s 34 kN F137 turbofan, Reaper’s 671 kW TPE331 turboprop and X-48’s three 230 N JetCat turbojets.</figcaption>
+</figure>
+
+<p>Gas turbines are efficient at high altitude and burn the jet fuel available on battlefields and ships without modification. Fast deep penetrators use them for compact thrust, and VTOL aircraft for their reliability. Their drawbacks are high fuel consumption and aerodynamic scale effects that make them hard to miniaturise. There are three UAV variants:</p>
+<ul>
+<li><b>Turbojet</b>: core only, with all thrust from the nozzle. Boeing’s experimental X-48 (6.4 m span, 227 kg) used three JetCat P200s of 230 N each.</li>
+<li><b>Turbofan</b>: a ducted fan driven by the core, with most of the air bypassing it. Global Hawk (40 m, 14,628 kg) uses one Rolls-Royce F137-RR-100 of 34 kN.</li>
+<li><b>Turboprop</b>: the turbine drives a propeller through a gearbox. Reaper (20 m, 4,760 kg) uses a Honeywell TPE331-10 of 671 kW. The same principle driving a rotor is a turboshaft.</li>
+</ul>
+
+<h2 id="c6-electric">Electric motors</h2>
+<p class="sub">Efficient, quiet and nearly unique to UAVs at these scales.</p>
+<p>An electric motor converts electrical energy into shaft power, and a propeller converts that into thrust power. Electric motors are far more efficient than piston engines or gas turbines. They have become attractive at both ends of the UAV world: micro- and mini-UAVs, and long-endurance, high-altitude loiterers. Electric model aircraft are old. Claims date one to 1909, though that is disputed, and others put the first in 1957. Examples:</p>
+<ul>
+<li><b>Raven</b> (1.37 m span, 1.9 kg) uses one battery-powered Aveox brushless motor of 400 W.</li>
+<li>The <b>DJI Phantom 4</b> (350 mm diagonal, 1.24 kg) has four battery-powered motors and a 5,200 mAh pack.</li>
+<li>NASA and AeroVironment’s <b>Pathfinder, Pathfinder-Plus and Helios</b> series, early 2000s, used many small solar-powered electric motors along a huge flying wing, with fuel cells added later.</li>
+</ul>
+<p>Motors are DC or AC. DC suits low voltages and high starting torque, and UAVs use two DC types. <b>Brushed</b> (“canned”) motors are simple. <b>Brushless</b> motors are lighter and more efficient and have nothing to wear out except bearings. Input power is P = VI (volts × amps). Torque is proportional to the current above the no-load current, J = K<sub>t</sub>(I − I<sub>n</sub>), where the torque constant K<sub>t</sub> comes from the manufacturer. Electric motors give roughly the same torque at any speed, so they are often run fast and geared down to a large, slow propeller, which is lighter for the same output. Most run at 50–100% of rated load, with peak efficiency near 75% of rated load. On average about a quarter of the electrical energy is lost as heat.</p>
+
+<h2 id="c6-energy">Batteries, solar cells and fuel cells</h2>
+<p class="sub">An electric UAV’s “fuel tank,” and how to stay up overnight.</p>
+<h3>Batteries</h3>
+<p>Battery capacity limits an electric aircraft’s endurance exactly as fuel load limits a combustion-engined one. Four figures characterise a battery:</p>
+<ul>
+<li><b>Capacity</b>: the charge it can deliver, in ampere-hours (Ah) or mAh.</li>
+<li><b>Energy density</b>: stored energy per unit weight.</li>
+<li><b>Power density</b>: maximum power per unit weight.</li>
+<li><b>C rate</b>: charge or discharge rate relative to capacity. At 1C the full capacity flows in one hour; at 0.1C it takes ten hours.</li>
+</ul>
+<div class="scroll"><table class="cmp">
+<thead><tr><th>Chemistry</th><th>Book’s figure</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Nickel–cadmium (NiCd)</td><td>about 150 W/kg</td><td>Long life and high discharge rate, but toxic cadmium and a “memory” effect after repeated partial discharges</td></tr>
+<tr><td>Nickel–metal hydride (NiMH)</td><td>250–1,000 W/kg</td><td>Up to 40% more energy than NiCd and environmentally friendlier, so it has been replacing NiCd</td></tr>
+<tr><td>Lithium-ion (Li-ion)</td><td>300–900 kJ/kg (about 85–250 Wh/kg)</td><td>Graphite anode, LiCoO₂, LiMn₂O₄ or LiFePO₄ cathode, and lithium salt in an organic solvent. Driven by ground-vehicle demand</td></tr>
+<tr><td>Lithium-polymer (Li-poly)</td><td>360–950 kJ/kg (about 100–265 Wh/kg)</td><td>A solid polymer electrolyte replaces the soaked separator, allowing thin and freely shaped cells</td></tr>
+</tbody>
+</table></div>
+<p>The book’s table mixes power-like units (W/kg) for the nickel chemistries with energy units (kJ/kg) for the lithium ones, so the rows are not directly comparable. The Wh/kg conversions are added here. All rechargeable batteries lose capacity after enough cycles, and most benefit from an occasional full discharge. A long-endurance UAS may need to schedule one.</p>
+<h3>Solar cells</h3>
+<p>A solar cell is a semiconductor junction, typically a silicon <b>PIN diode</b>: P-doped, intrinsic and N-doped layers. A photon with enough energy lifts an electron across the <b>band gap</b> from the valence band to the conduction band, leaving a positive <b>hole</b>. The junction’s built-in potential pushes electrons to one contact and holes to the other, so current flows through a load. Photons below the gap energy only heat the crystal, and any energy above the gap is also lost as heat. Silicon works from roughly 350–400 nm, below which the material becomes opaque, to a cutoff near 1,100 nm, with a roll-off from about 1,000 nm.</p>
+<p>About 1,400 W/m² of sunlight reaches the top of the atmosphere and about 1,000 W/m² reaches sea level at midday on a clear day. The atmosphere mostly absorbs wavelengths silicon cannot use anyway, so the authors offer a rule of thumb: <b>1 kW/m² maximum on a panel at any altitude</b>, provided the panel is above any cloud. High-altitude UAVs fly above the weather, so they get it far more reliably. Practical cell efficiencies are about 20–43%. The limit is set by reflection, unabsorbed photons, internal resistance, recombination and fundamental quantum limits. Stacked multi-junction cells raise it. Lighter, more flexible, less efficient cells may still win if they conform better to a wing.</p>
+<h3>Fuel cells</h3>
+<p>A fuel cell converts fuel straight to electricity, with no combustion, crankshaft or generator, and almost no moving parts. In a hydrogen cell, a catalyst at the anode splits hydrogen into protons and electrons. The electrolyte passes the protons to the cathode, the electrons flow through the external load, and at the cathode electrons, protons and oxygen combine into water. Some electrolytes need temperatures up to 1,000 °C. For UAVs, solid polymers or potassium hydroxide held in a matrix are more attractive. Carbon monoxide or dioxide can “poison” a cell, so a closed loop of pure, recycled water is simplest.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-solar" viewBox="0 0 680 290" role="img" aria-label="Day and night energy loop for a solar and fuel-cell UAV. By day, sunlight at about 1 kilowatt per square metre falls on solar cells, which power the motors and an electrolyser. The electrolyser splits stored water into hydrogen and oxygen, which are stored. At night, a fuel cell recombines hydrogen and oxygen to power the motors, and the water it produces returns to the water tank."></svg></div>
+<figcaption><b>Figure 5.</b> The closed energy loop that could keep a solar UAV aloft indefinitely. By day, the solar array flies the aircraft and also electrolyses water. At night, a fuel cell turns the stored hydrogen and oxygen back into power and water. The array must be sized for both jobs.</figcaption>
+</figure>
+
+<p>A fuel cell cannot be recharged like a battery, but its water can be electrolysed back into hydrogen and oxygen. That makes it a natural partner for solar power on an aircraft that must fly through the night. If the solar array is large enough to fly the aircraft and electrolyse enough water each day, the cycle can in principle run indefinitely. The trade against batteries is cost (fuel cells are probably dearer at present) and total weight and volume. For the fuel cell, that includes the cell, the gas and water storage, and the electrolyser, which runs efficiently at 9–12 V and need not be heavy. Both technologies are improving quickly because of ground vehicles. The trade should be redone with current, or carefully predicted, technology for each programme.</p>
+
+<h2 id="c6-propeller">Power, thrust and the propeller</h2>
+<p class="sub">Thrust = efficiency × power ÷ speed, and efficiency peaks at one speed.</p>
+<p>A piston engine or motor delivers shaft power. The propeller cannot convert all of it into thrust power, because some is lost to the blades’ own drag. <b>Propeller efficiency</b> is output thrust power over input shaft power, η<sub>P</sub> = TV/P, so in level flight</p>
+<div class="eq"><math display="block"><mi>T</mi><mo>=</mo><mfrac><mrow><msub><mi>η</mi><mi>P</mi></msub><mspace width="0.1em"/><mi>P</mi></mrow><mi>V</mi></mfrac></math></div>
+<div class="note"><b>Example 6.1.</b> A UAV cruises at 74 m/s with 1,100 N of propeller thrust and η<sub>P</sub> = 0.81. The engine must deliver P = TV/η<sub>P</sub> = 1,100 × 74 / 0.81 ≈ 100.5 kW.</div>
+<p>Each blade section moves through the air at the vector sum of the aircraft’s forward speed V<sub>n</sub> and its own rotational speed V<sub>t</sub> = ωr, so V<sub>p</sub> = √(V<sub>n</sub>² + V<sub>t</sub>²). V<sub>t</sub> is zero at the hub and largest at the tip. Local lift rises from root to tip, and the sum of the local lifts is the thrust. To keep a sensible angle of attack all along the blade, the blade must be <b>twisted</b>, typically through 40–50°. It is steeply pitched near the hub, where the air comes mostly from ahead, and flatter at the tip. The hub makes almost no lift, so a spinner fairs it over.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c6-prop" viewBox="0 0 680 290" role="img" aria-label="Left: velocity triangles at three stations along a propeller blade, near the hub, at mid-blade and near the tip. Forward speed is the same at each, but rotational speed grows with radius, so the resultant arrives at a shallower angle toward the tip and the blade section must be twisted flatter. Right: propeller efficiency of a fixed-pitch propeller against airspeed, rising to a single peak and then falling; cruise speed should be chosen near the peak."></svg></div>
+<figcaption><b>Figure 6.</b> Left: why a propeller is twisted. The flow angle (accent) flattens from hub to tip as rotational speed grows. Right: a fixed-pitch propeller is efficient at only one speed (illustrative curve, with peaks typically 50–80%). The book recommends choosing the cruise speed where efficiency is highest.</figcaption>
+</figure>
+
+<p>A <b>fixed-pitch</b> propeller reaches its best efficiency at only one airspeed. Typical peaks are 50–80%, and cruise speed should be chosen there. A variable-pitch propeller lets a piston engine’s RPM be matched to the propeller over a wider range. Gas turbines must run fast for their own efficiency and are geared down. Propellers must also be <b>balanced</b>, statically at the factory and dynamically in place. Dynamic balancing runs the whole engine and propeller at full power with accelerometers and an optical tachometer, finds the angle of the imbalance, and adds small masses until vibration is acceptable, below about 2 mm/s for example.</p>
+<p>Power and thrust both fall with altitude, because the air thins. An empirical rule, valid for many air-breathing engines, is P<sub>alt</sub> = P<sub>0</sub>(ρ/ρ<sub>0</sub>)<sup>k</sup>, and likewise for thrust. k lies between 0.8 and 1.2, and 1 is a reasonable first guess. Modern engines hold power better at altitude than older ones. An <b>electric motor’s</b> power does not depend on air density, but its propeller’s thrust still falls with altitude, just as for other engines.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>All thrust and lift come from momentum change: F = (dm/dt)(v<sub>out</sub> − v<sub>in</sub>). Induced power for a given lift falls with the square of span or diameter.</li>
+<li>Hover: P = L<sup>3/2</sup>/√(2ρA) and L/P = 2/v<sub>e</sub>. Large, slow airflow (rotors) is most efficient. Fans, jets and rockets are progressively worse.</li>
+<li>Rotors are poor at fast forward flight, while VTOL buys mobility, small-site and shipboard operation at the cost of complexity and control difficulty.</li>
+<li>Four-strokes are efficient but vibrate. Two-strokes are simple but thirsty and run poorly at low load. Rotary engines are smooth. Gas turbines are the most reliable and smoothest, but thirsty and hard to miniaturise.</li>
+<li>Electric motors are the most efficient (best near 75% load) and dominate small UAVs. Batteries are the fuel tank. Solar cells give at most about 1 kW/m² at 20–43% efficiency.</li>
+<li>Solar power with fuel-cell storage (electrolyse water by day, recombine it by night) can in principle sustain flight indefinitely.</li>
+<li>T = η<sub>P</sub>P/V. Propellers are twisted 40–50° and are efficient at only one speed if fixed-pitch. Power and thrust scale roughly with (ρ/ρ<sub>0</sub>)<sup>k</sup>, k ≈ 1.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../air-vehicle-structures/">Chapter 7: Air vehicle structures</a>: structural members, flight and dynamic loads, composites, and the basic calculations that keep a UAV in one piece.</p>
+<footer class="chapter-source">A standalone summary of Chapter 6 of <i>Introduction to UAV Systems</i> by Paul Gerin Fahlstrom, Thomas James Gleason and Mohammad H. Sadraey (Wiley, Aerospace Series, 5th edition, 2022), printed pages 109–134, written in new words with redrawn diagrams. Figure 2 is interactive and uses ideal momentum theory. Its presets other than the Phantom 4 mass are illustrative. The category bands in Figure 2, the torque model in Figure 3 and the efficiency curve in Figure 6 are illustrative. The battery table reports the book’s mixed units as given, with added Wh/kg conversions.</footer>

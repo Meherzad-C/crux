@@ -1,0 +1,192 @@
+<header class="reading-title">
+<p class="kick">Part II · The Air Vehicle · Chapter 3 of 20</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 3</span>Aerodynamics</h1>
+<p class="lead">A wing exists to make lift, but it cannot do so without also making drag and a nose-down pitching moment. This chapter builds the vocabulary for that bargain: the lift and drag equations, the airfoil, pressure distribution, downwash and induced drag, the boundary layer, and the drag polar. It ends with the result that runs through UAV design: maximum lift-to-drag ratio depends only on zero-lift drag and on how slender and efficient the wing is.</p>
+<p class="meta">About 18 minutes to read · 6 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-forces" viewBox="0 0 680 300" role="img" aria-label="Two panels. Left: an air vehicle in level flight with thrust forward, drag backward, lift up and weight down. Right: an airfoil at angle of attack alpha to the oncoming relative wind. The total aerodynamic force F acts at the aerodynamic center near the quarter chord. Lift is its component perpendicular to the relative wind, drag its component parallel to it, and a pitching moment M acts nose down."></svg></div>
+<figcaption><b>Figure 1.</b> Left: the four forces in level flight. Right: what the wing actually produces. Lift and drag are defined relative to the oncoming air, not to the aircraft. Lift is perpendicular to the relative wind and drag is parallel to it. Both act at the aerodynamic centre near the quarter chord, together with a nose-down moment.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c3-forces-sec">Lift, drag and moment</a>
+<a href="#c3-mach">Mach number</a>
+<a href="#c3-airfoil">The airfoil</a>
+<a href="#c3-pressure">Pressure and downwash</a>
+<a href="#c3-polar">The drag polar</a>
+<a href="#c3-induced">The real wing and induced drag</a>
+<a href="#c3-bl">The boundary layer</a>
+<a href="#c3-total">Friction and total drag</a>
+<a href="#c3-flapping">Flapping wings</a>
+<a href="#c3-efficiency">Aerodynamic efficiency</a>
+</nav>
+
+<p>Part II of the book turns to the air vehicle, the subsystem at the heart of any UAS. It starts with aerodynamics, the study of how air behaves when an object moves through it. Then come performance (Chapter 4), stability and control (Chapter 5), propulsion (Chapter 6) and structures (Chapter 7). The authors keep the mathematics to the simplest forms that still explain the system tradeoffs. Most equations are given without proof, and this summary does the same.</p>
+
+<h2 id="c3-forces-sec">Lift, drag and pitching moment</h2>
+<p class="sub">Two forces and a moment, from one pressure field.</p>
+<p>Four forces act on an aircraft in level flight: <b>thrust</b> from the propulsion system, <b>drag</b> resisting motion, <b>lift</b> holding it up, and <b>weight</b>. Every component exposed to the airflow affects the aerodynamics: wing, tail, fuselage, engine cowling, landing gear and an external payload such as a camera turret. The three main aerodynamic components are the wing, the tail and the fuselage.</p>
+<p>The wing and tail are <b>lifting surfaces</b>: mostly fixed, and they produce lift because the pressure underneath is higher than on top. <b>Control surfaces</b> (ailerons, elevator, rudder) are hinged parts that move to change those forces. A lifting surface always delivers two unwanted by-products along with lift: drag and a nose-down pitching moment. The designer wants as much lift and as little of the other two as possible. The fuselage contributes a little lift and a great deal of drag.</p>
+<p>Lift and drag depend on the configuration, the angle of attack α (the angle between the wing and the oncoming air), geometry, airspeed, air density, viscosity and Reynolds number (defined below). Most of these dependencies are packed into two dimensionless coefficients:</p>
+<div class="eq"><math display="block"><mi>L</mi><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>ρ</mi><msup><mi>V</mi><mn>2</mn></msup><mi>S</mi><msub><mi>C</mi><mi>L</mi></msub><mspace width="2em"/><mi>D</mi><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>ρ</mi><msup><mi>V</mi><mn>2</mn></msup><mi>S</mi><msub><mi>C</mi><mi>D</mi></msub></math></div>
+<p>Here ρ is air density (kg/m³), V is airspeed (m/s), S is the wing planform area (m²), and C<sub>L</sub> and C<sub>D</sub> are the lift and drag coefficients. The group ½ρV² is the <b>dynamic pressure</b> q. Lift grows with the square of speed and in proportion to density and wing area, and drag does the same. For a fixed weight, a UAV flying in thin air at high altitude must fly faster or at a higher C<sub>L</sub>. Chapter 4 turns that observation into performance numbers.</p>
+<p><b>Lift</b> is always the component of the aerodynamic force perpendicular to the relative wind, and <b>drag</b> the component parallel to it. The resultant really acts at the <b>centre of pressure</b>, which moves as α changes. That is awkward for analysis, so engineers move the force to the <b>aerodynamic centre</b> (ac), near the quarter chord (25% of the way back from the leading edge). The price of moving the force is a <b>pitching moment</b>. The aerodynamic centre is useful because the moment about it hardly changes with angle of attack. Chapter 5 uses this moment for stability.</p>
+
+<h2 id="c3-mach">Mach number and flight regimes</h2>
+<p class="sub">Most UAVs live well below the speed of sound.</p>
+<p>The <b>Mach number</b> M = V/a compares airspeed with the speed of sound a, about 340 m/s at sea level in standard conditions. Four regimes follow:</p>
+<ul>
+<li><b>Subsonic</b>, M &lt; 1. Nearly all UAVs in this book fly here.</li>
+<li><b>Transonic</b>, roughly 0.8 &lt; M &lt; 1.2. Flow speeding up over the wing, tail or fuselage can become locally supersonic, even though the aircraft is not.</li>
+<li><b>Supersonic</b>, M &gt; 1 everywhere. Shock waves (normal, oblique or bow) abruptly adjust pressure and temperature.</li>
+<li><b>Hypersonic</b>, M &gt; 5. The shock sits very close to the surface and the layer behind it gets hot enough to dissociate or even ionise the air.</li>
+</ul>
+<p>Below about M = 0.3 the air can be treated as <b>incompressible</b> (constant density), which simplifies much of what follows.</p>
+
+<h2 id="c3-airfoil">The airfoil</h2>
+<p class="sub">The two-dimensional section that sets a wing’s character.</p>
+<p>Slice a wing parallel to the aircraft’s plane of symmetry and the cross-section is an <b>airfoil</b>. A subsonic airfoil has a rounded leading edge and a sharp trailing edge, with the thickest part toward the front. The straight line from leading to trailing edge is the <b>chord</b> c. The curve halfway between the upper and lower surfaces is the <b>mean camber line</b>. If the camber line is straight the airfoil is <b>symmetric</b>. Otherwise it is <b>cambered</b>, almost always positively (bulging upward). Camber and the <b>thickness-to-chord ratio</b> are its two most important parameters.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-airfoil-fig" viewBox="0 0 680 250" role="img" aria-label="The NACA 23021 airfoil drawn from its defining equations, 21 percent thick, with its chord line, mean camber line, maximum thickness and maximum camber marked, plus the leading edge, trailing edge and quarter-chord aerodynamic center."></svg></div>
+<figcaption><b>Figure 2.</b> The NACA 23021, the book’s example airfoil, computed from the standard NACA five-digit equations. Its maximum thickness is 21% of chord. Its camber is small and concentrated near the front, so the camber line (accent, dashed) hugs the chord.</figcaption>
+</figure>
+
+<p>Each airfoil has its own curves of lift, drag and moment coefficient against angle of attack and Reynolds number, measured in wind tunnels. Two-dimensional coefficients use lower-case subscripts: c<sub>l</sub>, c<sub>d</sub>, c<sub>m</sub>. The test wing spans the tunnel from wall to wall so that no air can flow around its tips. Such an <b>infinite-span wing</b> gives a true two-dimensional pressure pattern. Real wings are finite, often tapered and twisted, so the two-dimensional data are a starting point to be corrected.</p>
+<p>NACA, the National Advisory Committee for Aeronautics that preceded NASA, catalogued airfoils by four- and five-digit codes, which remain among the most widely used families. The book reproduces NASA’s summary data for the NACA 23021. Its lift coefficient rises linearly with angle of attack to a stall at around 15–20°, data are given for Reynolds numbers of 3.0 and 8.9 million, and its quarter-chord moment curves nearly coincide. Two real UAV airfoils show the range of choices:</p>
+<ul>
+<li><b>Global Hawk</b> uses the NASA LRN 1015, 15.2% thick at 40% chord with 4.9% camber at 44% chord. It is a high-lift, low-Reynolds-number section for flight in very thin air.</li>
+<li><b>Predator’s</b> airfoil is proprietary but estimated at 10% thickness at 26.6% chord and 3.4% camber at 45.1% chord.</li>
+</ul>
+<p>Computational fluid dynamics (CFD) codes based on the Navier–Stokes equations, vortex-lattice methods and thin-airfoil theory can calculate all of this. The authors consider them expensive and slow for early wing design. Tabulated airfoil data and simple formulas come first.</p>
+
+<h2 id="c3-pressure">Pressure distribution and downwash</h2>
+<p class="sub">Lower pressure on top, higher underneath, and the air leaks round the tips.</p>
+<p>Lift comes from the difference in static pressure between the lower and upper surfaces. On a positively cambered airfoil at positive α, air speeds up over the top, so its pressure falls below ambient. It slows underneath, so its pressure rises. Raising α widens the difference. For small angles (under about 5°), the section lift coefficient is the integral of that difference along the chord:</p>
+<div class="eq"><math display="block"><msub><mi>c</mi><mi>l</mi></msub><mo>=</mo><mfrac><mn>1</mn><mi>c</mi></mfrac><msubsup><mo>∫</mo><mn>0</mn><mi>c</mi></msubsup><mo>(</mo><msub><mi>C</mi><mrow><mi>p</mi><mi>l</mi></mrow></msub><mo>−</mo><msub><mi>C</mi><mrow><mi>p</mi><mi>u</mi></mrow></msub><mo>)</mo><mspace width="0.2em"/><mi>d</mi><mi>x</mi></math></div>
+<p>C<sub>pl</sub> and C<sub>pu</sub> are the pressure coefficients on the lower and upper surfaces. Below the stall, lift rises roughly linearly with angle of attack. UAVs normally fly well below the stall angle, which is about 15°.</p>
+<p>On a finite wing the high-pressure air underneath can escape around the tips to the low-pressure region on top. It curls into a <b>tip vortex</b>, and the swirl pushes air down across the wing: <b>downwash</b>. Downwash is strongest near the tips and weaker toward the centre, unless the lift is distributed elliptically along the span, in which case it is uniform. Downwash turns out to be the source of induced drag, the subject after the drag polar.</p>
+
+<h2 id="c3-polar">The drag polar</h2>
+<p class="sub">One parabola that summarises an aircraft’s aerodynamics.</p>
+<p>The <b>drag polar</b>, a term Gustave Eiffel introduced, plots C<sub>L</sub> against C<sub>D</sub> for the whole aircraft. To a good approximation it is a parabola:</p>
+<div class="eq"><math display="block"><msub><mi>C</mi><mi>D</mi></msub><mo>=</mo><msub><mi>C</mi><mrow><mi>D</mi><mi>o</mi></mrow></msub><mo>+</mo><mi>K</mi><msubsup><mi>C</mi><mi>L</mi><mn>2</mn></msubsup><mspace width="2em"/><mi>K</mi><mo>=</mo><mfrac><mn>1</mn><mrow><mi>π</mi><mspace width="0.1em"/><mi>e</mi><mspace width="0.1em"/><mi>A</mi><mi>R</mi></mrow></mfrac></math></div>
+<p>The first term, the <b>zero-lift drag coefficient</b> C<sub>Do</sub>, is the drag that would exist even with no lift. It comes mostly from skin friction and from pressure drag caused by flow separation. The second term, K·C<sub>L</sub><sup>2</sup>, is the <b>induced drag</b>, the cost of making lift. K is the <b>induced drag factor</b>. It depends on the <b>aspect ratio</b> AR, the span divided by the mean chord or equivalently b²/S, and on the <b>Oswald span efficiency</b> e, a number below 1 that measures how close the wing comes to the ideal lift distribution.</p>
+<p>A straight line from the origin tangent to the polar touches it at the point of <b>maximum lift-to-drag ratio</b>, the most lift per unit of drag the aircraft can produce. Chapter 4 shows that the reciprocal of this ratio is the tangent of the best power-off glide angle. The interactive below lets you change the parameters and watch the tangent point move.</p>
+
+<figure class="plate">
+<div class="ctl">
+<label>Zero-lift drag C<sub>Do</sub> <input type="range" id="c3-cdo" min="0.012" max="0.06" step="0.001" value="0.021"> <output id="c3-cdo-out" for="c3-cdo"></output></label>
+<label>Aspect ratio AR <input type="range" id="c3-ar" min="3" max="30" step="0.1" value="10"> <output id="c3-ar-out" for="c3-ar"></output></label>
+<label>Span efficiency e <input type="range" id="c3-e" min="0.6" max="0.95" step="0.001" value="0.796"> <output id="c3-e-out" for="c3-e"></output></label>
+<div class="grp-b" role="group" aria-label="Presets">
+<button class="btn" type="button" data-p="ex">Example 3.1</button>
+<button class="btn" type="button" data-p="raven">Raven wing, AR 3.7</button>
+<button class="btn" type="button" data-p="gh">Global Hawk wing, AR 25</button>
+</div>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-polar-fig" viewBox="0 0 680 330" role="img" aria-label="Drag polar: lift coefficient from 0 to 1.6 on the vertical axis against drag coefficient on the horizontal axis. A parabola starts at the zero-lift drag coefficient. A tangent line from the origin touches it at the point of maximum lift-to-drag ratio. A faint reference polar for a low aspect ratio wing is drawn for comparison."></svg></div>
+<div class="stats" aria-live="polite">
+<div><b id="c3-k">–</b>induced drag factor K</div>
+<div><b id="c3-ld">–</b>(L/D)<sub>max</sub></div>
+<div><b id="c3-cl">–</b>C<sub>L</sub> at (L/D)<sub>max</sub></div>
+<div><b id="c3-eta">–</b>η<sub>E,max</sub></div>
+</div>
+<p class="log" id="c3-polar-log" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> The drag polar, C<sub>D</sub> = C<sub>Do</sub> + K·C<sub>L</sub><sup>2</sup>. The tangent from the origin (accent) touches the curve where L/D is greatest. It starts at the book’s Example 3.1 (C<sub>Do</sub> = 0.021, K = 0.04). Raise the aspect ratio and the parabola narrows, so the tangent steepens. Raise C<sub>Do</sub> and the whole curve slides right. The grey curve is a fixed reference, a stubby AR 3 wing with the same C<sub>Do</sub>.</figcaption>
+</figure>
+
+<h2 id="c3-induced">The real wing and induced drag</h2>
+<p class="sub">Why endurance aircraft have long, thin wings.</p>
+<p>A real aircraft has a wing with a <b>planform</b> (its shape seen from above), usually with twist, sweep and <b>dihedral</b> (the upward tilt seen from the front), plus a fuselage and tail. A full analysis combines all of them. As a crude estimate, given without proof, the finite wing’s lift coefficient is the airfoil’s value reduced by the aspect ratio:</p>
+<div class="eq"><math display="block"><msub><mi>C</mi><mi>L</mi></msub><mo>≈</mo><mfrac><msub><mi>c</mi><mi>l</mi></msub><mrow><mn>1</mn><mo>+</mo><mn>2</mn><mo>/</mo><mi>A</mi><mi>R</mi></mrow></mfrac></math></div>
+<p>A wing of AR 6 delivers only three-quarters of its airfoil’s lift coefficient at the same angle, while one of AR 25 delivers over 90%. From here on, upper-case subscripts refer to the whole three-dimensional wing or aircraft.</p>
+<p>Induced drag is the element of wing drag that cannot be separated from lift, and it dominates at high angles of attack. Its origin is downwash. The wing pushes air downward at velocity w, so the air it actually meets arrives tilted down by a small angle ε = tan<sup>−1</sup>(w/V). The wing “sees” a smaller angle of attack than its geometry suggests. Its force is perpendicular to this effective relative wind, so it leans backward. Measured against the true flight direction, part of that force points rearward, and that part is induced drag.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-induced-fig" viewBox="0 0 680 300" role="img" aria-label="Induced drag geometry. Left: a front view of a wing with higher pressure below and lower pressure above, air curling round the tips into vortices and downwash arrows on the wing. Right: the free-stream velocity V combines with downwash w to give an effective relative wind tilted down by the angle epsilon. The resultant force is perpendicular to the effective wind, so it tilts back by epsilon. Its component perpendicular to V is lift; its component along V is induced drag."></svg></div>
+<figcaption><b>Figure 4.</b> Left: pressure leaks round the wingtips as vortices, driving downwash across the wing. Right: downwash w tilts the effective relative wind by ε, so the wing’s force tilts back by the same angle. The backward component (accent) is induced drag, the price paid for lift.</figcaption>
+</figure>
+
+<p>The lowest induced drag comes from an elliptical lift distribution along the span, which gives constant downwash. Ludwig Prandtl and others assumed an elliptical planform would produce it. Later research has not confirmed that. For that ideal case, the induced drag coefficient is</p>
+<div class="eq"><math display="block"><msub><mi>C</mi><mrow><mi>D</mi><mi>i</mi></mrow></msub><mo>=</mo><mfrac><msubsup><mi>C</mi><mi>L</mi><mn>2</mn></msubsup><mrow><mi>π</mi><mspace width="0.1em"/><mi>A</mi><mi>R</mi></mrow></mfrac></math></div>
+<p>(real wings add the efficiency factor e in the denominator, as in K above). This one equation explains UAV wing shapes. Short, stubby wings have high induced drag, which costs range and endurance. Aircraft that must stay aloft for a long time, or that have little power to spare, have long, slender, high-aspect-ratio wings. Most electric UAVs fall in this group. Predator’s wing has an aspect ratio of about 22.5 and Global Hawk’s about 25. The hand-thrown Raven, built for portability and robustness, has 3.7.</p>
+
+<h2 id="c3-bl">The boundary layer</h2>
+<p class="sub">A thin layer of slowed air that decides friction drag and separation.</p>
+<p>Air in contact with a surface sticks to it and has zero velocity relative to it. Each layer above slides over the one below, a little faster, until at a height δ the flow reaches free-stream speed. That thin region is the <b>boundary layer</b> (BL). Starting at the leading edge, a subsonic boundary layer usually has three regions:</p>
+<ol>
+<li><b>Laminar</b>: smooth layers slipping over each other, with well-defined shear.</li>
+<li><b>Transition</b>: the orderly flow starts to break down.</li>
+<li><b>Turbulent</b>: random mixing and eddies, with a thicker layer.</li>
+</ol>
+<p>Both laminar shear and turbulent eddies create drag, by different mechanisms. The shear stress on the surface is <b>skin friction</b>. Which regime prevails depends on speed, surface roughness, density and viscosity. In 1883 Osborne Reynolds combined all except roughness into one number:</p>
+<div class="eq"><math display="block"><mi>R</mi><mo>=</mo><mfrac><mrow><mi>ρ</mi><mi>V</mi><mi>l</mi></mrow><mi>μ</mi></mfrac></math></div>
+<p>μ is the air’s viscosity and l a characteristic length, normally the wing chord. As an illustrative calculation (not from the book), a Raven-sized wing with a 0.38 m chord at 10 m/s at sea level (ρ = 1.225 kg/m³, μ ≈ 1.79 × 10<sup>−5</sup> kg/m·s) has R ≈ 2.6 × 10<sup>5</sup>. That is close to the book’s typical value for small UAVs.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-bl-fig" viewBox="0 0 680 344" role="img" aria-label="Top: a boundary layer growing along a flat plate, thin and laminar near the leading edge, then transition, then thicker and turbulent, with velocity profiles that are zero at the wall and reach free-stream speed at the edge. Bottom: typical Reynolds numbers on a logarithmic scale: gliding butterfly 7,000; mini-UAV quadcopter 50,000; seagull 100,000; small UAV 400,000; large subsonic UAV 5,000,000. A marker at about 75,000 shows where laminar separation becomes a concern."></svg></div>
+<figcaption><b>Figure 5.</b> Top: a boundary layer thickening from laminar to turbulent along a surface. Each profile starts at zero speed on the wall. Bottom: the book’s typical Reynolds numbers. Small UAVs fly at bird and insect values, near the roughly 75,000 at which laminar separation bubbles appear (accent).</figcaption>
+</figure>
+
+<p>Laminar flow normally gives less friction and is preferred. Bernoulli’s equation explains what can go wrong. In incompressible, frictionless flow, static pressure plus dynamic pressure is constant along a streamline:</p>
+<div class="eq"><math display="block"><msub><mi>P</mi><mn>1</mn></msub><mo>+</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>ρ</mi><msubsup><mi>V</mi><mn>1</mn><mn>2</mn></msubsup><mo>=</mo><msub><mi>P</mi><mn>2</mn></msub><mo>+</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>ρ</mi><msubsup><mi>V</mi><mn>2</mn></msubsup></math></div>
+<p>Think of the flow over the front of an airfoil as flow through a narrowing duct. Mass conservation makes it speed up, so pressure falls. This <b>favourable pressure gradient</b> helps push the boundary layer along. Past the point of maximum thickness the flow slows and pressure rises again. If the rise is steep, this <b>adverse gradient</b> can stop the slow air near the wall and even reverse it. The boundary layer then <b>separates</b>, leaving a turbulent wake and adding pressure drag (the book calls it vortex drag).</p>
+<p>Small, slow aircraft with low Reynolds numbers face a special hazard, <b>laminar separation</b>. The laminar layer separates and then reattaches, enclosing a <b>bubble</b> of recirculating air. The bubble moves with angle of attack, speed and surface roughness, can grow, and can burst without warning. That disrupts the pressure distribution and can cause violent, even uncontrollable motion. Large, fast aircraft escape it because their boundary layers are mostly turbulent. The problem appears around R ≈ 75,000, so it is a real concern for model-size aircraft and very small UAVs. Control surfaces such as elevators and ailerons are especially susceptible. There are two fixes: airfoils designed to keep laminar flow stable, or small <b>turbulators</b> that trip the boundary layer into turbulence on purpose.</p>
+
+<h2 id="c3-total">Friction drag and total drag</h2>
+<p class="sub">Zero-lift drag is a sum over every part in the airflow.</p>
+<p>Every part exposed to the airflow adds zero-lift drag: wing, tails, fuselage, landing gear, nacelles, struts, external payloads, even antennas and pitot tubes. C<sub>Do</sub> for the aircraft is the sum of the components’ contributions, each referred to the wing area:</p>
+<div class="eq"><math display="block"><msub><mi>C</mi><mrow><mi>D</mi><mi>o</mi></mrow></msub><mo>=</mo><msub><mi>C</mi><mrow><mi>D</mi><mi>o</mi><mi>f</mi></mrow></msub><mo>+</mo><msub><mi>C</mi><mrow><mi>D</mi><mi>o</mi><mi>w</mi></mrow></msub><mo>+</mo><msub><mi>C</mi><mrow><mi>D</mi><mi>o</mi><mi>h</mi><mi>t</mi></mrow></msub><mo>+</mo><msub><mi>C</mi><mrow><mi>D</mi><mi>o</mi><mi>v</mi><mi>t</mi></mrow></msub><mo>+</mo><msub><mi>C</mi><mrow><mi>D</mi><mi>o</mi><mi>L</mi><mi>G</mi></mrow></msub><mo>+</mo><mo>⋯</mo></math></div>
+<p>In most conventional fixed-wing aircraft the wing and fuselage each contribute 30–40%, so together they make up 60–80% of the total. Performance predictions are only as good as this estimate. In practice it is built up component by component from empirical formulas based on wind-tunnel and flight-test data.</p>
+<p>Total drag therefore has two parts. <b>Profile drag</b> (friction plus separation pressure drag) of the wing and <b>parasite drag</b> of all the non-lifting parts together make up C<sub>Do</sub>. <b>Induced drag</b>, C<sub>Di</sub>, comes from lift. Then</p>
+<div class="eq"><math display="block"><mi>D</mi><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>ρ</mi><msup><mi>V</mi><mn>2</mn></msup><mi>S</mi><mspace width="0.1em"/><mo>(</mo><msub><mi>C</mi><mrow><mi>D</mi><mi>o</mi></mrow></msub><mo>+</mo><msub><mi>C</mi><mrow><mi>D</mi><mi>i</mi></mrow></msub><mo>)</mo></math></div>
+<p>A worked case, based on one of the chapter’s exercises: a HALE UAV with a 74 m² wing cruises at 400 km/h (111.1 m/s) where ρ = 0.3 kg/m³. It has C<sub>Do</sub> = 0.026, K = 0.043 and C<sub>L</sub> = 0.25. Then q = ½ × 0.3 × 111.1² ≈ 1,852 Pa and C<sub>D</sub> = 0.026 + 0.043 × 0.25² ≈ 0.0287, so D ≈ 1,852 × 74 × 0.0287 ≈ 3.9 kN. At this low C<sub>L</sub>, zero-lift drag is about 90% of the total.</p>
+<p>ScanEagle shows how many parts feed the sum. It has four field-replaceable modules: a nose with an inertially stabilised EO/IR turret and a heated pitot tube, a 2 m cylindrical fuselage, a mid-mounted swept wing with winglets and end-plate rudders, and a small pusher piston engine of about 1 kW driving a two-blade propeller. It carries at most 4.3 kg of fuel and has no landing gear, so it has no gear drag at all.</p>
+
+<h2 id="c3-flapping">Flapping wings</h2>
+<p class="sub">The same physics, with the wing moving as well as the body.</p>
+<p>Interest in tiny UAVs has revived the study of bird and insect flight. The authors base their sketch on a study of the biomechanics of natural flyers. Flapping is not a simple up-and-down or rowing stroke. On the downstroke, the wing moves forward with the bird at speed V and down at w. w is zero at the root and largest at the tip. The wing therefore meets air coming from ahead and below. The aerodynamic force F, perpendicular to that relative wind, tilts forward, and it resolves into lift L upward and thrust T forward.</p>
+
+<figure class="plate">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Stroke">
+<button class="btn" type="button" data-s="down" aria-pressed="true">Downstroke</button>
+<button class="btn" type="button" data-s="up" aria-pressed="false">Upstroke</button>
+</div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c3-flap" viewBox="0 0 680 300" role="img" aria-label="Velocity and force triangles for a flapping wing section near the root and near the tip. On the downstroke the wing moves down at speed w, which is larger at the tip, so the relative wind comes from below and the aerodynamic force tilts forward, giving lift and forward thrust. On the upstroke, at a smaller angle of attack, the force is smaller and tilts back slightly, giving less lift and a small negative thrust."></svg></div>
+<p class="log" id="c3-flap-log" aria-live="polite"></p>
+<figcaption><b>Figure 6.</b> Velocity and force triangles for a flapping wing at the root and the tip. The tip moves fastest vertically, so its force tilts furthest forward. That is why a bird’s wingtip gives most of the thrust and its root most of the lift. Switch strokes to see why a smaller angle of attack on the upstroke still leaves net positive thrust over a cycle. The proportions are illustrative.</figcaption>
+</figure>
+
+<p>Because w grows toward the tip, the force there leans furthest forward. The root produces mostly lift and the tip mostly thrust, the reverse of a fixed wing, whose tip makes almost no lift. A bird can also twist its wing along the span to keep the best angle of attack everywhere, and so boost thrust from the tip. Over a stroke cycle it uses a large angle of attack on the downstroke (large force, large lift and thrust) and a small one on the upstroke (small force, slightly negative thrust, still some lift). Folding the outer wing on the upstroke removes most of the negative thrust while the root keeps lifting, so the average thrust stays positive. Insects fly differently again, and early attempts at human-carrying flapping machines all failed. Small machines, however, have now successfully copied birds and insects.</p>
+
+<h2 id="c3-efficiency">Aerodynamic efficiency</h2>
+<p class="sub">Maximum L/D needs only two numbers.</p>
+<p>The aim of aerodynamic design is maximum lift for minimum drag. Lift and drag share the factor ½ρV²S, so (L/D)<sub>max</sub> equals (C<sub>L</sub>/C<sub>D</sub>)<sub>max</sub>. Applied to the parabolic polar, this gives a result that needs only two numbers:</p>
+<div class="eq"><math display="block"><msub><mrow><mo>(</mo><mfrac><mi>L</mi><mi>D</mi></mfrac><mo>)</mo></mrow><mi>max</mi></msub><mo>=</mo><mfrac><mn>1</mn><mrow><mn>2</mn><msqrt><mi>K</mi><msub><mi>C</mi><mrow><mi>D</mi><mi>o</mi></mrow></msub></msqrt></mrow></mfrac></math></div>
+<p>It occurs at C<sub>L</sub> = √(C<sub>Do</sub>/K), the lift coefficient at which induced drag equals zero-lift drag. The authors also define an <b>aerodynamic efficiency</b> η<sub>E</sub> = (L − D)/L. In cruise L = W, so η<sub>E</sub> = (W − D)/W, and its maximum is 1 − 1/(L/D)<sub>max</sub>.</p>
+<div class="note"><b>Example 3.1, reworked.</b> A turbofan MALE UAV has C<sub>Do</sub> = 0.021 and K = 0.04. Then (L/D)<sub>max</sub> = 1/(2√(0.04 × 0.021)) = 1/(2 × 0.0290) ≈ 17.25, which the book rounds to 17.2, and η<sub>E,max</sub> = 1 − 1/17.25 ≈ 0.942, or 94.2%. The aircraft gets there by flying at C<sub>L</sub> = √(0.021/0.04) ≈ 0.72. The preset in Figure 3 reproduces these numbers.</div>
+<p>Two levers follow. <b>Reduce C<sub>Do</sub></b> by cleaning up the shape, hiding payloads, removing gear and keeping surfaces smooth. <b>Reduce K</b> by raising aspect ratio and span efficiency. Long, slender wings suit range and endurance, which is why surveillance UAVs have them. Short, stubby wings cut time on target but suit agile fighters.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>L = ½ρV²SC<sub>L</sub> and D = ½ρV²SC<sub>D</sub>. Lift is perpendicular and drag parallel to the relative wind, and both act at the aerodynamic centre near the quarter chord, with a nose-down moment.</li>
+<li>The airfoil (camber and thickness ratio) sets two-dimensional c<sub>l</sub>, c<sub>d</sub> and c<sub>m</sub>. A finite wing loses some lift slope, roughly c<sub>l</sub>/(1 + 2/AR).</li>
+<li>Pressure leaking round the tips causes downwash, and downwash tilts the lift backward. That tilt is induced drag, C<sub>Di</sub> = C<sub>L</sub><sup>2</sup>/(π e AR).</li>
+<li>The drag polar C<sub>D</sub> = C<sub>Do</sub> + K·C<sub>L</sub><sup>2</sup> with K = 1/(π e AR) summarises an aircraft. The tangent from the origin marks (L/D)<sub>max</sub>.</li>
+<li>(L/D)<sub>max</sub> = 1/(2√(K·C<sub>Do</sub>)), reached where induced drag equals zero-lift drag. Example 3.1 gives 17.2.</li>
+<li>Small, slow UAVs fly at Reynolds numbers near those of birds and insects. Laminar separation bubbles near R ≈ 75,000 need special airfoils or turbulators.</li>
+<li>Endurance UAVs have high-aspect-ratio wings (Predator about 22.5, Global Hawk about 25). Wing and fuselage cause 60–80% of zero-lift drag.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../performance/">Chapter 4: Performance</a>: how lift, drag and propulsion turn into range, endurance, climb, glide, launch and recovery.</p>
+<footer class="chapter-source">A standalone summary of Chapter 3 of <i>Introduction to UAV Systems</i> by Paul Gerin Fahlstrom, Thomas James Gleason and Mohammad H. Sadraey (Wiley, Aerospace Series, 5th edition, 2022), printed pages 49–70, written in new words with redrawn diagrams. Figure 2 is computed from the standard NACA five-digit equations rather than traced. Figure 3 is interactive and uses the book’s Example 3.1. Figures 4 and 6 are schematic, with illustrative proportions. The HALE drag calculation and the Raven Reynolds number are newly worked examples. The book’s tangent-line remark is read here as maximum L/D.</footer>

@@ -1,0 +1,165 @@
+<header class="reading-title">
+<p class="kick">Part II · The Air Vehicle · Chapter 5 of 20</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 5</span>Flight stability and control</h1>
+<p class="lead">A UAV must be trimmable (able to balance every force and moment), stable (inclined to return to that balance after a gust) and controllable (able to move deliberately to a new balance), everywhere inside its flight envelope. The three requirements pull on the same surfaces, the tails and control surfaces, so they must be designed together. The single most important number is where the centre of gravity sits relative to the neutral point.</p>
+<p class="meta">About 16 minutes to read · 6 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-axes" viewBox="0 0 680 300" role="img" aria-label="Top view of a conventional fixed-wing UAV with its body axes. The x axis points forward along the fuselage and roll is about it, controlled by the ailerons on the outer wing trailing edges. The y axis points along the right wing and pitch is about it, controlled by the elevator on the horizontal tail. The z axis points down through the aircraft and yaw is about it, controlled by the rudder on the vertical tail."></svg></div>
+<figcaption><b>Figure 1.</b> Body axes, the three rotations and the surface that controls each. Roll about x uses the ailerons, pitch about y the elevator, and yaw about z the rudder. Throttle is the fourth control. Pitch is the most critical axis. Roll and yaw are tightly coupled and usually treated together as lateral–directional motion.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c5-envelope">Trim, stability, control</a>
+<a href="#c5-trim">Trim</a>
+<a href="#c5-stability">What stability means</a>
+<a href="#c5-longitudinal">Longitudinal static stability</a>
+<a href="#c5-latdir">Directional and lateral stability</a>
+<a href="#c5-dynamic">Dynamic stability</a>
+<a href="#c5-control">Control</a>
+</nav>
+
+<h2 id="c5-envelope">Trim, stability, control and the flight envelope</h2>
+<p class="sub">Three requirements that must all hold at once.</p>
+<p>Flight safety rests on three intertwined properties:</p>
+<div class="trio">
+<div><b>Trim</b>All forces along, and all moments about, the three axes sum to zero. Each such steady condition is a <b>trim point</b>, and there are infinitely many.</div>
+<div><b>Stability</b>The tendency to return to the trim point after a disturbance such as a gust, without anyone acting.</div>
+<div><b>Control</b>The deliberate change from one trim point to another: a new speed, angle of attack, heading or altitude.</div>
+</div>
+<p>They cannot be designed separately. The horizontal tail, for example, is first sized for trim, then resized for stability and control. Requirements come from the customer and from regulators. The permissible combinations of airspeed, altitude, weight, centre of gravity (CG) and configuration form the <b>flight envelope</b>, whose limits are set by aerodynamics, propulsion, structure and dynamics. Inside it, the manufacturer guarantees the aircraft is stable, controllable and strong enough. Outside it, one of those fails, so ground pilots are trained never to fly there. Engineers publish many envelopes, each plotting one parameter against another. A common one is the <b>weight-and-balance diagram</b>: allowable CG positions against weight.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-wb" viewBox="0 0 680 250" role="img" aria-label="A weight-and-balance envelope: UAV weight on the vertical axis between minimum weight and maximum take-off weight, centre of gravity position along the x axis on the horizontal axis between a most-forward and most-aft limit. The aircraft is designed to be stable and controllable inside the shaded region. A forward CG limit is set by control power, an aft limit by stability."></svg></div>
+<figcaption><b>Figure 2.</b> A typical weight-and-balance envelope (schematic). The aircraft must stay inside the region for its whole flight, as fuel burns and payload changes the CG. As later sections show, the aft limit protects stability and the forward limit protects control power.</figcaption>
+</figure>
+
+<h2 id="c5-trim">Trim</h2>
+<p class="sub">Balance about the centre of gravity, mostly provided by the tails.</p>
+<p>A rigid body has <b>six degrees of freedom</b> (6-DOF): translation along x, y and z, and rotation about them (roll, pitch and yaw). At trim the aircraft does not rotate about its CG. It moves in a straight line at constant speed, or around a circle at a constant rate. Thrust and other non-aerodynamic moments are measured about the CG. Trim is split three ways.</p>
+
+<h3>Longitudinal trim</h3>
+<p>In the x–z plane, the forces along x (thrust, drag) and z (lift, weight) must cancel, and so must the moments about the y axis. Several pitching moments act about the CG. The wing–fuselage combination contributes its own aerodynamic pitching moment (Chapter 3’s nose-down moment) and the moment of its lift about the CG. Drag and thrust contribute if their lines of action are above or below the CG. The horizontal tail’s lift, acting on a long arm, balances them all. A tail at the back is <b>conventional</b>. One near the nose is a <b>canard</b> (foreplane). The elevator on the tail is the trim device.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-balance" viewBox="0 0 680 260" role="img" aria-label="Side view of a fixed-wing UAV showing the longitudinal moment balance about the centre of gravity. Wing-fuselage lift L acts at the wing-fuselage aerodynamic center a distance x_a from the CG, along with the pitching moment M_ac. Drag D acts a height z_a above the CG, thrust T a height z_e below it, weight W at the CG, and the horizontal tail lift L_t a distance x_t behind the CG."></svg></div>
+<figcaption><b>Figure 3.</b> The longitudinal moment balance about the CG. Each force multiplied by its arm adds a nose-up or nose-down moment. The tail lift L<sub>t</sub> on the long arm x<sub>t</sub> is the balancing term. A large tail area far aft is also the main source of stability.</figcaption>
+</figure>
+
+<p>Pitching moment is written like lift and drag, with an extra length to make it a moment: M = ½ρV²S<span class="mono">c̄</span>C<sub>m</sub>, where c̄ is the wing’s mean aerodynamic chord and C<sub>m</sub> the aircraft’s pitching moment coefficient. Summing the moments in Figure 3 (tail drag neglected) and dividing by qSc̄ gives</p>
+<div class="eq"><math display="block"><msub><mi>C</mi><msub><mi>M</mi><mrow><mi>C</mi><mi>G</mi></mrow></msub></msub><mo>=</mo><msub><mi>C</mi><mi>L</mi></msub><mfrac><msub><mi>x</mi><mi>a</mi></msub><mover><mi>c</mi><mo>¯</mo></mover></mfrac><mo>+</mo><msub><mi>C</mi><mi>D</mi></msub><mfrac><msub><mi>z</mi><mi>a</mi></msub><mover><mi>c</mi><mo>¯</mo></mover></mfrac><mo>+</mo><msub><mi>C</mi><msub><mi>m</mi><mrow><mi>a</mi><mi>c</mi></mrow></msub></msub><mo>−</mo><mfrac><mrow><mi>T</mi><msub><mi>z</mi><mi>e</mi></msub></mrow><mrow><mi>q</mi><mi>S</mi><mover><mi>c</mi><mo>¯</mo></mover></mrow></mfrac><mo>−</mo><msub><mi>C</mi><msub><mi>L</mi><mi>t</mi></msub></msub><mfrac><msub><mi>S</mi><mi>t</mi></msub><mi>S</mi></mfrac><mfrac><msub><mi>x</mi><mi>t</mi></msub><mover><mi>c</mi><mo>¯</mo></mover></mfrac></math></div>
+<p>S<sub>t</sub> is the tail area. Any condition with C<sub>M<sub>CG</sub></sub> = 0 is a longitudinal trim point. The last term is negative and can be made large through tail area and arm. As the next sections show, it supplies the nose-down tendency that stability needs. The airfoil’s own section moment c<sub>m</sub> comes straight from its data. For the NACA 23021 it is about zero at 0–5° and about 0.01 at 5–12°. The whole-aircraft C<sub>m</sub> needs contributions from every part.</p>
+
+<h3>Directional and lateral trim</h3>
+<p><b>Directional trim</b> balances side forces and the yawing moment N = ½ρV²SbC<sub>n</sub> (b is the span), mostly through the vertical tail and rudder. <b>Lateral trim</b> balances the rolling moment L = ½ρV²SbC<sub>l</sub> (not to be confused with lift), mostly through the wing and ailerons, by making the two wing halves lift differently. In a fixed-wing aircraft, longitudinal trim is almost independent of the other two and can be analysed on its own. Lateral and directional trim are strongly coupled: change one and the other changes. They are therefore handled together.</p>
+
+<h2 id="c5-stability">What stability means</h2>
+<p class="sub">Static stability is the tendency to return. Dynamic stability means actually getting there.</p>
+<p>A hanging pendulum is <b>stable</b>. Nudge it and gravity pushes it back, and it rocks a few times and settles. Balance the same pendulum upside down and the slightest tilt creates a force that increases the tilt. That is <b>negative stability</b>, or instability. With positive stability, bigger disturbances create bigger restoring moments. With negative stability they create bigger upsetting moments, which can grow into a catastrophe.</p>
+<p>Stability comes mainly from configuration. Change the configuration and the stability changes too. Conventional fixed-wing UAVs such as Raven are usually inherently stable. VTOL aircraft, including quadcopters, are inherently unstable. Their stability is supplied artificially by the automatic flight control system (Chapter 20). Negative stability is not always bad. Like a bicycle, an unstable aircraft can be very manoeuvrable, provided a control system corrects small disturbances quickly enough, at high enough <b>bandwidth</b>, before they grow. Only in recent decades have automatic controls been capable and reliable enough for designers to accept unstable aircraft inside the normal envelope.</p>
+<p>The authors distinguish two modes of stability:</p>
+<ul>
+<li><b>Static stability</b> is the immediate tendency to oppose a disturbance.</li>
+<li><b>Dynamic stability</b> is whether the motion actually returns to trim over time. A statically stable aircraft can overshoot, swing back, overshoot again and oscillate to destruction. It is then statically stable but dynamically unstable. If the oscillations die out, it is dynamically stable.</li>
+</ul>
+<p>Stability is also split by axis. <b>Longitudinal</b> (pitch) stability is the most critical. Some instability can be tolerated in roll and yaw, which are analysed together as <b>lateral–directional</b> stability.</p>
+
+<h2 id="c5-longitudinal">Longitudinal static stability</h2>
+<p class="sub">C<sub>mα</sub> &lt; 0, which means the CG must sit ahead of the neutral point.</p>
+<p>The longitudinal flight parameters (angle of attack, airspeed, altitude, pitch angle and climb angle) are interrelated, and angle of attack is the most sensitive of them. Suppose a gust under the nose raises α. A stable aircraft must respond with a <b>nose-down</b> moment, and with a nose-up moment if α falls. The pitching moment must therefore decrease as α increases:</p>
+<div class="eq"><math display="block"><msub><mi>C</mi><mrow><mi>m</mi><mi>α</mi></mrow></msub><mo>=</mo><mfrac><mrow><mi>d</mi><msub><mi>C</mi><mi>m</mi></msub></mrow><mrow><mi>d</mi><mi>α</mi></mrow></mfrac><mo>&lt;</mo><mn>0</mn></math></div>
+<p>The more negative it is, the more stable the aircraft. Typical values are −1 to −3 per radian. C<sub>mα</sub> is one of more than 30 <b>stability derivatives</b>, coefficients that describe how forces and moments respond to changes in the motion. The rest are beyond the book’s scope.</p>
+<p>Lift coefficient rises with α, so the same test can be read from a plot of C<sub>m</sub> against C<sub>L</sub>. The trim point is where the line crosses zero, and a stable aircraft’s line slopes downward. The slope has a simple meaning:</p>
+<div class="eq"><math display="block"><mfrac><mrow><mi>d</mi><msub><mi>C</mi><mi>m</mi></msub></mrow><mrow><mi>d</mi><msub><mi>C</mi><mi>L</mi></msub></mrow></mfrac><mo>=</mo><msub><mi>x</mi><mrow><mi>c</mi><mi>g</mi></mrow></msub><mo>−</mo><msub><mi>x</mi><mrow><mi>n</mi><mi>p</mi></mrow></msub></math></div>
+<p>Both positions are measured aft, as fractions of the mean chord. The <b>neutral point</b> (np) is the aerodynamic centre of the whole aircraft, the point about which its total pitching moment does not change with angle of attack. For static stability the CG must lie <b>ahead of</b> the neutral point. The distance between them, the <b>static margin</b>, measures how stable the aircraft is. An arrow obeys the same rule: its weight is at the head and its feathers at the back. Adding a lifting surface behind the CG, such as a horizontal stabiliser, moves the neutral point aft and adds stability. A canard ahead of the CG gives snappy control but costs stability.</p>
+
+<figure class="plate">
+<div class="ctl">
+<label>CG position (% of mean chord) <input type="range" id="c5-cg" min="15" max="48" step="1" value="25"> <output id="c5-cg-out" for="c5-cg"></output></label>
+<label>Elevator deflection <input type="range" id="c5-de" min="-10" max="10" step="1" value="4"> <output id="c5-de-out" for="c5-de"></output></label>
+<div class="grp-b" role="group" aria-label="Presets">
+<button class="btn" type="button" data-c="stable">Stable, 15% margin</button>
+<button class="btn" type="button" data-c="light">Small margin</button>
+<button class="btn" type="button" data-c="aft">CG behind NP</button>
+</div>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-stab" viewBox="0 0 680 330" role="img" aria-label="Left: pitching moment coefficient against lift coefficient for the current elevator setting, with lines for other elevator deflections; the trim point is where the line crosses zero. Right: the response of angle of attack over six seconds to a two-degree gust. A CG ahead of the neutral point gives a damped oscillation back to trim; a CG behind it gives a divergence."></svg></div>
+<p class="log" id="c5-stab-log" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Left: C<sub>m</sub> against C<sub>L</sub>, with the neutral point fixed at 40% of the mean chord. The highlighted line is the current elevator setting, and the dot marks trim. It starts at the book’s case: trimmed at C<sub>L</sub> = 0.4 with about 4° of elevator. One more degree of elevator moves trim to about 0.3. Right: an illustrative pitch response to a 2° gust (a simple second-order model). Move the CG aft and the slope flattens, the elevator becomes more powerful, and the response slows. Behind the neutral point the gust is no longer corrected.</figcaption>
+</figure>
+
+<p>Every term in the moment equation pushes the C<sub>m</sub>–C<sub>L</sub> slope one way or the other. The wing alone is typically destabilising when the CG is behind its aerodynamic centre, and the fuselage adds to that. The tail’s large negative contribution swings the total slope negative. The book stresses three practical consequences:</p>
+<ul>
+<li>A small CG-to-NP distance means a weakly stable aircraft, and a large one a strongly stable aircraft.</li>
+<li>A longer tail arm improves both stability and control.</li>
+<li>Payload, fuel and battery placement directly set the CG. A UAV with interchangeable payloads must keep the CG within the weight-and-balance envelope for every combination.</li>
+</ul>
+
+<h2 id="c5-latdir">Directional and lateral static stability</h2>
+<p class="sub">The vertical tail weathercocks; dihedral rolls away from sideslip.</p>
+<p><b>Directional (weathercock) stability</b> is the tendency to point back into the wind after a yaw disturbance. Its key parameter is the <b>sideslip angle</b> β, the angle between the nose and the oncoming air. β is zero in cruise and small in a coordinated turn. If a gust creates positive sideslip, the aircraft must produce a yawing moment that swings the nose back into the airflow. The yawing moment must therefore <b>increase</b> with sideslip, which is the opposite sign convention to pitch:</p>
+<div class="eq"><math display="block"><msub><mi>C</mi><mrow><mi>n</mi><mi>β</mi></mrow></msub><mo>=</mo><mfrac><mrow><mi>d</mi><msub><mi>C</mi><mi>n</mi></msub></mrow><mrow><mi>d</mi><mi>β</mi></mrow></mfrac><mo>&gt;</mo><mn>0</mn><mspace width="2em"/><msub><mi>C</mi><mrow><mi>l</mi><mi>β</mi></mrow></msub><mo>=</mo><mfrac><mrow><mi>d</mi><msub><mi>C</mi><mi>l</mi></msub></mrow><mrow><mi>d</mi><mi>β</mi></mrow></mfrac><mo>&lt;</mo><mn>0</mn></math></div>
+<p>Typical C<sub>nβ</sub> values are +0.1 to +0.4 per radian. It is easy to obtain with enough fin area on a long enough arm. The wing contributes almost nothing. The fuselage (usually destabilising) and the vertical tail are the main players. Directional stability is not <b>heading stability</b>. An aircraft has no memory of which way it was pointing. If a gust changes its heading, it weathercocks into the new relative wind and holds the new heading. Only an autopilot brings it back.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-latdir-fig" viewBox="0 0 680 300" role="img" aria-label="Left, top view: an aircraft in sideslip beta with the relative wind striking the side of the fuselage. The vertical tail meets the air at an angle and makes a side force that yaws the nose back into the wind. Right, front view: a wing with dihedral angle Gamma in a sideslip. The wind from the side raises the angle of attack of the windward wing and lowers that of the other wing, so the windward wing lifts more and the aircraft rolls to reduce the sideslip."></svg></div>
+<figcaption><b>Figure 5.</b> Left (top view): in sideslip, the vertical tail meets the air at an angle and its side force swings the nose back into the wind. That is C<sub>nβ</sub> &gt; 0. Right (front view, dihedral exaggerated): the crosswind raises the windward wing’s angle of attack by roughly V<sub>n</sub>/V and lowers the other’s, so the aircraft rolls the windward wing up and the slip dies away. That is C<sub>lβ</sub> &lt; 0, the “dihedral effect.”</figcaption>
+</figure>
+
+<p><b>Lateral stability</b> concerns roll. It is less critical than pitch or yaw, because a slight roll is not immediately dangerous the way an uncontrolled pitch toward a stall is. The parameter is the <b>bank angle</b> φ, between the wings and the horizontal. When a gust banks the aircraft, it starts to slip sideways and lose height. The restoring rolling moment comes mainly from <b>wing dihedral</b> Γ, the upward tilt of each wing panel seen from the front. In the sideslip, air arriving from the side strikes the underside of the wing on the side toward which the aircraft is slipping (the windward wing). That raises its angle of attack by about the side-velocity component over the airspeed, V<sub>n</sub>/V, and lowers the other wing’s. The windward wing lifts more and rolls the aircraft back, reducing the sideslip. The stability requirement is C<sub>lβ</sub> &lt; 0, typically −0.05 to −0.4 per radian. Wing position on the fuselage also contributes, but dihedral dominates.</p>
+<p>Like heading, bank angle has no memory: dihedral cancels the sideslip, not the bank. Holding wings level takes a control system. The first autopilot, built by Sperry in 1912, was exactly that, a <b>wing leveller</b>. It is still a great help to a remote pilot on a long cruise. Chapter 9 covers autopilots in detail.</p>
+
+<h2 id="c5-dynamic">Dynamic stability and the classic modes</h2>
+<p class="sub">Damping, five response modes, and autopilots that can help or hurt.</p>
+<p>Dynamic stability needs <b>damping</b>: forces and moments proportional to the rate of motion that absorb energy, much like friction. The three most important damping derivatives are C<sub>mq</sub> (pitch damping, q = pitch rate), C<sub>nr</sub> (yaw damping, r = yaw rate) and C<sub>lp</sub> (roll damping, p = roll rate). Real systems have some friction, so statically stable aircraft are usually, but not always, dynamically stable as well.</p>
+<p>Feedback can add damping artificially. The <b>yaw damper</b>, which augments directional stability on long cruises, is a popular example. Poorly designed feedback can do the opposite. If it adds energy out of phase with the restoring forces, it amplifies the motion it was meant to damp. Chapter 9 returns to this when time delay enters the control loop.</p>
+<p>A full dynamic analysis takes considerable computation. Find all the stability derivatives, write the longitudinal and lateral–directional characteristic equations (each usually fourth order), and check that every root has a negative real part. The roots correspond to five classic response modes, and all must be damped:</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-modes" viewBox="0 0 680 300" role="img" aria-label="Five small time-response sketches. Longitudinal: short period, a fast, well damped oscillation in angle of attack; phugoid, a slow, lightly damped oscillation in speed and height. Lateral-directional: roll, a fast first-order settling of roll rate; spiral, a slow first-order drift in bank and heading that may be mildly divergent; Dutch roll, an oscillation combining yaw and roll."></svg></div>
+<figcaption><b>Figure 6.</b> The five classic modes as illustrative time responses. Two are longitudinal (short period, phugoid) and three lateral–directional (roll, spiral, Dutch roll). Oscillatory modes come from pairs of complex roots, and first-order modes from single real roots. The time scales differ by orders of magnitude.</figcaption>
+</figure>
+
+<ul>
+<li><b>Short period</b>: a quick, normally well-damped pitching oscillation in angle of attack.</li>
+<li><b>Phugoid</b> (long period): a slow exchange of speed and height, usually lightly damped.</li>
+<li><b>Roll mode</b>: first order and non-oscillatory, with a short time constant. Bank responds quickly and settles.</li>
+<li><b>Spiral mode</b>: first order and non-oscillatory, with a long time constant, in heading and bank. If slightly divergent, it slowly tightens into a descending spiral.</li>
+<li><b>Dutch roll</b>: a second-order oscillation that combines yawing and sideslipping with rolling, from a pair of complex conjugate roots.</li>
+</ul>
+
+<h2 id="c5-control">Control</h2>
+<p class="sub">Elevator, ailerons, rudder and throttle, with none of the feel a pilot gets.</p>
+<p><b>Control</b> moves the aircraft from one trim point to another, and it is also needed just to stay put, for instance as burning fuel shifts the weight. A fixed-wing UAV has four controls: <b>elevator</b> (δ<sub>E</sub>), <b>ailerons</b> (δ<sub>A</sub>), <b>rudder</b> (δ<sub>R</sub>) and <b>throttle</b>. The first three are aerodynamic: each deflects a hinged trailing-edge surface to change the lift of the surface it belongs to, creating a moment. The aircraft has six degrees of freedom, so there are six outputs, such as the three velocities (u, v, w) and three rates (p, q, r).</p>
+<p>An onboard pilot blends the horizon, the feel of the controls and the “seat of the pants” sense of acceleration. A UAV operator has essentially none of that feedback. Artificial feel can be built into ground controls, but most UAVs instead fly through autopilots and electronic controls, which give no feel. Control forces must still be analysed, to size the actuators and predict the airframe’s response. Designers sizing control surfaces must check every flight condition the aircraft may meet, a job that ultimately needs simulation.</p>
+
+<h3>Pitch control</h3>
+<p>Longitudinal control covers pitching, climbing, descending and pulling up. It governs angle of attack, climb angle and pitch angle, as well as airspeed, altitude and rates of climb or descent. Its tools are the elevator and the throttle. Deflecting the elevator changes the tail’s lift coefficient and so the pitching moment. By the right-hand rule, positive (trailing-edge-down) elevator produces a nose-down moment. Elevator <b>control power</b> depends on its size, shape, moment arm and the airspeed over it. Several situations demand plenty of it at low speed. On landing the nose must be held high. During a catapult launch, near stall, the aircraft’s attitude must be held against disturbances. On a conventional take-off, the nose wheel must lift while the main wheels are still on the runway. These low-speed demands set the <b>forward CG limit</b> in Figure 2. Too far forward and the elevator cannot hold the nose up.</p>
+<p>On the C<sub>m</sub>–C<sub>L</sub> plot, each elevator setting is a parallel line, all with the slope x<sub>cg</sub> − x<sub>np</sub>. Changing the elevator slides the line and moves the trim point. In the book’s example, the aircraft is trimmed at C<sub>L</sub> = 0.4 (say α = 4°) with about 4° of elevator. Increase the elevator to 5° and a nose-down moment appears, so the aircraft pitches down until C<sub>L</sub> falls to about 0.3, where it trims again. The interactive in Figure 4 reproduces this.</p>
+
+<h3>Directional and lateral control</h3>
+<p>The <b>rudder</b>, on the vertical tail, creates a side force and so a yawing moment. Some UAVs, including Reaper, Shadow and Global Hawk, use a <b>V-tail</b> with combined <b>ruddervators</b>. Deflected in opposite senses, the two surfaces pitch the aircraft like an elevator. Deflected in the same direction, they yaw it like a rudder.</p>
+<p>The <b>ailerons</b> on the outer trailing edges deflect differentially. The down-going side gains lift and the up-going side loses it, which rolls the aircraft. Because of lateral–directional coupling, ailerons also yaw the aircraft and the rudder also rolls it. Any aileron or rudder input affects sideslip, bank, heading, roll rate and yaw rate together.</p>
+<p>A <b>coordinated turn</b> has no side force, and centrifugal force exactly matches the horizontal component of lift. There is no slipping or skidding, and the radius and turn rate are constant. It uses all three surfaces. The ailerons bank the aircraft. The elevator raises the angle of attack, because only the vertical component of the tilted lift now supports the weight and without more lift the aircraft would descend. The rudder handles the small sideslip and counters <b>adverse yaw</b>. The British term “adverse aileron drag” describes it better: the extra drag on the down-going aileron yaws the nose away from the turn. A pilot feels the imbalance and corrects it with rudder. A UAV must have the coordination built into its flight control system.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Trim means all forces and moments sum to zero. Stability is the tendency to return to trim. Control is moving between trim points. All three must hold throughout the flight envelope.</li>
+<li>Longitudinal trim and stability come mainly from the horizontal tail, directional from the vertical tail, and lateral from wing dihedral and the ailerons.</li>
+<li>Static stability means opposing a disturbance. Dynamic stability means the motion actually dies out, which needs damping.</li>
+<li>Pitch: C<sub>mα</sub> &lt; 0, typically −1 to −3 /rad. dC<sub>m</sub>/dC<sub>L</sub> = x<sub>cg</sub> − x<sub>np</sub>, so the CG must be ahead of the neutral point.</li>
+<li>Yaw: C<sub>nβ</sub> &gt; 0 (+0.1 to +0.4 /rad). Roll: C<sub>lβ</sub> &lt; 0 (−0.05 to −0.4 /rad). Neither restores heading or bank, which is why autopilots exist, starting with Sperry’s 1912 wing leveller.</li>
+<li>Five dynamic modes must all be damped: short period, phugoid, roll, spiral and Dutch roll. Feedback can add damping or, badly designed, destroy it.</li>
+<li>A coordinated turn uses ailerons, elevator and rudder together. A UAV’s flight control system must supply the coordination and adverse-yaw correction that a pilot would.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../propulsion/">Chapter 6: Propulsion</a>: engines, motors, batteries, solar and fuel cells, and how power becomes thrust.</p>
+<footer class="chapter-source">A standalone summary of Chapter 5 of <i>Introduction to UAV Systems</i> by Paul Gerin Fahlstrom, Thomas James Gleason and Mohammad H. Sadraey (Wiley, Aerospace Series, 5th edition, 2022), printed pages 89–108, written in new words with redrawn diagrams. Axis names follow the standard convention: roll about x, pitch about y, yaw about z. The dihedral explanation names the windward wing, which is the wing that gains angle of attack. Figure 4 is interactive. Its C<sub>m</sub>–C<sub>L</sub> lines are calibrated to the book’s elevator example, and its gust response uses a simple illustrative second-order model. Figures 2, 3, 5 and 6 are schematic.</footer>

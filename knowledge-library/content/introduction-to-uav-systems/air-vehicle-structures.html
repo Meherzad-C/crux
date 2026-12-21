@@ -1,0 +1,183 @@
+<header class="reading-title">
+<p class="kick">Part II · The Air Vehicle · Chapter 7 of 20</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 7</span>Air vehicle structures</h1>
+<p class="lead">A UAV’s structure must hold the aerodynamic shape, carry every load from lift to landing shock, and protect what is inside, at the lowest possible weight and cost. Structural failure is rarely why UAVs crash, because the methods are mature. Still, anyone choosing lighter materials or simpler construction must understand bending, shear, load factor and safety factor. This chapter shows that a few beam formulas already tell you whether the wings will stay on.</p>
+<p class="meta">About 19 minutes to read · 6 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-members" viewBox="0 0 680 280" role="img" aria-label="Primary structural members. Left, a wing panel: a main spar running from root to tip near the thickest part of the airfoil, a rear spar ahead of the control surfaces, ribs shaped like the airfoil at intervals, and the skin over them. Right, a semi-monocoque fuselage: ring frames and bulkheads giving the cross-section shape, longerons and stringers running lengthwise, and the skin."></svg></div>
+<figcaption><b>Figure 1.</b> The members of a semi-monocoque wing and fuselage. In the wing, spars carry bending, ribs hold the airfoil shape, and the skin carries shear. In the fuselage, frames hold the shape, longerons and stringers carry lengthwise loads, and the skin is stressed as well. Every element carries load, which is what keeps the structure light.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c7-functions">What the structure does</a>
+<a href="#c7-members-sec">Structural members</a>
+<a href="#c7-loads">Flight loads</a>
+<a href="#c7-dynamic">Load factor, V–n and gusts</a>
+<a href="#c7-materials">Materials</a>
+<a href="#c7-composites">Composites and construction</a>
+<a href="#c7-calcs">Basic calculations</a>
+</nav>
+
+<h2 id="c7-functions">What the structure does</h2>
+<p class="sub">Shape, load path and protection, at minimum weight.</p>
+<p>The airframe has three jobs. It keeps the aerodynamic shape, carries the loads, and protects the equipment, payload and systems from the flight environment. Aircraft do this with <b>thin-shell</b> structures: a skin supported by lengthwise stiffeners and crosswise frames that together resist shear, compression, bending and torsion. A shell that relies entirely on its skin is <b>monocoque</b>. The usual UAV structure is <b>semi-monocoque</b>, in which the skin is reinforced and every element shares the load. That makes it lighter, and lighter usually also means cheaper.</p>
+<p>The authors observe that UAV mishaps are seldom caused by structural failure. Structural design rests on well-established criteria and long experience. The basics still matter for UAVs, because their designers keep pushing toward lighter, cheaper materials and simpler fabrication. The structural designer’s tasks are to find the flight loads, calculate the stresses, and design members that let every component do its aerodynamic job efficiently.</p>
+
+<h2 id="c7-members-sec">Structural members</h2>
+<p class="sub">Skin, spars, ribs, frames, longerons and stringers, plus the holes in between.</p>
+<p>A conventional fixed-wing UAV is built from a fuselage, wing, horizontal and vertical tails, engine and landing gear. Most of these are thin plates stiffened by ribs and stringers.</p>
+<h3>Skin</h3>
+<p>The <b>skin</b> is a sheet whose thickness is small compared with its other dimensions. It forms the airtight surface on which the pressure that makes lift acts. Skin resists shear and tension well but <b>buckles</b> under fairly low compression. Stringers, ribs and frames therefore support it and divide it into small panels. That raises its buckling stress far more cheaply than a thicker skin would. Skin and stringers together carry axial loads and bending. Skin and spar webs together carry shear and torsion. Skins are riveted to spars and stringers in wings and tails, and to frames and longerons in fuselages. Materials range from doped fabric and plywood to aluminium and composites.</p>
+<h3>Fuselage</h3>
+<p>A basic fuselage is a single-cell thin-walled tube. Transverse <b>frames</b> (called <b>bulkheads</b> where they close off the section) give it shape, and lengthwise <b>longerons</b> and <b>stringers</b> stiffen the skin. Ring frames keep the cross-section round against all loads. They react shear from the skin, floor loads, lift and drag from the wing attachments, the weight of the engine and other components, bending from the wing and tail attachments, and any internal pressure. Horizontal-tail lift bends the fuselage, and vertical-tail lift twists it. Some HALE UAVs, Global Hawk among them, pressurise a compartment for sensitive equipment such as gyros. That needs more members and thicker skin.</p>
+<h3>Wings and tails</h3>
+<p>Wings and tails share a layout: usually full cantilevers in two halves joined at the fuselage, built from spars, ribs, stringers and skin. The <b>spar</b> is the principal member, a long beam with a high <b>second moment of area</b> (an I, O or Z section). It runs from root to tip, resists bending and torsion, and carries the wing’s weight on the ground. Wings use one, two or many spars. In the common two-spar wing, the main spar sits at maximum thickness and the secondary spar about two-thirds of the way back, ahead of the flaps and control surfaces. A spar has upper and lower <b>flanges</b> (caps) joined by a thin <b>web</b>, which carries shear and torsion and helps stabilise the skin. <b>Ribs</b>, cut to the airfoil shape at each station and spaced along the spar, hold the cross-section. Holes are cut in them where stress is low, to save weight and to pass wires, fuel lines and systems. Stringers rely on the ribs to keep them from buckling.</p>
+<h3>Other members, and holes</h3>
+<p>Further structure includes <b>nacelles</b> and engine mounts, removable <b>cowlings</b>, <b>pylons</b> for podded engines, landing-gear bay doors, <b>hardpoints</b> for underwing stores, and inspection panels. <b>Cutouts</b> are unavoidable: for cables and fuel lines, engine access, a rotating camera, satellite antennas, sensors, and simply to save weight. A cutout causes <b>stress concentration</b>. Doors over gear bays, weapon bays and inspection holes cannot carry flight loads, so the load must be routed around the hole with stronger flanges or bulkheads or larger spar caps, at a cost in weight. Hardpoints, attached on both sides of the wing, must be reinforced for the store’s weight and for the shear from its drag.</p>
+
+<h2 id="c7-loads">Flight loads</h2>
+<p class="sub">Bending moment is force times distance, summed along the span.</p>
+<p>The structure must withstand aerodynamic loads (pressure and friction), weights and their distribution, manoeuvre and gust loads, thrust, landing shock, bird strikes and aeroelastic effects. Wing, fuselage and tails each see shear, axial force, bending and torsion, in critical combinations that produce normal, shear, bending and torsional stresses. Lift and drag are <b>surface forces</b>: pressure or shear stress times area. Weight and inertia are <b>body forces</b>. A few points the authors make about where the loads go:</p>
+<ul>
+<li>Lift and drag bend each wing in two planes at the root. Aileron deflection twists it. Underwing stores add bending, shear and torsion.</li>
+<li>With tricycle gear, landing shock enters through the nose wheel and the main wheels under the wings.</li>
+<li>A single engine’s thrust acts on the centreline. On a multi-engine aircraft, the failure of one engine leaves the other’s thrust bending the wing and fuselage hard.</li>
+<li>High-altitude UAVs may need a pressurised compartment, which adds hoop stress.</li>
+</ul>
+<p>To size a member, first find the forces that bend, shear and twist it. Take a wing seen from the front, with lift spread along the span. Break the lift into small pieces F<sub>i</sub>, each at a distance d<sub>i</sub> from the point of interest. The <b>bending moment</b> there is M = Σ F<sub>i</sub>d<sub>i</sub>. The <b>shear force</b> is simply ΣF<sub>i</sub>, the total force outboard of the point. Lift bends the spar upward, stretching its lower fibres in <b>tension</b> and squeezing its upper fibres in <b>compression</b>. (Engineers call the layers of any beam “fibres,” even in metal.)</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-bending" viewBox="0 0 680 270" role="img" aria-label="Left: a cantilever spar fixed at the fuselage and bent upward by distributed lift, with compression along its top fibres and tension along its bottom fibres, and an unstressed neutral axis in the middle. Right: the bending stress across the depth of the spar varies linearly from maximum compression at the top through zero at the neutral axis to maximum tension at the bottom, which is why an I-beam puts its material in flanges at the top and bottom."></svg></div>
+<figcaption><b>Figure 2.</b> Left: lift bends the spar up, compressing the top and stretching the bottom. Right: stress grows linearly with distance h from the neutral axis, so the outer fibres work hardest. An I-beam puts its material in the outer flanges, where the stress is, and a thin web holds them apart.</figcaption>
+</figure>
+
+<p>The material resists stretching up to its <b>tensile strength</b>, listed in engineering handbooks. If the bottom fibres do not exceed it and the top does not buckle, the spar survives. Buckling analysis is more complicated, and the book leaves it out. Stress is greatest at the top and bottom fibres and zero along the <b>neutral axis</b> halfway between, growing in proportion to the distance from it. That is why the I-beam is everywhere. Torsion appears whenever the forces do not act through the beam’s centreline.</p>
+<p>The book works a simple case: a uniformly loaded wing with no twist, so the lift distribution is a rectangle. Each half-wing of span R then carries F = W/2, and</p>
+<div class="eq"><math display="block"><mi>M</mi><mo>=</mo><munderover><mo>∫</mo><mn>0</mn><mi>R</mi></munderover><mfrac><mi>F</mi><mi>R</mi></mfrac><mspace width="0.1em"/><mi>r</mi><mspace width="0.2em"/><mi>d</mi><mi>r</mi><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>F</mi><mi>R</mi></math></div>
+<p>at the root. For a 200 kg UAV (W ≈ 1,960 N) with a 5 m half-span, that is 980 N of shear and ½ × 980 × 5 = 2,450 N·m of bending at the root (computed here). Both fall to zero at the tip: shear linearly, moment as a parabola. Two conclusions follow. A constant-depth spar that survives at the root survives everywhere, so spars can be <b>tapered</b> to save weight. And a tapered <b>planform</b>, which shifts lift inboard, reduces root bending. Real wings are not uniformly loaded and carry concentrated loads from wing-mounted gear, bombs, missiles or pods, which must be added to the shear and moment diagrams. Final analysis of real shapes needs a computer, but checking that the wings will stay on is easy. The spar calculator in Figure 6 shows these diagrams.</p>
+
+<h2 id="c7-dynamic">Load factor, the V–n diagram and gusts</h2>
+<p class="sub">A 3 g pull-up triples every load on the structure.</p>
+<p>Everything so far assumed straight, level, calm flight. Turns, pull-ups and gusts change the balance of forces, and acceleration magnifies them. Accelerations are measured in multiples of g. A 3 g pull-up triples the vertical loads, and a spar designed only for level flight would fail in a 3 g pull-up or a 3 g turn alike.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-turn" viewBox="0 0 680 270" role="img" aria-label="Left: front view of an aircraft banked at angle phi in a level turn. Lift is perpendicular to the wing; its vertical component balances weight and its horizontal component provides the turning force. Centre: load factor n equals one over the cosine of the bank angle, plotted from 0 to 75 degrees: 1.15 at 30 degrees, 2 at 60 degrees. Right: a vertical gust U added to the airspeed V tilts the relative wind and raises the angle of attack by delta alpha."></svg></div>
+<figcaption><b>Figure 3.</b> Left: in a level turn, lift tilts with the wings, and only its vertical part supports the weight. Centre: so lift, and every structural load, must rise by n = 1/cos φ. A 30° bank gives 1.15 g and 60° gives 2 g. Right: a vertical gust U adds Δα ≈ U/V to the angle of attack, and so adds lift. That is why aircraft slow down in turbulence.</figcaption>
+</figure>
+
+<p>In a banked turn, lift stays perpendicular to the wings while weight stays vertical. To hold altitude, the vertical component must still equal the weight, W = L cos φ, so the total lift rises with bank angle φ:</p>
+<div class="eq"><math display="block"><mi>n</mi><mo>=</mo><mfrac><mi>L</mi><mi>W</mi></mfrac><mo>=</mo><mfrac><mn>1</mn><mrow><mi>cos</mi><mi>φ</mi></mrow></mfrac></math></div>
+<p>The <b>load factor</b> n is 1 in cruise and has no units, but is quoted in g. At 30° of bank, n = 1.15: the structure carries 1.15 g perpendicular to the wing, and every spanwise load must be multiplied by 1.15.</p>
+<p>The aircraft’s operating strength is summarised by the <b>V–n</b> (or V–g) diagram, the manoeuvre envelope. It plots load factor against airspeed for a particular altitude and weight. Structural and flight-dynamics engineers draw it together, and the UAV must never be flown outside it.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-vn" viewBox="0 0 680 300" role="img" aria-label="A V-n manoeuvre diagram for an aerobatic-category example. Positive and negative stall lines are parabolas starting at the origin, reaching the positive limit load factor of 6 at point A and the negative limit of minus 3 at point B. Horizontal lines from A and B run to the dive speed, 1.5 times cruise speed, where a vertical line closes the envelope. Stall speed is marked where the positive stall line crosses n equals 1."></svg></div>
+<figcaption><b>Figure 4.</b> The V–n envelope for the FAA aerobatic limits the book quotes: +6 g, −3 g, and a dive speed of 1.5 × cruise. The stall lines are parabolas because maximum lift grows with V². The aircraft cannot exceed them aerodynamically, but past point A it could pull more g than the structure allows. The speeds are illustrative.</figcaption>
+</figure>
+
+<ul>
+<li>The two curved <b>stall lines</b> (O–A upright, O–B inverted) are the most load the wing can generate at each speed, given C<sub>Lmax</sub>. They are parabolas in V, and the aircraft physically cannot exceed them.</li>
+<li>The horizontal lines from A and B are the <b>limit load factors</b>. Beyond A, pulling harder at higher speed would overstress the structure. The nose must come down instead.</li>
+<li>The vertical line at <b>V<sub>D</sub></b>, the dive speed, closes the envelope. It limits a vertical dive, which loads the aircraft along its axis.</li>
+</ul>
+<p>The limits are set by the airframe’s strength, somewhat arbitrarily. The FAA gives methods for each category of aircraft. For aerobatic aircraft they are n = +6, n = −3 inverted, and a dive speed of 1.5 times cruise.</p>
+<p><b>Gusts</b> add their own loads. The aircraft cannot instantly match the air mass’s new velocity. A vertical gust changes the angle of attack, a horizontal gust changes the true airspeed, and a general gust changes both. Either way, lift and wing load change. Gust loads grow in proportion to airspeed, which is why pilots slow down in severe turbulence. A UAV’s autopilot must be designed to take the same precaution.</p>
+
+<h2 id="c7-materials">Materials</h2>
+<p class="sub">Strength, lightness and cost, roughly in that order.</p>
+<p>Aircraft have been built mainly from wood, aluminium and fibre-reinforced composites. Early model aircraft were wood and plastic. Aluminium and steel tubing followed, and many new UAVs use composites such as glass–epoxy, honeycomb and carbon fibre. Hobby aircraft are still mostly balsa with plastic film covering. Supersonic and hypersonic UAVs face higher loads and skin temperatures, so their noses and leading edges use titanium alloys, steel or ceramic composites. The top three selection criteria are <b>strength, lightness and cost</b>. Corrosion and fatigue resistance, environmental impact, ease of fabrication and supply also count. Engine mounts are typically chrome–molybdenum steel tubing on light UAVs and forged chrome–nickel–molybdenum on larger ones.</p>
+<p><b>Aluminium alloys</b> remain the most widely used aircraft structural material. Aluminium is alloyed with under 10% of copper, magnesium, manganese, silicon, lithium, iron, nickel or zinc. Alloy 2124, for example, contains 4.4% copper, 1.5% magnesium and 0.6% manganese. These alloys combine corrosion resistance, strength, light weight and fracture toughness. The aluminium–lithium–copper alloy 2095 reaches a proof stress of 510 N/mm² and a tensile strength of 585 N/mm², with 8% elongation. <b>Titanium</b> alloys keep considerable strength up to about 500 °C and have good fatigue properties.</p>
+<p>Large composite UAVs are often <b>metallised</b> so radar waves do not pass through the skin and reflect off the electronics inside. Global Hawk mixes materials by function: an aluminium semi-monocoque fuselage, composite wings and V-tail, and a composite bulbous nose that houses a large steerable satellite antenna and sensors.</p>
+
+<h2 id="c7-composites">Composites and construction</h2>
+<p class="sub">Fibres for strength, a matrix to hold them, and a core to space the skins apart.</p>
+<p>A <b>composite</b> combines two dissimilar constituents that keep their identities. The <b>fibre</b> (glass, carbon/graphite, ceramics or aramid) provides stiffness and strength. The <b>matrix</b> (polymers such as epoxy, or foam, and in some cases aluminium) holds the fibres together. Composites are expensive to produce, but the book lists many advantages for UAVs:</p>
+<ul>
+<li>Light weight, a high strength-to-weight ratio and corrosion resistance.</li>
+<li>Smooth compound curves and complex internal shapes that are easy to mould.</li>
+<li>Strong, simple structures that need neither expensive tooling nor highly skilled assemblers.</li>
+<li>Strength and stiffness that can be tailored by direction.</li>
+<li>Electrical insulation, radar transparency and no magnetism.</li>
+<li>Low maintenance, long-term durability, dimensional stability and a custom finish.</li>
+</ul>
+<p>Replacing aluminium with carbon-fibre-reinforced plastic saves about 20–30% of structural weight, and the CFRP is about three times as strong.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-sandwich" viewBox="0 0 680 240" role="img" aria-label="A sandwich panel in cross-section: two thin load-bearing skins of fibre laminate, bonded with resin to a thick lightweight core of honeycomb or foam. Labels list skin materials (E-glass, S-glass, Kevlar, graphite), resins (polyester, vinyl ester, epoxy) and cores (polystyrene, polyurethane, urethane polyester, PVC, aluminium honeycomb, balsa). Bending puts the top skin in compression and the bottom skin in tension while the core keeps them apart and stable."></svg></div>
+<figcaption><b>Figure 5.</b> Sandwich construction applies the I-beam idea to a whole panel. Stress-carrying skins sit far from the middle, and a light core holds them apart and keeps them from buckling. Resin bonds the layers and transfers stress through the skin.</figcaption>
+</figure>
+
+<p>In <b>sandwich construction</b>, a light honeycomb, corrugated or foam core is bonded between two stress-bearing skins. The panels have smooth outer surfaces, carry high stresses and need few supporting frames. The core stabilises the skins, and the bond holds them together. The principle is the I-beam’s: in bending, most stress is at the outer surfaces, so that is where the strong material goes. The book tabulates the usual ingredients:</p>
+<div class="scroll"><table class="cmp">
+<thead><tr><th>Layer</th><th>Options and notes</th></tr></thead>
+<tbody>
+<tr><td>Skin (reinforcement)</td><td><b>E-glass</b>, the standard fibreglass workhorse; <b>S-glass</b>, about 30% stronger; <b>Kevlar</b> (aramid), very strong but hard to work; <b>graphite</b>, long carbon chains, very strong and expensive. Available unidirectional (strongest along one axis) or bidirectional (woven), and layered or angled where strength is needed.</td></tr>
+<tr><td>Resin (matrix, bond)</td><td><b>Polyester</b>, common and used for everything from boats to bathtubs; <b>vinyl ester</b>, a polyester–epoxy hybrid; <b>epoxy</b>, the thermoset of home-built aircraft and model UAVs. Resins harden irreversibly and resist chemicals.</td></tr>
+<tr><td>Core</td><td><b>Polystyrene</b> foam is easily hot-wire cut into airfoils but dissolved by fuel. <b>Polyurethane</b> is carved, not hot-wired. <b>Urethane polyester</b> (surfboard foam) resists solvents. PVC, aluminium honeycomb and balsa are also used.</td></tr>
+</tbody>
+</table></div>
+<p>Radomes over radar scanners, satellite dishes or forward-looking seekers should be made of radar-transparent materials such as Kevlar, glass or honeycomb composites, so signals pass through undistorted.</p>
+<p><b>Construction.</b> Metal airframes are joined with rivets, bolts, screws, welds and adhesives. 3D printing has joined the toolbox in the past decade. Composites are made by <b>open moulding</b> (hand lay-up, chopped laminate, filament winding) or <b>closed moulding</b> in a two-sided mould or vacuum bag (compression moulding, pultrusion, reinforced reaction injection, resin transfer, vacuum bagging, centrifugal casting, continuous lamination). Low production volumes favour open moulding and vacuum bagging. A typical UAV wing is built by cutting a foam core to shape, sealing it so it does not soak up resin, then wetting it with resin and laying pre-cut fabric at the right orientations, one layer at a time, removing excess resin. Hollow parts are laid up inside a mould and bonded together. Thin-walled spars and longerons are formed or extruded into I, angle, Z, channel, rectangular or round sections.</p>
+
+<h2 id="c7-calcs">Basic calculations</h2>
+<p class="sub">Stress, deflection, buckling and the factor of safety.</p>
+<p>Real airframes are irregular assemblies with many degrees of freedom and redundant load paths, so engineers analyse idealised models. Distributed loads become point loads at nodes and skins become finite elements. Engineers then apply equilibrium, stress–strain and strain–displacement relations, energy methods, virtual work and superposition. Two formulations exist: the <b>stiffness</b> (displacement) method, which solves for displacements, and the <b>flexibility</b> (force) method, which solves for internal forces. The <b>finite element method</b> (FEM) divides the structure into small elements and solves the equations at every node together. Commercial packages include ANSYS, Nastran and Abaqus. Designs are often <b>fail-safe</b> (damage tolerant): if one member fails, the others carry its load until the failure is found.</p>
+<p>A wing half is modelled as a <b>cantilever</b> fixed at the root. The book’s basic relations are:</p>
+<div class="eq"><math display="block"><mi>σ</mi><mo>=</mo><mfrac><mi>N</mi><mi>A</mi></mfrac><mspace width="1.2em"/><mi>τ</mi><mo>=</mo><mfrac><mi>S</mi><mi>A</mi></mfrac><mspace width="1.2em"/><mi>E</mi><mo>=</mo><mfrac><mtext>stress</mtext><mtext>strain</mtext></mfrac><mspace width="1.2em"/><msub><mi>σ</mi><mi>max</mi></msub><mo>=</mo><mfrac><mrow><mi>M</mi><mi>c</mi></mrow><mi>I</mi></mfrac><mspace width="1.2em"/><msub><mi>τ</mi><mi>max</mi></msub><mo>=</mo><mfrac><mrow><mi>T</mi><mi>r</mi></mrow><mi>J</mi></mfrac></math></div>
+<p>σ is normal (tension or compression) stress from axial force N on area A, and τ is shear stress from shear force S. E is <b>Young’s modulus</b>: 71.7 GPa for aluminium, 46.2 GPa for glass and 207 GPa for carbon steel. In bending, c is the distance to the outermost fibre and I the second moment of area: bh³/12 for a b × h rectangle and πD⁴/64 for a solid circle. In torsion, T is torque and J the polar moment (πr⁴/2 for a round bar). The five basic stresses are tension, compression, torsion, shear and bending, and real members usually see several at once.</p>
+<p><b>Deflection</b> must be limited to avoid long-term damage and interference with the payload. A cantilever of length l with a concentrated end load F deflects by Fl³/3EI. Under a uniform load w per unit length it deflects by wl⁴/8EI at the tip. Real lift is roughly elliptical, so an equivalent uniform load is used. Global Hawk shows both directions on the ground and in the air. Its 39.9 m wing droops on the ground under 15,000 lb of fuel, 60% of the aircraft’s weight, then bends visibly upward in flight under lift.</p>
+<p><b>Buckling</b> is the sudden bowing of a slender member under compression. It often happens below the material’s yield stress, so spar caps, stiffened webs, stringers and thin panels usually fail by buckling rather than yielding. Thin webs buckle in shear at a fraction of their ultimate load. Stiffening is the cure, and predicting buckling loads is central to aircraft structural design.</p>
+<p>The <b>factor of safety</b> compares strength with stress: SF = S<sub>y</sub>/σ for normal loads and S<sub>ys</sub>/τ for shear, where S<sub>y</sub> is the yield strength. It is about 345 MPa for aerospace aluminium and 505 MPa for steel. SF &gt; 1 means no failure. Combined loads need a failure theory such as the maximum-shear-stress or distortion-energy (von Mises) criterion. Higher factors are safer but heavier and dearer. About 1.2–1.5 is recommended for wings and well above 2 for critical parts such as engine mounts.</p>
+
+<figure class="plate">
+<div class="ctl">
+<label>Half-span (m) <input type="number" id="c7-l" min="0.2" max="40" step="0.1" value="6"></label>
+<label>Lift on this half-wing (N) <input type="number" id="c7-f" min="1" max="500000" step="1" value="5000"></label>
+<label>Spar width b (cm) <input type="number" id="c7-b" min="0.5" max="80" step="0.1" value="10"></label>
+<label>Spar depth h (cm) <input type="number" id="c7-h" min="0.5" max="80" step="0.1" value="10"></label>
+<label>Material <select id="c7-mat"><option value="al" selected>Aerospace aluminium</option><option value="st">Carbon steel</option></select></label>
+<label>Load factor n <input type="range" id="c7-n" min="1" max="6" step="0.1" value="1"> <output id="c7-n-out" for="c7-n"></output></label>
+<div class="grp-b" role="group" aria-label="How the lift is applied">
+<button class="btn" type="button" data-w="tip" aria-pressed="true">All lift at the tip</button>
+<button class="btn" type="button" data-w="uniform" aria-pressed="false">Uniform along span</button>
+</div>
+<div class="grp-b" role="group" aria-label="Book examples">
+<button class="btn" type="button" data-x="72">Example 7.2</button>
+<button class="btn" type="button" data-x="71">Example 7.1</button>
+</div>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c7-spar" viewBox="0 0 680 330" role="img" aria-label="Top: the half-wing spar as a cantilever, drawn deflected under its load with the tip deflection labelled. Bottom: shear force and bending moment along the half-span, both largest at the root and zero at the tip."></svg></div>
+<div class="stats" aria-live="polite">
+<div><b id="c7-m">–</b>root bending moment</div>
+<div><b id="c7-s">–</b>maximum bending stress</div>
+<div><b id="c7-sf">–</b>factor of safety</div>
+<div><b id="c7-d">–</b>tip deflection</div>
+</div>
+<p class="log" id="c7-log" aria-live="polite"></p>
+<figcaption><b>Figure 6.</b> A single solid rectangular spar treated as a cantilever. It starts at the book’s Example 7.2: a 10 × 10 cm aluminium spar on a 6 m half-wing carrying 5,000 N, conservatively placed at the tip. That gives 30,000 N·m, 180 MPa and a factor of safety of 1.92. Raise the load factor to see when a 3 g pull-up would break it. Example 7.1 is a HALE half-wing (20 m, 30,000 N uniform, I ≈ 0.001 m⁴) that deflects 41.8 cm. The deflected shape is drawn to a fixed height, not to scale.</figcaption>
+</figure>
+
+<div class="note"><b>The two worked examples.</b> <b>Example 7.1</b>: a 20 m aluminium half-wing carries 30,000 N spread uniformly, so w = 1,500 N/m. With I = 0.001 m⁴, the tip deflects wl⁴/8EI = 1,500 × 20⁴ / (8 × 71.7 × 10⁹ × 0.001) ≈ 0.418 m. <b>Example 7.2</b>: a small UAV’s 6 m half-wing makes 5,000 N, which is assumed at the tip to be conservative. Root moment is 30,000 N·m. A 10 × 10 cm solid square spar has I = 0.1 × 0.1³/12 ≈ 8.33 × 10<sup>−6</sup> m⁴ and c = 0.05 m. So σ<sub>max</sub> = 30,000 × 0.05 / 8.33 × 10<sup>−6</sup> ≈ 180 MPa, and SF = 345/180 ≈ 1.92. The wing holds.</div>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>The structure keeps the shape, carries the loads and protects the contents. UAVs use light semi-monocoque shells in which skin, spars, ribs, frames and stringers all carry load.</li>
+<li>Spars resist bending. Ribs hold the airfoil. Skin carries shear but buckles in compression, so it is stiffened and divided into panels. Cutouts concentrate stress and need reinforcement.</li>
+<li>Bending moment M = ΣF<sub>i</sub>d<sub>i</sub> is greatest at the root (½FR for uniform lift). Stress is greatest in the outer fibres, hence I-beams, sandwich panels and tapered spars and wings.</li>
+<li>Load factor n = L/W = 1/cos φ in a turn. A 3 g manoeuvre triples the loads. The V–n diagram bounds safe flight with stall lines, limit load factors and dive speed. Gust loads grow with airspeed.</li>
+<li>Aluminium is still the most common material, but UAVs trend to composites: fibres in a resin matrix, about 20–30% lighter than aluminium, mouldable and radar-transparent.</li>
+<li>σ = Mc/I, deflection wl⁴/8EI (uniform) or Fl³/3EI (tip load), and SF = S<sub>y</sub>/σ, typically 1.2–1.5 for wings. Example 7.2 gives 180 MPa and SF 1.92. Example 7.1 gives 41.8 cm.</li>
+<li>Thin members usually fail by buckling before yielding, and fail-safe design lets the rest of the structure carry a failed member’s load.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../mission-planning-and-control-station/">Chapter 8: Mission planning and control station</a>: Part III moves to the ground, to the station from which operators plan, fly and exploit the mission.</p>
+<footer class="chapter-source">A standalone summary of Chapter 7 of <i>Introduction to UAV Systems</i> by Paul Gerin Fahlstrom, Thomas James Gleason and Mohammad H. Sadraey (Wiley, Aerospace Series, 5th edition, 2022), printed pages 135–160, written in new words with redrawn diagrams. The 200 kg shear and bending values are computed from the book’s formula, because its chart’s axis values do not match. Figure 6 is interactive and reproduces Examples 7.1 and 7.2 using a single solid rectangular spar. Figure 4’s speeds and the members in Figures 1, 2 and 5 are schematic.</footer>

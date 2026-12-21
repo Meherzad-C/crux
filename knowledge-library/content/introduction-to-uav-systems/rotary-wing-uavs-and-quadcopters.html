@@ -1,0 +1,149 @@
+<header class="reading-title">
+<p class="kick">Part VI · Launch and Recovery · Chapter 20 of 20</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 20</span>Rotary-wing UAVs and quadcopters</h1>
+<p class="lead">Hovering and vertical takeoff need vertical thrust, and for propeller-driven UAVs that means rotating wings. The price is low speed, high drag and no ability to glide. This last chapter surveys rotor layouts, from single rotors with tail rotors through coaxial and tandem pairs to multicopters. It covers the hybrids that try to have vertical flight and efficient cruise together. It ends with the quadcopter, which manages everything (lift, thrust, pitch, roll and yaw) by changing the speed of four fixed-pitch propellers.</p>
+<p class="meta">About 15 minutes to read · 5 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c20-configs" viewBox="0 0 680 270" role="img" aria-label="Four rotary-wing layouts seen from above. Single rotor: one main rotor whose torque is countered by a side-thrusting tail rotor that takes about 10 percent of the power. Coaxial: two counter-rotating rotors on one axis, one above the other, cancelling torque with no tail rotor. Tandem: two counter-rotating rotors fore and aft on the centreline. Quad rotor: four fixed-pitch rotors in an X, two turning clockwise and two anticlockwise, controlled by rotor speed alone."></svg></div>
+<figcaption><b>Figure 1.</b> Four rotary-wing layouts, after the book’s Figure 20.1. Each must cancel the reaction torque of its rotors: with a tail rotor, by counter-rotating pairs, or (accent) by spinning half of a multicopter’s rotors each way.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c20-why">Why rotors, and their price</a>
+<a href="#c20-layouts">Rotor layouts</a>
+<a href="#c20-hybrid">Hybrids</a>
+<a href="#c20-quad">The quadcopter</a>
+<a href="#c20-aero">How a propeller lifts</a>
+<a href="#c20-control">Control by rotor speed</a>
+<a href="#c20-autonomy">Stability, autonomy and avoiding collisions</a>
+</nav>
+
+<h2 id="c20-why">Why rotors, and their price</h2>
+<p class="sub">Vertical flight and hover, paid for in speed, drag and safety.</p>
+<p>Vertical takeoff and landing and the ability to hover are valuable, and for propeller-driven UAVs the conventional source of vertical thrust is a rotating wing. The weaknesses are real. Cruise speed is low and limited, because at higher speeds the rotor stalls. Drag is much higher, with a less streamlined body and no fixed wing. And a VTOL UAV cannot glide, so failure of any motor or of the power supply means an immediate uncontrolled crash.</p>
+<p>For roughly the first twenty years of unmanned flight, fixed wings were the only option, because their stability and control problems were already solved. Growing interest in VTOL and hover then drew attention and research money to rotary wings. Single-engine VTOL UAVs are mechanically complex and heavy. The first rotary-wing UAVs were helicopters, whose variable-pitch blades provide changes in thrust and control. The next big step used <b>several electric motors</b> with <b>fixed-pitch</b> blades, changing each rotor’s thrust by its speed. That removed the mechanical transmission and the complexity of pitch control. VTOL UAVs are inherently unstable and need closed-loop electronic stabilisation. Batteries are heavy and store limited energy, so range, endurance and speed are short, though rising energy density keeps improving them. UAVs can thus be <b>fixed-wing</b>, <b>rotary-wing</b> or <b>hybrid</b>, and hybrids have recently drawn growing interest from manufacturers.</p>
+
+<h2 id="c20-layouts">Rotor layouts</h2>
+<p class="sub">Single, coaxial, tandem and multirotor.</p>
+<p>Over the past thirty years the notable layouts have been the single rotor, twin coaxial rotors, twin tandem rotors, the quadrotor and other multicopters.</p>
+<p>The <b>single rotor</b> is the simplest, and the earliest and most widely used in manned aviation because its transmission is simple. By Newton’s third law the body tries to spin the opposite way to the rotor, so a small side-thrusting <b>tail rotor</b> provides counter-torque. That costs about 10% of engine power, makes the aircraft asymmetric, complicates directional control and makes loss of control more likely. A rotor-head control system (as on Yamaha’s unmanned helicopters) applies <b>cyclic</b> pitch for forward, back and sideways motion and <b>collective</b> pitch to hold height, and the throttle sets rotor speed. The controls interact, so a change to any one requires adjustment of the other two, and balanced hover becomes a cycle of constant correction. Remote pilots find single-rotor helicopters hard to fly because main and tail rotors must be controlled together with both sticks. Throttle and collective share one stick and cyclic the other, and the fore-and-aft stick also works the tail rotor. Examples:</p>
+<ul>
+<li><b>Yamaha RMAX</b> (1990s): 94 kg maximum takeoff mass, 3.63 m long, about 1 hour’s endurance, two-cylinder petrol engine, two-bladed rotor, flown by a line-of-sight operator. Designed for agriculture, it has been widely used in guidance and control research.</li>
+<li><b>Anduril Ghost 4</b> (2021): man-portable, all-electric, 2.274 m rotor, 52 knot cruise, over 100 minutes with a full mission payload, near-silent, modular with waterproof payload bays.</li>
+<li><b>Anavia HT-100</b>: up to 240 minutes’ endurance with a 65 kg payload, for mapping, surveillance, logistics, search and rescue, defence and precision agriculture.</li>
+</ul>
+<p><b>Twin coaxial rotors</b>, pioneered by Kamov, turn in opposite directions on concentric shafts, one hollow, about one axis. The torques cancel, and no power goes to a tail rotor, though interference between the rotors lowers efficiency. Control inputs to the two rotors are strongly coupled, a problem often handled by treating the coupling as an external disturbance. Without a tail rotor the aircraft can be perfectly symmetric, with lower drag. Adding a pusher engine for cruise turns it into a hybrid. Cyclic and collective pitch still control it, and it needs two gearboxes and two parallel controllers. Examples include the tube-shaped <b>Sprite</b> (about 4 miles’ range, 12 minutes, camera on a two-axis gimbal in its base) and Epson’s micro flying robot, at 12.3 g the book calls it the smallest and lightest UAV (136 mm rotor, 3.5 W, about 3 minutes). NASA and AeroVironment’s <b>Ingenuity</b> flew on Mars in 2021 on coaxial rotors 1.2 m across, with carbon-fibre foam-core blades for the thin atmosphere. It weighed 1.8 kg, had a 350 W motor, and carried a black-and-white navigation camera and a colour terrain camera.</p>
+<p><b>Twin tandem rotors</b> use two smaller counter-rotating rotors, usually fore and aft on the centreline, in place of one big one. A single rotor is generally lighter, cheaper and more efficient, and the two rotors interfere, but the tandem needs no tail rotor. Controlling and trimming two rotors is complex, eased by making them alike. The book knows of no operational tandem UAV. It mentions the Kaman <b>K-MAX Titan</b>, a medium-to-heavy unmanned helicopter with counter-rotating rotors lifting up to 6,000 lb, which first flew as an unmanned system in 2021.</p>
+<p><b>Multicopters</b> have more than two rotors, preferably an even number (4, 6, 8), so counter-rotating rotors balance the torque with nothing else needed. They do away with cyclic and collective pitch and with mechanical transmissions. The blades are fixed-pitch and each rotor’s thrust is changed by its speed, usually with electric motors on small UAVs. The popular forms are the quadcopter, the hexacopter (Aurelia X6) and the octocopter (Aurelia X8). They appeal to model flyers and aerial photographers. Larger multicopters cost more, weigh more and are harder to build, but carry more payload. Wingcopter’s eight-motor <b>Wingcopter 198</b> (2021), an electric VTOL fixed-wing drone, carries 13 lb over 47 miles and can make three deliveries per flight.</p>
+
+<h2 id="c20-hybrid">Hybrids</h2>
+<p class="sub">Rotors for takeoff, wings for cruise, and the hard part in between.</p>
+<p>Rotary-wing UAVs are much slower than fixed-wing ones because of their drag, and fixed-wing UAVs cannot take off vertically. <b>Hybrids</b> try to combine the two. There are four main kinds.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c20-hybrids" viewBox="0 0 680 300" role="img" aria-label="Four hybrid configurations. Tilt rotor: rotors at the wingtips tilt 90 degrees from lifting to propelling; complex drive, costly, demanding transition; manned examples V-22 and AW609, no operational UAV known. Tilt wing: the whole wing and its engines tilt; the wing stalls during transition and control surfaces lose effect; not recommended. Thrust vectoring: rotating jet nozzles plus reaction jets for attitude in hover; costly, heavy, thirsty and accident-prone; Harrier. Fixed wing plus quadcopter: four lift motors used only for takeoff, landing and hover, stopped with blades aligned in cruise, plus a cruise engine; flying examples ThunderB-VTOL, FVR-90 and Penguin C Mk2."></svg></div>
+<figcaption><b>Figure 2.</b> Four hybrid layouts. The tilting designs pay for their transition with mechanism and control difficulty. The fixed-wing-plus-quadcopter combination (accent) carries dead motors in cruise but avoids transition mechanisms, and it is the one flying in UAVs today.</figcaption>
+</figure>
+
+<p>A <b>tilt rotor</b> has an engine and rotor at each wingtip. The rotor disc is horizontal for vertical flight and hover. As speed builds, the rotors tilt slowly forward through 90° until they act as propellers, while the wing stays fixed. Transferring drive to a tilting rotor is mechanically complex, the engines must run over at least 90° of tilt (complicating fuel systems), and the conversion mechanism makes it expensive. The great challenge is a smooth, safe transition, which needs a very accurate and reliable closed-loop control system. Manned examples are the V-22 Osprey and AW609. The book knows of no operational tilt-rotor UAV.</p>
+<p>A <b>tilt wing</b> tilts the whole wing with its engines through 90°. That needs more power to tilt two components, though the drive is mechanically simpler. The transition is the big problem, specifically pitch control and holding height. The flow over the wing must stay attached while forces, moments and thrust constantly change. In practice, as the wing tilts forward its angle of attack only falls below the stall angle late in the process. Until then the wing is stalled, its lift and pitching moment are not fully available and the control surfaces are ineffective. Thrust’s vertical component is reduced gradually as the aircraft accelerates past stall speed. The book does <b>not recommend</b> this layout, on grounds of structural safety and reliability. A related idea is folding the wing in flight, which PetroDynamics is developing as a way to switch between rotorcraft and fixed-wing forms.</p>
+<p><b>Thrust vectoring</b> suits jet-powered UAVs. Rotating nozzles turn the fan and core exhaust from straight down for hover to straight back for cruise, and four nozzles are recommended for control in all three axes. They must move strictly in unison, since any mismatch quickly loses control. In hover the aerodynamic surfaces do nothing, so attitude needs reaction-control jets at the nose, wingtips and tail, fed with bleed air, or vanes in the jet, which may lack force or response. The result is costly, heavy, mechanically complex, thirsty and hard to control. The Harrier proved it in manned aircraft. (The book also lists the F-22, whose thrust vectoring is for manoeuvring, not vertical flight.) The book knows of no operational thrust-vectoring UAV. The layout is also accident-prone: Marine Corps Harriers had three times the accident rate of its F/A-18s, mostly in takeoff and landing.</p>
+<p>The <b>fixed-wing quadcopter combination</b> adds four vertical lift motors to an ordinary fixed-wing aircraft with its own cruise engine, so it has at least five. The lift motors run only for takeoff, landing and hover and stop in cruise, with their blades aligned with the airflow to cut drag. BlueBird Aero’s <b>ThunderB-VTOL</b> has flown hundreds of times, providing GPS-tagged HD video and photogrammetric mapping. The Navy chose L3Harris’s <b>FVR-90</b> (4.8 m span, 2.48 m long, 53 kg, up to 10 kg payload including a multispectral EO/IR sensor, flown by a pilot and a maintainer) for trials in austere locations without support systems. UAV Factory’s <b>Penguin C Mk2 VTOL</b> (32 kg maximum takeoff mass, 4.5 kg payload, up to 14+ hours) pairs quad lift motors with an inverted-V-tail fixed wing and a piston pusher.</p>
+
+<h2 id="c20-quad">The quadcopter</h2>
+<p class="sub">Four motors, four fixed-pitch propellers, no gearbox.</p>
+<p>Quadcopters have become hugely popular as sensors and control systems have shrunk in size, weight and cost. Control by propeller speed is simple, and the design scales up and down easily. The book gives five reasons: they <b>hover</b>, they are <b>small and portable</b>, they are <b>cheap</b>, they are <b>quick</b> to capture live events, and they are comparatively <b>safe</b>. Unlike a helicopter, with its main rotor, gearbox, hub and tail rotor, a quadcopter has no gearbox and no moving parts except motors and propellers. It vibrates less, is less fussy about where its centre of gravity sits, and its small rotors make it safer indoors. It suits filming from many angles, as in films and sport, and may change journalism.</p>
+<div class="scroll"><table class="cmp">
+<thead><tr><th>Feature</th><th>Typical quadcopter</th></tr></thead>
+<tbody>
+<tr><td>Engines</td><td>Four electric DC motors, battery-powered</td></tr>
+<tr><td>Arrangement</td><td>All thrusting upward, in an X</td></tr>
+<tr><td>Propeller rotation</td><td>Two clockwise, two anticlockwise</td></tr>
+<tr><td>Takeoff and landing</td><td>Vertical, with hover</td></tr>
+<tr><td>Landing gear</td><td>Fixed skids</td></tr>
+<tr><td>Speed and drag</td><td>Slow, high drag</td></tr>
+</tbody>
+</table></div>
+<p>Every motor pushes upward, so the only way to move sideways, forwards or backwards is to <b>tilt the whole body</b>. The total rotor force then has a horizontal component that drives the vehicle and a vertical component that balances the weight. Drag is high: the rotors are unshrouded, the body is not streamlined and the skids are fixed. Top speed is therefore low. The payload, usually a camera, hangs under the body, faired or not. The propellers are much shorter than a helicopter’s blades and easier to make.</p>
+
+<h2 id="c20-aero">How a propeller lifts</h2>
+<p class="sub">A rotating wing whose force grows with the square of its speed.</p>
+<p>A propeller converts motor power into an aerodynamic force, and the wing equations of Chapter 3 apply to it as a rotating wing. The wing lift formula <i>L</i> = ½<i>ρV</i>²<i>SC</i><sub>L</sub> becomes, for a propeller,</p>
+<div class="eq"><math display="block"><msub><mi>F</mi><mi>P</mi></msub><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>ρ</mi><msubsup><mi>V</mi><mtext>av</mtext><mn>2</mn></msubsup><msub><mi>S</mi><mi>P</mi></msub><msub><mi>C</mi><mrow><mi>L</mi><mi>P</mi></mrow></msub></math></div>
+<p>with <i>S</i><sub>P</sub> the blade planform area and <i>C</i><sub>LP</sub> the propeller lift coefficient, typically 0.2–0.4. Local blade speed rises from zero at the hub to a maximum at the tip, <i>V</i> = <i>rω</i>, so the average <i>V</i><sub>av</sub> is taken as about <b>70% of tip speed</b>. Tip speed must stay well below the speed of sound to avoid shock waves, which limits diameter. Since the speed is proportional to <i>ω</i>, the force goes as its square, <b><i>F</i><sub>P</sub> = <i>k</i><sub>1</sub><i>ω</i>²</b>. For a small quadcopter <i>k</i><sub>1</sub> is typically about 10<sup>−6</sup> N/(rad/s)² with <i>ω</i> in rad/s.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c20-blade" viewBox="0 0 680 290" role="img" aria-label="Airspeed along a propeller blade from hub to tip. In hover the speed rises linearly from zero at the hub to the tip speed, with the average taken as about 70 percent of tip speed. In forward flight each blade element also meets the aircraft's forward speed, and the resultant is the square root of the sum of the squares, which raises the speed most near the hub."></svg></div>
+<figcaption><b>Figure 3.</b> Airspeed along a blade (illustrative: 10 cm radius at 1,500 rad/s, 150 m/s at the tip). In hover the speed rises linearly from hub to tip, and the book takes the average as 70% of tip speed (dashed). In forward flight, here at 15 m/s, each element meets the vector sum √(<i>V</i><sub>∞</sub>² + (<i>rω</i>)²), which matters most near the hub.</figcaption>
+</figure>
+
+<p>Quadcopter propellers are usually <b>fixed-pitch</b>, set for either hover or cruise, so they seldom work at best efficiency. Typical commercial fixed-pitch propellers are 60–80% efficient, so 20–40% of the motor’s power is lost, mainly to propeller drag. In cruise each blade element follows a circle plus the aircraft’s forward motion, so it meets the vector sum of the free-stream speed and its own circumferential speed, <i>V</i><sub>p</sub> = √(<i>V</i><sub>∞</sub>² + <i>V</i><sub>θ</sub>²), with <i>V</i><sub>θ</sub> = <i>Rω</i>.</p>
+
+<h2 id="c20-control">Control by rotor speed</h2>
+<p class="sub">Speed some rotors up and others down; never move a control surface.</p>
+<p>Quadcopters have no cyclic or collective pitch and no elevator, rudder or ailerons. Each rotor has its own motor at the rotor head, and flight is controlled by changing the individual motor speeds. The rotors provide both lift (the vertical component) and thrust (the horizontal component), and rotations come from differences in rotor thrust and torque, not aerodynamic moments. The motors are alike. In vertical takeoff, landing and hover all four spin at the same speed. Two turn clockwise and two anticlockwise, so the yaw torques cancel and no tail rotor is needed. (The book’s text says all four turn clockwise at one point. It means two each way.)</p>
+<p>To <b>move forward</b>, the two rear rotors speed up to pitch the nose down and tilt the thrust forward. Total thrust must also rise so no height is lost, and the rotor speeds are then evened out again. In general, pitch, roll or yaw comes from speeding up one rotor or an adjacent pair and slowing the opposite one. Real control laws must allow for the wakes and interference between propellers. Each rotor spinning one way puts an opposite reaction torque on the body. That is how <b>yaw</b> is controlled: speed up the pair turning one way and slow the other pair, keeping total thrust.</p>
+
+<figure class="plate">
+<div class="ctl">
+<div class="grp-b" role="group" aria-label="Manoeuvre">
+<button class="btn" type="button" data-k="hover" aria-pressed="true">Hover</button>
+<button class="btn" type="button" data-k="climb" aria-pressed="false">Climb</button>
+<button class="btn" type="button" data-k="fwd" aria-pressed="false">Pitch forward</button>
+<button class="btn" type="button" data-k="right" aria-pressed="false">Roll right</button>
+<button class="btn" type="button" data-k="yaw" aria-pressed="false">Yaw right</button>
+</div>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c20-mix" viewBox="0 0 680 300" role="img" aria-label="A quadcopter in X layout seen from above, nose up the page, with front-left and rear-right rotors turning clockwise and front-right and rear-left anticlockwise. For the chosen manoeuvre, each rotor is marked faster, slower or unchanged, with the resulting net thrust, pitch, roll and yaw tendency."></svg></div>
+<p class="log" id="c20-mix-log" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Control mixing on an X quadcopter seen from above. The assignment of rotation directions to positions is one common convention. Faster rotors (accent, larger) and slower ones (support colour, smaller) produce each manoeuvre. Pitch and roll come from thrust differences across the body. Yaw comes from the reaction torque of the pairs that turn each way.</figcaption>
+</figure>
+
+<p>With rotation directions signed, the total rotor force in level flight is <i>F</i> = <i>k</i><sub>1</sub>(<i>ω</i><sub>1</sub>|<i>ω</i><sub>1</sub>| + … + <i>ω</i><sub>4</sub>|<i>ω</i><sub>4</sub>|), written so that all four contributions point upward whichever way each rotor turns. Tilted at pitch angle <i>θ</i>, that force splits into lift and thrust:</p>
+<div class="eq"><math display="block"><mi>L</mi><mo>=</mo><msub><mi>F</mi><mi>z</mi></msub><mo>=</mo><mi>F</mi><mi>cos</mi><mi>θ</mi><mspace width="2em"/><mi>T</mi><mo>=</mo><msub><mi>F</mi><mi>x</mi></msub><mo>=</mo><mi>F</mi><mi>sin</mi><mi>θ</mi></math></div>
+
+<figure class="plate">
+<div class="ctl">
+<label>Mass (kg) <input type="number" id="c20-m" min="0.1" max="30" step="0.05" value="1"></label>
+<label><i>k</i><sub>1</sub> (×10⁻⁶ N/(rad/s)²) <input type="number" id="c20-k" min="0.1" max="100" step="0.1" value="1"></label>
+<label>Pitch angle <input type="range" id="c20-th" min="0" max="40" step="1" value="0"> <output id="c20-th-o">0°</output></label>
+<div class="grp-b" role="group" aria-label="Presets">
+<button class="btn" type="button" data-h="hov">1 kg, hover</button>
+<button class="btn" type="button" data-h="cru">1 kg, 20° cruise tilt</button>
+<button class="btn" type="button" data-h="hvy">2.5 kg, larger propellers</button>
+</div>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c20-tilt" viewBox="0 0 680 280" role="img" aria-label="Side view of a quadcopter tilted nose down by the pitch angle, with the total rotor force along its tilted axis split into a vertical lift equal to the weight and a horizontal thrust, and the rotor speed each motor needs."></svg></div>
+<div class="stats"><div><b id="c20-F">–</b>total rotor force</div><div><b id="c20-T">–</b>forward thrust</div><div><b id="c20-w">–</b>each rotor’s speed</div></div>
+<p class="log" id="c20-tilt-log" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> Hover and forward tilt. To hold height while pitched at <i>θ</i>, the vertical component <i>F</i> cos <i>θ</i> must equal the weight. Total force must rise by 1/cos <i>θ</i>, and each rotor’s speed by the square root of that. With the book’s typical <i>k</i><sub>1</sub> = 10⁻⁶, a 1 kg quadcopter hovers with each rotor near 1,570 rad/s (about 15,000 rpm).</figcaption>
+</figure>
+
+<p>Many control laws have been tried. One of the simplest and most effective is <b>PID</b> (proportional-integral-derivative). The commercial MicroPilot MP2128-series autopilot uses PID feedback with user-adjustable gains.</p>
+
+<h2 id="c20-autonomy">Stability, autonomy and avoiding collisions</h2>
+<p class="sub">Artificial stability, onboard AI and detect-and-avoid.</p>
+<p>Quadcopters are not inherently stable and need closed-loop control for artificial stability. The book argues that this makes them less sensitive to gusts than fixed-wing UAVs and quicker to respond. First-person-view (FPV) racers are notorious for crashing, and a parallel command-augmentation system can save them in hard manoeuvres. <b>Onboard AI</b> is arriving. Anduril’s Ghost 4 uses it to identify and track people, missiles and equipment. In 2021 the US Air Force flew its Skyborg autonomy core system on a Kratos UTAP-22 Mako, aiming at a family of UAVs teamed with fighters such as the F-35 and F-15EX for missions too risky for pilots.</p>
+<p><b>Detect-and-avoid (DAA)</b> improves safety and widens the flight envelope, and it is a requirement for <b>beyond visual line of sight (BVLOS)</b> flight in uncontrolled airspace. Sagetech Avionics and Hover are developing onboard DAA for UAVs flying above 400 ft beyond line of sight in the US National Airspace System. DAA and command-and-control (C2) for BVLOS are being built into autopilots such as uAvionix’s. Skytrac’s IMS-350 provides C2 for mapping, photogrammetry, lidar and logistics. Iris Automation’s Casia DAA system won Canadian approval for BVLOS flights inspecting power lines, with automatic collision-avoidance manoeuvres.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Rotors buy vertical flight and hover at the cost of low speed, high drag and no gliding: lose a motor or the power, and it falls.</li>
+<li>Every rotor layout must cancel torque: a tail rotor (about 10% of power, asymmetric), coaxial or tandem counter-rotating pairs, or multicopters with half their rotors each way.</li>
+<li>Helicopters steer with cyclic and collective pitch, whose interacting controls make hover demanding. Multicopters use fixed-pitch blades and vary rotor speed.</li>
+<li>Hybrids: tilt rotor and tilt wing struggle with transition, and thrust vectoring is costly and accident-prone. Fixed wing plus quad lift motors is what flies today (ThunderB, FVR-90, Penguin C).</li>
+<li>Propeller force is ½<i>ρV</i><sub>av</sub>²<i>S</i><sub>P</sub><i>C</i><sub>LP</sub>, with <i>V</i><sub>av</sub> ≈ 0.7 tip speed and <i>C</i><sub>LP</sub> 0.2–0.4, so <i>F</i> = <i>k</i><sub>1</sub><i>ω</i>². Fixed-pitch propellers are 60–80% efficient.</li>
+<li>A quadcopter moves by tilting: lift = <i>F</i> cos <i>θ</i>, thrust = <i>F</i> sin <i>θ</i>. Pitch and roll come from opposite-rotor speed differences, and yaw from reaction torque between the clockwise and anticlockwise pairs.</li>
+<li>Quadcopters need closed-loop stabilisation, usually PID. Onboard AI and detect-and-avoid are what open up BVLOS operation.</li>
+</ul>
+</div>
+<p class="next">That completes the book. Back to the start: <a href="../history-and-overview/">Chapter 1: History and overview</a>, where unmanned flight began with target drones and the Aquila.</p>
+<footer class="chapter-source">A standalone summary of Chapter 20 of <i>Introduction to UAV Systems</i> by Paul Gerin Fahlstrom, Thomas James Gleason and Mohammad H. Sadraey (Wiley, Aerospace Series, 5th edition, 2022), printed pages 405–417, written in new words with redrawn diagrams in place of the book’s photographs. Corrections: the book says at one point that two propellers turn clockwise “while the other two are rotating clockwise”, which should read anticlockwise. It lists the F-22 among thrust-vectoring VTOL aircraft, but the F-22’s vectoring is for manoeuvring. Figure 3 uses an illustrative propeller. Figure 5 is interactive and uses the book’s <i>F</i> = <i>k</i><sub>1</sub><i>ω</i>² with its typical <i>k</i><sub>1</sub>. The 2.5 kg preset assumes a larger <i>k</i><sub>1</sub> of 4 × 10⁻⁶ for bigger propellers.</footer>

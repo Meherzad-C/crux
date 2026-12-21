@@ -1,0 +1,144 @@
+<header class="reading-title">
+<p class="kick">Part V · Data Links · Chapter 15 of 20</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 15</span>Data-rate reduction</h1>
+<p class="lead">A UAV camera produces far more data than any affordable jam-resistant link can carry: about 74 Mbps of raw video against perhaps 10 Mbps, or 1 Mbps at long range. The gap is closed by compression, which keeps the information in fewer bits, and by truncation, which throws some away. Experiments show how far each can go before operators suffer. Detection tolerates heavy compression, and searching stationary scenes tolerates very low frame rates. Anything closed-loop, such as tracking a moving target, needs frames fast or clever compensation for the delay.</p>
+<p class="meta">About 14 minutes to read · 5 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c15-chain" viewBox="0 0 680 250" role="img" aria-label="The data-rate reduction chain. A 640 by 480 sensor at 8 bits per pixel and 30 frames per second produces about 74 megabits per second. Compression, by difference and transform coding, reduces the bits per pixel while preserving almost all information. Truncation reduces the frame rate, the field of view or the resolution, discarding information. The result fits the data link, at about 10 megabits per second for an anti-jam link or 1 megabit per second at long range. On the ground the data is reconstructed for the operator."></svg></div>
+<figcaption><b>Figure 1.</b> From 74 Mbps at the sensor to what the link can carry. Compression keeps (almost) all the information in fewer bits. Truncation (accent) discards some. Where the reduction happens, in the sensor or the data link, is a design choice the chapter closes on.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c15-why">The mismatch</a>
+<a href="#c15-cvt">Compression versus truncation</a>
+<a href="#c15-gray">Coding the gray scale</a>
+<a href="#c15-ops">How much compression operators tolerate</a>
+<a href="#c15-frame">Frame rate and control loops</a>
+<a href="#c15-budget">Putting numbers together</a>
+<a href="#c15-other">Non-video data</a>
+<a href="#c15-where">Where to reduce the rate</a>
+</nav>
+
+<h2 id="c15-why">The mismatch</h2>
+<p class="sub">Bandwidth is the scarcest thing a link has.</p>
+<p>For any link, bandwidth (the data rate, in bits per second) is precious. The spectrum is finite and shared, and Chapter 14 showed that anti-jam capability eats bandwidth. A UAV uplink needs only a few kbps for flight and payload commands. The downlink needs a low-rate status channel plus a sensor channel that wants far more. A high-resolution TV or FLIR produces up to about 75 Mbps raw. Example 14.3 suggested about 10 Mbps is the practical ceiling for an AJ link, and above about 1 Mbps may be infeasible for a “long-range, moderate-cost, jam-resistant” link, depending on how those adjectives become numbers. Raw sensor data cannot go to the ground, so onboard processing must cut it to fit. Range is fixed by the mission and the jamming by the enemy, so data rate may be the only major parameter left to trade if cost is to stay moderate.</p>
+
+<h2 id="c15-cvt">Compression versus truncation</h2>
+<p class="sub">Keep the information in fewer bits, or discard what you do not need.</p>
+<p><b>Compression</b> re-encodes the data into a more efficient form from which the original can be reconstructed on the ground, whether or not every part is useful. It works by removing redundancy and restoring it on the ground. In practice algorithms lose a little. The book’s simple example is an air-temperature sensor reporting every second. If the value has not changed, send nothing, and let the ground display hold the old value. That can cut the bits many times over with no loss.</p>
+<p><b>Truncation</b> throws data away. Done intelligently, it discards what the mission does not need. Video at 30 frames per second (fps) is mostly cosmetic, to avoid flicker and jerkiness. No operator uses new information at 30 Hz, so dropping every other frame halves the rate with little or no effect. If compression and harmless truncation are not enough, useful information must go, and performance may suffer. But the designer and user often control what is essential (the aircraft’s height, say) and what is merely nice to have (a target’s colour), by choosing how the mission is flown.</p>
+
+<h2 id="c15-gray">Coding the gray scale</h2>
+<p class="sub">Neighbouring pixels are alike, so send the differences.</p>
+<p>Video is a sequence of frames, each a grid of <b>pixels</b>, each with a brightness value on a <b>gray scale</b>, from black through grays to white, with no colour. Raw digitised video typically uses 6 or 8 bits per pixel. At 640 × 480 = 307,200 pixels, 8 bits and 30 fps, that is about 74 Mbps, which the book rounds to nearly 75. Colour needs more bits per pixel, so colour is one of the first things a UAV sensor design may give up.</p>
+<p>Pictures are highly redundant. A patch of sky has the same brightness throughout, and except at edges, brightness changes smoothly. <b>Difference coding</b> describes each pixel by its difference from the previous one, using a small fixed number of bits. With 3 bits, the codes 0, ±1, ±2 and ±3 can stand for difference <i>ranges</i> chosen from the statistics of typical scenes, so a sharp black-to-white edge is not lost entirely:</p>
+<div class="scroll"><table class="cmp">
+<thead><tr><th>3-bit code</th><th>Actual difference represented</th></tr></thead>
+<tbody><tr><td>0</td><td>0 to ±2</td></tr><tr><td>±1</td><td>±3 to ±8</td></tr><tr><td>±2</td><td>±9 to ±16</td></tr><tr><td>±3</td><td>±17 to ±32</td></tr></tbody>
+</table></div>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c15-diff" viewBox="0 0 680 304" role="img" aria-label="Brightness along one scan line on a 6-bit scale. The original line has smooth shading, a sharp shadow edge from about 10 to 60, and fine texture. The line reconstructed from 3-bit difference codes follows the smooth parts closely, takes several pixels to climb the sharp edge, and smooths away the fine texture."></svg></div>
+<figcaption><b>Figure 2.</b> Difference coding at 3 bits per pixel on one scan line (an illustrative line; each code reconstructs the middle of its range in the table above). Smooth shading survives. The sharp shadow edge takes several pixels to climb, and fine texture is smoothed. This is the loss of fidelity that buys a factor of 2 over 6-bit raw video.</figcaption>
+</figure>
+
+<p>This halves 6-bit video to 3 bits, at some cost in fidelity, and difference coding can reach about 2 bits per pixel. More sophisticated methods resemble a <b>Fourier transform</b>. The picture, broken into blocks of about 16 × 16 pixels, is converted to spatial frequencies. Most of a scene’s information is at low frequencies, so high-frequency coefficients can be dropped or abbreviated, and bits can be spent unevenly: very few on a block of clear sky or featureless meadow, more on detailed objects. Difference and transform coding together can send <b>recognisable</b> pictures at about <b>0.1 bits per pixel</b>, 60–80 times less than raw. A 640 × 480, 30 fps video then needs under 1 Mbps. But the reconstruction has lower resolution, compressed gray scale and artefacts.</p>
+
+<h2 id="c15-ops">How much compression operators tolerate</h2>
+<p class="sub">Groups of targets survive 0.4 bits per pixel; single targets need about 1–1.5.</p>
+<p>Army RPV experiments measured operator performance with difference plus cosine-transform coding against armoured vehicles and artillery at typical RPV ranges and angles. The measure was how many TV lines across the target the operator needed to detect or recognise it. Needing more lines means zooming in. That shrinks the field of view in both directions, so search time for an area rises roughly with the <b>square</b> of the lines required. Performance was measured for single targets and for arrays of ten. Arrays were easier to find, because spotting one leads the eye to the rest, like several people walking across a field instead of one.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c15-ops-fig" viewBox="0 0 680 310" role="img" aria-label="Schematic of TV lines needed across a target against bits per pixel from 0 to 6. For detection of arrays of targets the requirement stays flat down to 0.4 bits per pixel, the lowest tested. For single targets detection begins to degrade at 1.5 bits per pixel and is seriously degraded below 1. Recognition of arrays holds down to 0.8 bits per pixel and degrades significantly at 0.4."></svg></div>
+<figcaption><b>Figure 3.</b> A schematic of the experimental findings the book reports, not the measured curves. Detecting arrays of targets is unaffected down to 0.4 bits per pixel. Single targets begin to suffer at 1.5 and suffer badly below 1. Recognising arrays holds to 0.8. Results depend on the particular algorithm, but every experiment reviewed held up to 1.0–1.5 bits per pixel.</figcaption>
+</figure>
+
+<p>For <b>arrays</b>, detection was unaffected down to 0.4 bits per pixel, the lowest tested, and recognition held to 0.8, degrading significantly at 0.4. For <b>single targets</b>, detection began to degrade at 1.5 bits per pixel and was seriously degraded below 1, with recognition similar. So 0.4 bits per pixel may suit some missions, such as finding major units well behind the lines or large herds on a range, provided a narrow, magnified field of view is available for recognising what is found. Something between <b>1.0 and 1.5 bits per pixel</b> should serve most missions. Results depend on the algorithm, but every experiment reviewed held up to 1.0–1.5, which gives an upper bound on the bits needed. There is no fundamental reason better coding could not make 0.1 acceptable for some uses. Compression under operator control, trading picture quality against other parameters by mission phase, may also be worth having.</p>
+
+<h2 id="c15-frame">Frame rate and control loops</h2>
+<p class="sub">Search can live with a frame every few seconds; tracking cannot.</p>
+<p>Once bits per pixel are as low as they will go, the number of pixels sent must fall, which is truncation. The simplest way is a lower <b>frame rate</b>. Thirty fps was chosen to avoid flicker. Little on the ground moves in 1/30 s, and the ground display can store each frame and refresh at 30 Hz whatever the transmission rate. Most observers do not notice 15 fps unless told. At 7.5 fps, motion or a moving viewpoint looks jerky, and below that individual frames are obvious. Yet some tasks are unaffected. Experiments found the time to detect a target already in the field of view unchanged down to 0.23 fps, consistent with an operator needing about 4 s to search a screen. In a step/stare search that holds each area about 4 s, roughly 0.25 fps should do.</p>
+<p><b>Closed-loop</b> tasks are different: coarse slewing to look at an area, precision pointing at a target, locking an auto-tracker, manual tracking, and in some UAVs landing by a downward-fixed camera. Low frame rates delay the operator’s view of the results of their commands. Long transmission delays, from satellite relays or multi-node packet networks, have nearly the same effect. The operator sees old pictures and their commands arrive late. If 1 fps causes trouble, about 1 s of round-trip latency will too. Aquila and MICNS proved the point, and unaccommodated delays can be catastrophic. Experiments compared three control modes for precision slewing:</p>
+<div class="trio">
+<div><b>Continuous</b>A joystick commands a slew rate proportional to its deflection, held until released.</div>
+<div><b>Bang-bang</b>Discrete up, down, left and right steps, like cursor keys, repeating while held.</div>
+<div><b>Image motion compensation (IMC)</b>A cursor computed from aircraft and gimbal data shows where the sensor is pointing now, on the old frame. The next frame is centred where the cursor was.</div>
+</div>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c15-modes" viewBox="0 0 680 310" role="img" aria-label="Schematic of time to complete a fine slew against frame rate from 0 to 8 frames per second for three control modes. Continuous rate control is already degraded at 1.88 frames per second and fails below about 1. Bang-bang control also fails catastrophically below about 1 frame per second. Image motion compensation stays fast down to 0.12 frames per second. Markers show the thresholds: manual tracking of moving targets needs about 3.75 frames per second and manual coarse search about 1.88."></svg></div>
+<figcaption><b>Figure 4.</b> A schematic of the frame-rate findings the book reports. Continuous and bang-bang slewing collapse below about 1 fps, and continuous control is already degraded at 1.88 fps. Image motion compensation (accent) keeps working at 0.12 fps. Manual tracking of moving targets needs about 3.75 fps whatever the mode.</figcaption>
+</figure>
+
+<p>Continuous and bang-bang control <b>fail catastrophically</b> much below 1 fps, and continuous control is seriously degraded even at 1.88 fps. IMC performs well down to <b>0.12 fps</b>. Aquila, which began with continuous control and later adopted a form of IMC, confirmed this at 1–2 fps and above. These results apply to stationary targets. Locking an auto-tracker on a <b>moving</b> target needs the operator to track it at least briefly, so it is not locked to the background. Aquila operators tried pre-positioning the sensor ahead of a target and catching it as it passed, with little success. Lock-on to movers therefore needs frame rates like manual tracking, which suffers little down to <b>3.75 fps</b> and then rapidly becomes impossible. For manually controlled coarse search of a large area, all three modes behaved alike, with a clear break at <b>1.88 fps</b>. Aquila’s experience suggests area searches should be run by software in step/stare. They should then behave like the detection results above and hold to at least 1 fps.</p>
+<p>Two other forms of truncation are <b>resolution reduction</b> (averaging neighbouring pixels to halve or quarter the count in each direction) and <b>field-of-view truncation</b> (cropping). Some evidence favours halving resolution in each axis over compressing from 2 to 0.5 bits per pixel for the same factor of 4. But standard sensor models suggest halving resolution halves detection range, so the field of view must shrink by the same ratio, the same result as simply cropping by 2 in each axis. These are the least desirable methods, but they help when even the lowest bits per pixel cannot support the frame rate a task needs. For example, to track a mover at 3.75 fps, crop the field of view by 2 or 4, or zoom the sensor in for surplus resolution and discard the surplus.</p>
+
+<h2 id="c15-budget">Putting numbers together</h2>
+<p class="sub">Factors of 10–100 in frame rate times 2.5–10 in bits per pixel.</p>
+<p>The book’s recommendations:</p>
+<div class="scroll"><table class="cmp">
+<thead><tr><th>Mission</th><th>Recommended or acceptable reduction</th></tr></thead>
+<tbody>
+<tr><td>Searching for isolated single targets</td><td>Compression to 1.0–1.5 bits/pixel</td></tr>
+<tr><td>Searching for arrays of targets (convoys, groups of people, compounds, company-strength units)</td><td>Compression to 0.4 bits/pixel or lower</td></tr>
+<tr><td>Automated search, precision slewing, auto-tracker lock-on to stationary targets</td><td>Frame rate down to 0.12–0.25 fps (with IMC)</td></tr>
+<tr><td>Manual tracking and lock-on to moving targets</td><td>Frame rate down to 3.75 fps</td></tr>
+<tr><td>Special cases</td><td>Resolution reduction or field-of-view truncation</td></tr>
+</tbody>
+</table></div>
+
+<figure class="plate">
+<div class="ctl">
+<label>Bits per pixel after compression <select id="c15-bpp">
+<option value="8">8 (raw)</option><option value="6">6 (raw)</option><option value="3">3 (difference coding)</option><option value="2">2</option><option value="1.5">1.5</option><option value="1" selected>1.0</option><option value="0.8">0.8</option><option value="0.4">0.4</option><option value="0.1">0.1</option>
+</select></label>
+<label>Frame rate <select id="c15-fps">
+<option value="30">30 fps</option><option value="15">15 fps</option><option value="7.5">7.5 fps</option><option value="3.75" selected>3.75 fps</option><option value="1.88">1.88 fps</option><option value="1">1 fps</option><option value="0.25">0.25 fps</option><option value="0.12">0.12 fps</option>
+</select></label>
+<label>Field of view kept (each axis) <select id="c15-fov"><option value="1" selected>all</option><option value="0.5">half</option><option value="0.25">quarter</option></select></label>
+<label>Link capacity <select id="c15-link"><option value="10">10 Mbps (AJ, line of sight)</option><option value="1" selected>1 Mbps (long-range, jam-resistant)</option><option value="0.2">200 kbps (heavily jammed)</option></select></label>
+<label>Image motion compensation <input type="checkbox" id="c15-imc" checked></label>
+<div class="grp-b" role="group" aria-label="Presets">
+<button class="btn" type="button" data-v="raw">Raw video</button>
+<button class="btn" type="button" data-v="pt1">0.1 bits/pixel, 30 fps</button>
+<button class="btn" type="button" data-v="track">Track a mover on 1 Mbps</button>
+</div>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c15-calc" viewBox="0 0 680 290" role="img" aria-label="The transmitted data rate for the chosen compression, frame rate and field of view, on a logarithmic scale against the link capacity, with a checklist of which missions the settings support according to the book's recommendations."></svg></div>
+<p class="log" id="c15-calc-log" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> A 640 × 480 sensor’s data rate after the reductions you choose, against the link, with the book’s thresholds as a mission checklist. 8 bits at 30 fps is 73.7 Mbps. 0.1 bits per pixel brings 30 fps under 1 Mbps, but only arrays of targets can be found at that quality. Tracking a mover on 1 Mbps needs both compression and a cropped field of view.</figcaption>
+</figure>
+
+<p>Between 15 fps and 1.5 or 0.12 fps lie factors of 10 or 100. Between 1 bit and 0.4 or 0.1 bits per pixel lie a further 2.5 or 10. Together they have a major effect on link cost and AJ capability. All these results depend on implementation and on how the operator’s task is structured. Compression algorithms may be near their practical limits after years of work for digital cameras and camcorders. But there is still scope for test-bed development of low-frame-rate procedures and better IMC. The topic is bound up with training and task design and is best explored with operators on ground and airborne test beds.</p>
+
+<h2 id="c15-other">Non-video data</h2>
+<p class="sub">Process on board, report exceptions, or record and trickle.</p>
+<p>Some payloads produce little data by nature: meteorological sensors, chemical, biological and radiological (CBR) sensors, and jammers that report only their own status. Others produce enormous raw rates. A radar intercept and direction-finding system may see tens of thousands of pulses per second from dozens of radars. A side-looking SAR combines returns coherently along the track. The choice is onboard processing, turning thousands of pulses into a few dozen identified emitters and bearings, or a link that sends raw data. With AJ requirements, onboard processing is likely best, and for SAR it is almost certainly required. This kind of processing, correlating over time to extract the meaning, is already done in threat-warning receivers. The video equivalent, recognising targets on board and sending only their locations, is not yet feasible.</p>
+<p>Ordinary compression also applies to non-video data, from simple <b>exception reporting</b> (send only when something changes) to transform-like methods suited to each data type. Truncation can take the form of <b>recording at a high rate for short periods and sending slowly</b>. A SAR might image an area for a few seconds and spend minutes downlinking it, giving all the data for part of the time. In every case the supportable data rate is limited by factors tied to range, AJ capability and cost. Onboard reduction, and missions planned to live within the rate, are among the designer’s main tools.</p>
+
+<h2 id="c15-where">Where to reduce the rate</h2>
+<p class="sub">In the data link, or in each sensor?</p>
+<p>Link designers tend to put rate reduction <b>in the data link</b>. MICNS accepted standard TV video, compressed and reconstructed it internally, and delivered standard 30 Hz video to the ground monitors, which simplified the interfaces. On the other hand, the expertise to match compression to the sensor’s data often lies with the <b>sensor designer</b>. Building a sensor whose data the link then truncates is wasted cost and complexity. A link serving several sensors would need a module for each, since even a TV and a FLIR want slightly different transforms and an EW system is entirely different. The counter-argument is that sensor-side compression needs matching reconstruction software from every sensor supplier in the ground station, unless standard algorithms such as JPEG are used. With sensor-side reduction, the link becomes a pipeline that carries a digital stream of specified characteristics.</p>
+<p>Either way, the system integrator must understand the rate limits, the compression, truncation and reconstruction, and the loop delays they add. The system must also provide the commands and software to adapt the rate to jamming and to change the mix of compression and truncation by mission phase. The authors lean toward putting the function in the <b>sensor subsystem</b>, especially for multi-payload systems, but say the decision belongs to top-level systems engineering for each system.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Raw video (640 × 480 × 8 bits × 30 fps ≈ 74 Mbps) far exceeds a jam-resistant link (about 10 Mbps, or about 1 Mbps at long range), so the rate must be cut on board.</li>
+<li>Compression keeps the information in fewer bits: difference coding to 2–3 bits per pixel, transform coding to about 0.1, with growing artefacts. Truncation discards: frame rate, field of view, resolution.</li>
+<li>Operators find single targets down to about 1.0–1.5 bits per pixel and arrays of targets down to about 0.4.</li>
+<li>Frame rate barely matters for searching stationary scenes (down to about 0.25 fps, or 0.12 with IMC). Manual coarse search breaks below about 1.88 fps, and tracking movers needs about 3.75 fps.</li>
+<li>Low frame rate and transmission latency look alike to the operator. Image motion compensation is the cure for pointing, and continuous or bang-bang control fails below about 1 fps.</li>
+<li>Non-video data: process on board (emitter lists, SAR images), report exceptions, or record and trickle.</li>
+<li>Put rate reduction where the expertise is, often the sensor, and design missions and procedures around the rate the link can carry.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../data-link-tradeoffs/">Chapter 16: Data-link tradeoffs</a>: how range, AJ margin, data rate and cost trade against each other, and why data-link issues must not be put off.</p>
+<footer class="chapter-source">A standalone summary of Chapter 15 of <i>Introduction to UAV Systems</i> by Paul Gerin Fahlstrom, Thomas James Gleason and Mohammad H. Sadraey (Wiley, Aerospace Series, 5th edition, 2022), printed pages 343–356, written in new words with redrawn diagrams. Figures 3 and 4 are schematics drawn from the thresholds the book states, not reproductions of the experimental curves it redraws from its reference. Figure 2 uses an illustrative scan line. Figure 5 is interactive and applies the book’s recommendations as simple pass or fail thresholds.</footer>

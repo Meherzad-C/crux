@@ -1,0 +1,167 @@
+<header class="reading-title">
+<p class="kick">Part VI · Launch and Recovery · Chapter 17 of 20</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 17</span>Launch systems</h1>
+<p class="lead">Every fixed-wing UAV has to reach flying speed before it can fly. Large ones do it on a runway, like any aircraft. Small and medium ones are thrown, catapulted, rocketed, fired from tubes or carried on trucks so they need no runway at all. Behind every method is the same arithmetic. Speed squared sets the energy, the airframe’s g limit sets the stroke, and the stroke sets the force. This chapter works through that arithmetic and the machinery that delivers it, then sizes a rocket booster from impulse and specific impulse.</p>
+<p class="meta">About 19 minutes to read · 6 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c17-methods" viewBox="0 0 680 300" role="img" aria-label="A map of UAV launch methods. Conventional horizontal takeoff from a runway, used by large and medium UAVs such as Global Hawk, Predator and Reaper. Assisted launch for small and medium UAVs, divided into rail launchers (bungee, pneumatic and hydraulic-pneumatic), zero-length launchers (rocket-assisted takeoff and tube launch), and others (hand launch, truck launch, rotary launch, flywheel catapult and air launch). Vertical takeoff, used by helicopter and multicopter UAVs whose thrust exceeds their weight."></svg></div>
+<figcaption><b>Figure 1.</b> The three families of launch. Runway takeoff is the simplest and cheapest wherever a runway exists. Assisted launch (accent) is what makes small UAVs independent of runways. Vertical takeoff needs thrust greater than weight and almost no launch equipment.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c17-phase">The hardest phases</a>
+<a href="#c17-conv">Conventional takeoff</a>
+<a href="#c17-basics">Energy, stroke and force</a>
+<a href="#c17-profile">The shape of the force</a>
+<a href="#c17-simple">Hand, truck, rotary and flywheel</a>
+<a href="#c17-rail">Rail launchers</a>
+<a href="#c17-zero">Zero-length and tube launch</a>
+<a href="#c17-rato">Sizing a rocket booster</a>
+<a href="#c17-vtol">Vertical takeoff</a>
+</nav>
+
+<h2 id="c17-phase">The hardest phases</h2>
+<p class="sub">Speed starts or ends at zero, and the platform may be moving.</p>
+<p>Launch and recovery are often called the most difficult and critical phases of UAV operations, with good reason. Both are accelerated motion that begins or ends at zero speed. Recovering onto a small ship that pitches, rolls and heaves needs precise terminal navigation, quick response and reliable deck-handling equipment. A small field ashore asks much the same: the platform is still, but it is ringed by obstacles and exposed to the wind. Part VI covers the principles and parameters needed to compare launch and recovery systems, not a full analysis of every factor.</p>
+<p>For the larger fixed-wing UAVs now appearing, launch and recovery is simply takeoff and landing, from a runway or a carrier deck, on landing gear. The only difference from a manned aircraft is that the pilot is not aboard. Takeoff and landing are flown remotely or with some degree of automation, with or without a human in the loop at a control station. Automatic landing systems already exist for manned aircraft, and landing is the harder of the two. So runway and carrier operation is well within the state of the art. Part VI concentrates on methods more peculiar to unmanned aircraft: “zero-length” launch and recovery that needs no open area or big deck, net and mid-air recovery, and recovery of vertical-takeoff UAVs onto small ships rolling in moderate seas.</p>
+<p>The US Air Force runs Predators with <b>remote-split operations</b>. The satellite data link sits elsewhere and connects to the control station by fibre-optic cable. A small <b>Launch and Recovery Element</b> near the runway takes off and lands the aircraft and hands it to a <b>Mission Control Element</b> for the rest of the flight. Together the two elements form Predator’s ground control station.</p>
+
+<h2 id="c17-conv">Conventional takeoff</h2>
+<p class="sub">The simplest and cheapest, if a runway exists.</p>
+<p>Launch is the transition from not flying (stationary on the ground) to flying (climbing or cruising). Its purpose is to put the UAV onto a flight path as quickly as required. There are three broad techniques: conventional horizontal takeoff (HTOL), which needs a runway and suits large and medium UAVs; catapulted or powered launch, including hand launch, mostly for small UAVs; and vertical takeoff (VTOL), possible when thrust exceeds weight and used by all helicopter and multicopter UAVs.</p>
+<p>Where a runway or road is always available, wheeled takeoff is the simplest and cheapest mode. Other methods are then justified only by system-specific requirements. The great majority of large fixed-wing UAVs take off conventionally, usually at maximum weight and maximum power or thrust. Takeoff ends when the aircraft reaches a safe manoeuvring height or settles into an en-route climb. Predator, Reaper and Global Hawk all take off on their landing gear. Global Hawk, with just over 40 kN of turbofan thrust, needs a ground run of more than 600 m. Predator B, a turboprop with a variable-pitch propeller, rolls about 300 m from a semi-prepared surface.</p>
+<p>The rest of the chapter is about launching small-to-medium UAVs without a runway, road or large open area. This is often called <b>zero-length launch</b>, though nothing is truly zero length. A fixed-wing aircraft must reach its minimum controllable airspeed before leaving the launcher. Catapults and rocket boosters can do it in one to a few aircraft lengths.</p>
+
+<h2 id="c17-basics">Energy, stroke and force</h2>
+<p class="sub">Four relations govern every launcher and every arrester.</p>
+<p>Starting from rest under acceleration <i>a</i> over a distance <i>S</i> (the <b>stroke</b>), the final speed is</p>
+<div class="eq"><math display="block"><msup><mi>V</mi><mn>2</mn></msup><mo>=</mo><mn>2</mn><mi>a</mi><mi>S</mi><mi>n</mi></math></div>
+<p>where <i>n</i> is an empirical <b>efficiency factor</b> covering two things: acceleration that varies along the stroke, and friction between UAV and launcher. With perfectly constant acceleration, <i>n</i> = 1 and this becomes the familiar <i>V</i>² = 2<i>aS</i>. The other relations are kinetic energy KE = ½<i>mV</i>², work equal to energy so KE = <i>FS</i>, and Newton’s <i>F</i> = <i>ma</i>. For recovery the same equations apply with deceleration and stopping distance. Launch speed should be <b>10–30% above stall</b>. Below stall, the UAV stalls and crashes.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c17-vs" viewBox="0 0 680 290" role="img" aria-label="Launch speed against stroke from 0 to 25 metres for accelerations of 4, 8 and 12 g at an efficiency of 0.9. At 8 g, reaching 41 metres per second, 80 knots, takes about 12 metres; at 4 g about 24 metres; at 12 g about 8 metres."></svg></div>
+<figcaption><b>Figure 2.</b> Speed against stroke at 4, 8 and 12 g with efficiency 0.9, after the book’s Figure 17.1. Its reference vehicle needs 80 knots (41 m/s) and tolerates 8 g, so it needs about 12 m of stroke. Halving the acceleration doubles the stroke, and lower efficiency lengthens it too.</figcaption>
+</figure>
+
+<p>The book’s reference vehicle weighs 1,000 lb (453.6 kg), needs 80 knots (41 m/s) true airspeed with no wind, and can take 8 g fore and aft. At 8 g and efficiency 0.9, the stroke is about 12 m. Its kinetic energy at 80 knots is about 384 kJ, which the book rounds to about 400 kJ. Recovery must absorb about the same. Because energy goes with the <b>square of speed</b>, speed dominates. A launcher must also accelerate the <b>tare weight</b>: the aircraft plus the shuttle and every moving part attached to it.</p>
+<p>With the energy fixed and the stroke set by the g limit, the force follows. A 450 kg vehicle at 80 knots over a 15 m stroke needs about 25 kN, or about 28 kN allowing for 0.9 efficiency. The book reads about 30,000 N (6,750 lbf) from its chart. That force must act over the <b>whole</b> stroke. Where it does not, the stroke must grow. Acceleration as rate of change of speed, <i>a</i> = (<i>V</i><sub>2</sub> − <i>V</i><sub>1</sub>)/<i>t</i>, with <i>V</i><sub>1</sub> = 0, gives the launch time if acceleration is constant.</p>
+<div class="note"><b>Example 17.1.</b> A 320 kg UAV leaves a 4.6 m rail launcher at 25 m/s with efficiency 0.97. Acceleration = 25² / (2 × 4.6 × 0.97) = 70 m/s², or <b>7.1 g</b>. Launch time = 25 / 70 = <b>0.36 s</b>. Force = 320 × 70 ≈ <b>22.4 kN</b>. Load it in the calculator below and try the three force profiles to see what the peak g becomes when the force is not constant.</div>
+
+<h2 id="c17-profile">The shape of the force</h2>
+<p class="sub">Kinetic energy is the area under the force–stroke curve.</p>
+<p>The governing equations allow for some inefficiency, but the real power source has its own force–stroke curve, and the delivered energy is the area under it. An <b>elastic cord</b> (a bungee launcher) pulls hardest at the start, and the force decays along the stroke. The peak force, and so the peak g, is far above the average. The ideal is a <b>constant</b> force over the whole stroke. That can be approached, but reaching the force level quickly needs a fast rate of rise, which tends to <b>overshoot</b>. Overshoot means excessive g at the start of a launch, or at the end of a recovery. The cure is a controlled build-up that levels off without much overshoot, at the price of a somewhat longer stroke. A <b>pneumatic-hydraulic launcher</b> does this with a tailored force that rises to a set level and holds it.</p>
+
+<figure class="plate">
+<div class="ctl">
+<label>Mass to accelerate (kg) <input type="number" id="c17-m" min="0.5" max="2000" step="0.1" value="320"></label>
+<label>Launch speed (m/s) <input type="number" id="c17-v" min="2" max="80" step="0.1" value="25"></label>
+<label>Stroke (m) <input type="number" id="c17-s" min="0.2" max="60" step="0.1" value="4.6"></label>
+<label>Efficiency factor <input type="number" id="c17-n" min="0.5" max="1" step="0.01" value="0.97"></label>
+<label>Airframe g limit <input type="number" id="c17-gl" min="1" max="30" step="0.5" value="8"></label>
+<div class="grp-b" role="group" aria-label="Force profile">
+<button class="btn" type="button" data-p="const" aria-pressed="true">Constant force</button>
+<button class="btn" type="button" data-p="cord" aria-pressed="false">Elastic cord</button>
+<button class="btn" type="button" data-p="hp" aria-pressed="false">Tailored (pneumatic-hydraulic)</button>
+</div>
+<div class="grp-b" role="group" aria-label="Presets">
+<button class="btn" type="button" data-l="ex">Example 17.1</button>
+<button class="btn" type="button" data-l="ref">1,000 lb at 80 knots</button>
+<button class="btn" type="button" data-l="cat">40 kg portable catapult</button>
+<button class="btn" type="button" data-l="q47">Question 47 (280 kg)</button>
+<button class="btn" type="button" data-l="hand">Hand launch, 4 lb</button>
+</div>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c17-calc" viewBox="0 0 680 290" role="img" aria-label="Force applied to the vehicle along the stroke for the chosen profile, delivering the same energy in each case, with the average force and the force corresponding to the airframe g limit shown as lines."></svg></div>
+<div class="stats"><div><b id="c17-a">–</b>average acceleration</div><div><b id="c17-pk">–</b>peak acceleration</div><div><b id="c17-t">–</b>launch time</div><div><b id="c17-ke">–</b>kinetic energy</div></div>
+<p class="log" id="c17-calc-log" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> A launcher calculator. The average force is the kinetic energy divided by stroke and efficiency. Each profile delivers the same area. An elastic cord here falls linearly to zero, so its peak is twice the average, like the book’s bungee curve rising to 16 g for an 8 g average. The tailored profile starts at 30% of its level, ramps up over the first 15% of the stroke and then holds.</figcaption>
+</figure>
+
+<p>These principles hold whatever the hardware. To a casual observer a rocket launch looks zero-length. In fact the rocket must apply the required force over the calculated distance, and the UAV rides the thrust along that distance even though the mechanical launcher is tiny. Similarly, in a net recovery, the stretch of the net and purchase lines absorbs part of the stopping energy, so the brakes need to absorb less.</p>
+
+<h2 id="c17-simple">Hand, truck, rotary and flywheel</h2>
+<p class="sub">From model aircraft to wartime target drones.</p>
+<p>The simplest launch is the <b>hand launch</b>, borrowed from model aircraft. It is practical only for light vehicles, under about 10 lb (4.5 kg), with low wing loading and adequate power. A soldier can push with up to about 100 N over the length of an outstretched arm, about 0.9 m. That is 90 J at most, enough to throw a 4 lb (1.8 kg) aircraft at about 10 m/s, ignoring drag. The 1.9 kg AeroVironment RQ-11 Raven, with a 1.37 m span, is hand-launched. Wheeled takeoff is also simple but usually needs a prepared surface.</p>
+<p>Some UAVs, mostly turbojet target drones with high stall speeds, are <b>air-launched</b> from aircraft. They can often also be surface-launched by rocket. For that, the line of the launch force must be carefully aligned through the centre of gravity so no moments upset control.</p>
+<p>Where there is a smooth surface too rough for a small UAV’s small wheels, a <b>truck launch</b> is cheap and practical. A small truck’s larger wheels and suspension can reach takeoff speed over gravel, washboard or long grass. The aircraft rides a cradle above the cab, nose up at the angle of attack for maximum lift, and once the airspeed is enough it is released and lifts straight off. The book observes that driving at about 60 mph (27 m/s) with a UAV on the roof might be exciting. (Its “88 m/s” is a slip: 60 mph is 27 m/s.)</p>
+<p>A <b>rotary launcher</b>, used with small target drones in the Second World War and by Flight Refuelling Ltd for its Falconet target, tethers a dolly carrying the running aircraft to a central post. The dolly circles a track, gaining speed, and at launch speed the aircraft is released and flies off along the tangent. Release needs some interesting control inputs, but the system works and is easy to operate. It needs a lot of ground, though, and is not mobile. The proposed <b>flywheel catapult</b> spins a flywheel up slowly and, at launch, clutches it to a cable drive pulling a shuttle. Test and prototype versions have launched UAVs of up to several hundred pounds at fairly low speeds. The clutch is the weak point, because most clutches cannot survive such a sudden transfer of energy.</p>
+
+<h2 id="c17-rail">Rail launchers</h2>
+<p class="sub">Bungee, pneumatic and hydraulic-pneumatic power on a guide rail.</p>
+<p>Mobile launchers, mounted on a truck or trailer, are either <b>rail</b> or <b>zero-length</b> launchers. On a rail launcher the aircraft is held to a guide rail as it accelerates, usually by something other than a rocket. The rail is set at about the aircraft’s maximum climb angle or a little steeper, typically <b>15–30°</b>. Rail-launched UAVs need no landing gear for takeoff, so they are lighter, with more range and endurance. Shadow is an exception that proves the point: it has landing gear, but uses it only to land.</p>
+<p><b>Bungee</b> power is limited to very light vehicles and has been used mainly in testing. The British Raven RPV used a bungee launcher, and for small aircraft the bungee can be a hand-held slingshot with no rail. Most rail launchers for the 500–1,000 lb class use pneumatic or hydraulic-pneumatic power. ScanEagle, Shadow and the RQ-21 Blackjack are rail-launched. Blackjack weighs at most 135 lb (61 kg), with an 8 hp piston engine, twin booms and a 4.9 m span. It reaches 90 knots, a range of 93 km, 16 hours’ endurance and a ceiling of 19,500 ft, and first flew in 2012. It gives Navy units ashore a dedicated ISR capability with a nose-mounted electro-optical/infrared sensor.</p>
+<p><b>Pneumatic launchers</b> use only compressed air. A portable compressor charges accumulators. Opening a valve releases the air into a cylinder along the rail, driving a piston connected to the cradle, sometimes through cables and pulleys that trade force for stroke or the reverse. A latch, sometimes cam-shaped to soften the onset of acceleration, holds the cradle. At the end of the stroke shock absorbers stop the cradle and the aircraft flies off. These launchers suit light UAVs, but cold weather causes trouble. Pollutants and moisture in compressed ambient air upset operation, and conditioning equipment adds weight and bulk.</p>
+<p>A <b>zipper-seal</b> variant uses a free piston in a split cylinder whose sealing strap is lifted and replaced as the piston passes. A modulating valve softens the initial shock and may regulate pressure for constant acceleration. After several days in rain and drizzle, one such launcher reached only about two-thirds of its predicted speed. Moisture had sealed the tape ahead of the piston and created back-pressure. Folding cylinder sections for transport also risks poor mating. The <b>Pioneer</b> launcher instead drives an air motor that winds a nylon tape onto a spool. The tape is attached to the aircraft and released as it passes the end of the rails. There is no shuttle, and slippers on small fuselage fins ride in slots along the rails. A large tank powers several launches, and the growing drum diameter gives nearly constant acceleration, so efficiency is high. It is believed limited to under 500 lb, under 75 knots and 4 g or less, with a stroke of about 70 ft on the Marine Corps units. ScanEagle (18 kg, 3.1 m span) leaves a pneumatic wedge launcher at 25 m/s. Man-portable aluminium catapults from UAV Factory are 4 m long, run at up to 16 bar, and throw up to 40 kg at up to 26 m/s.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c17-hp" viewBox="0 0 680 270" role="img" aria-label="How a hydraulic-pneumatic launcher works. A hydraulic pump moves oil into gas-oil accumulators, compressing a retained nitrogen charge. The oil side drives a launch cylinder whose rod moves the crosshead of a cable reeving system. The cable runs over the end of the rail and back to the launch shuttle, which a hydraulic release holds until launch pressure is reached. After release the shuttle and UAV accelerate at nearly constant rate. At the end of the stroke the shuttle engages a nylon arresting tape on a rotary hydraulic brake and stops, and the UAV flies off."></svg></div>
+<figcaption><b>Figure 4.</b> A hydraulic-pneumatic launcher. The nitrogen charge is sealed and kept, so it can be dry, and the pumps supply the energy by moving oil between accumulators. A programmed release softens the onset of acceleration. End speed rarely varies by more than ±1 knot, and the launch has very low visual, aural and thermal signatures.</figcaption>
+</figure>
+
+<p>The <b>hydraulic-pneumatic (HP)</b> launcher uses a closed system of compressed gas (dry nitrogen) and high-pressure oil. Because a hydraulic pump powers it, it is sometimes just called a hydraulic launcher. Aircraft of up to at least 555 kg (1,225 lb) have been launched at up to 44 m/s (85 knots). After the UAV is placed on the shuttle, oil is pumped into the accumulators, pre-tensioning the dual-redundant cable reeving. When the pressure is right, a release with a programmed cycle lets go, and the shuttle accelerates at an essentially constant rate. At the end of the stroke it catches a nylon tape on a rotary hydraulic brake. Unlike pure pneumatics, the nitrogen is retained and rarely needs topping up, so ambient-air problems are avoided. The light <b>HP-2002</b> is rated for 68 kg at 35 m/s (68 knots) or 113 kg at 31 m/s (60 knots), and weighs 1,360 kg with its trailer. Larger versions handle up to about 555 kg. Shadow 200 is launched from a pneumatic-hydraulic rail.</p>
+
+<h2 id="c17-zero">Zero-length and tube launch</h2>
+<p class="sub">No rail: the aircraft is in free flight as soon as it moves.</p>
+<p>A <b>zero-length</b> launcher has no rail. The aircraft rises straight from a holding fixture and is free from the moment it moves. The most common and successful method is <b>rocket-assisted takeoff (RATO)</b>. It dates from the Second World War, when JATO (jet-assisted takeoff) bottles shortened heavy aircraft takeoffs, and the name still turns up. RATO has long launched target drones, and it has launched USAF Pave Tiger and Seek Spinner, Navy Pioneers from ship and shore, and the Marine Corps BQM-147.</p>
+<p><b>Tube launch</b> suits small loitering aircraft such as AeroVironment’s Switchblade 300/600 and Raytheon’s Coyote. To fit a tube, the aircraft has a tubular fuselage, and its wings and tails fold, often spring-loaded so they sweep out after launch. Such aircraft are usually electric, with a two-bladed pusher propeller. A rocket provides the launch force and then separates and comes down by parachute. A washer-like ring around the rocket nozzle, fitting the tube’s inner diameter, seals the space behind it so the rocket can build chamber pressure.</p>
+
+<h2 id="c17-rato">Sizing a rocket booster</h2>
+<p class="sub">Impulse from mass and speed; propellant from specific impulse.</p>
+<p>A RATO unit gives a large force over a short time and distance and is usually dropped after takeoff. A non-rocket engine, often a piston engine, then flies the mission. One or more units may be used, mounted behind the aircraft on its axis or beneath the fuselage, with axial or canted nozzles depending on the mounting. In every case the resultant <b>thrust line passes through the centre of gravity</b> at launch. For a zero-length launch the thrust must also <b>tilt upward</b> to hold the aircraft up until it is fast enough to fly.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c17-rato-fig" viewBox="0 0 680 280" role="img" aria-label="A UAV on a zero-length launch stand, wings level and nose raised at the launch angle. A rocket unit beneath the fuselage has its thrust line passing through the centre of gravity and tilted upward. The thrust has a component supporting the weight until wing lift builds up. A holdback restrains the aircraft against gusts and engine run-up and releases it when the rocket ignites. After burnout the spent rocket separates and falls, a hazard to people nearby."></svg></div>
+<figcaption><b>Figure 5.</b> A zero-length RATO launch. The thrust line (accent) runs through the centre of gravity, so it adds no pitching moment, and it tilts upward so its vertical component carries the weight until the wing does. The holdback releases at ignition. The spent case is jettisoned and becomes a hazard overhead.</figcaption>
+</figure>
+
+<p><b>Ignition</b> may enter the motor through the head or the nozzle. Initiators can be shipped and stored separately and fitted in the field just before launch. Pioneer used a dual bridge-wire initiator. Exdrone used a percussion primer firing a shock tube. Others use a solenoid-fired percussion primer or an electric squib in a remote safe/arm device. Like munitions, ignition systems must meet strict safety rules against accidental firing. Because performance depends heavily on weight, the <b>spent unit is jettisoned</b> by aerodynamic, mechanical or ballistic means. The falling case is an overhead hazard near the launch site. A <b>launch stand</b> holds the wings level and the nose up at the launch angle, which is specific to each aircraft. Angle of attack during the burn should be kept low, and launching at the angle for maximum climb rate is recommended. Stands may include deck tie-downs and blast deflectors and may fold for transport. A <b>holdback</b> restrains the aircraft against gusts and engine run-up and releases it at ignition: a shear line on Pioneer, a ballistic cutter on Exdrone.</p>
+<p>The designer needs the mass to accelerate and the speed at burnout. They give the required <b>impulse</b> from the impulse-momentum relation</p>
+<div class="eq"><math display="block"><mi>I</mi><mo>=</mo><mi>m</mi><mo>(</mo><msub><mi>V</mi><mn>2</mn></msub><mo>−</mo><msub><mi>V</mi><mn>1</mn></msub><mo>)</mo></math></div>
+<p>in N·s, with <i>V</i><sub>1</sub> = 0 from a stationary launcher. The rocket accelerates itself too. As a simple allowance, add its mass to the aircraft’s. Exdrone (about 40 kg) at about 15 m/s needs about 600 N·s; the book reads about 630 from its chart. Pioneer (about 175 kg) at about 40 m/s needs about 7,000 N·s.</p>
+<p>A propellant’s <b>specific impulse</b> is the impulse per unit <i>weight</i> of propellant burned, so its unit is seconds: <i>I</i><sub>sp</sub> = <i>I</i>/<i>W</i><sub>P</sub>, giving <i>W</i><sub>P</sub> = <i>mV</i><sub>2</sub>/<i>I</i><sub>sp</sub>. Solid propellants deliver about <b>180–240 s</b>. They range from high-energy cast composites (polybutadiene binders with perchlorate oxidisers) through slow-burning ammonium nitrates to extruded single- and double-base types. The choice weighs environment, shelf life, smoke, burn rate, energy, processability, insensitivity to fragments and bullets, and cost. Operating pressure, nozzle design and, less so, plenum volume set motor efficiency. A whole RATO unit weighs roughly <b>twice its propellant</b>. Impulse is also thrust times burn time, <i>I</i> = <i>F</i>Δ<i>t</i>, and the acceleration is <i>a</i> = <i>F</i>/<i>m</i>. So the airframe’s g limit fixes the shortest burn and the largest thrust.</p>
+<div class="note"><b>Example 17.2.</b> Pioneer, 175 kg, is to reach 40 m/s at burnout with a 200 s propellant. Impulse = 175 × 40 = 7,000 N·s. Propellant weight = 7,000 / 200 = <b>35 N (7.9 lbf)</b>, a mass of about 3.6 kg, so the whole unit weighs about 70 N.</div>
+
+<figure class="plate">
+<div class="ctl">
+<label>Mass to accelerate (kg) <input type="number" id="c17-rm" min="1" max="1000" step="1" value="175"></label>
+<label>Speed at burnout (m/s) <input type="number" id="c17-rv" min="5" max="60" step="0.5" value="40"></label>
+<label>Specific impulse (s) <input type="range" id="c17-isp" min="180" max="240" step="5" value="200"> <output id="c17-isp-o">200 s</output></label>
+<label>Burn time (s) <input type="range" id="c17-tb" min="0.1" max="3" step="0.05" value="1"> <output id="c17-tb-o">1.00 s</output></label>
+<div class="grp-b" role="group" aria-label="Presets">
+<button class="btn" type="button" data-r="pio">Example 17.2: Pioneer</button>
+<button class="btn" type="button" data-r="exd">Exdrone</button>
+<button class="btn" type="button" data-r="q50">20 kg in 0.3 s</button>
+</div>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c17-imp" viewBox="0 0 680 290" role="img" aria-label="Required impulse against speed at burnout from 0 to 45 metres per second for vehicles of 50, 250 and 500 kilograms, with the chosen vehicle marked."></svg></div>
+<div class="stats"><div><b id="c17-I">–</b>impulse</div><div><b id="c17-wp">–</b>propellant weight</div><div><b id="c17-F">–</b>average thrust</div><div><b id="c17-g">–</b>acceleration</div></div>
+<p class="log" id="c17-rato-log" aria-live="polite"></p>
+<figcaption><b>Figure 6.</b> RATO sizing, with the book’s Figure 17.9 lines for 50, 250 and 500 kg. Impulse is mass times burnout speed. Dividing by specific impulse gives propellant weight, and the burn time sets thrust and acceleration. The book’s chart stops at 30 m/s. This one runs to 45 m/s so that Pioneer fits.</figcaption>
+</figure>
+
+<h2 id="c17-vtol">Vertical takeoff</h2>
+<p class="sub">Little launch equipment, but a vehicle to carry it.</p>
+<p>VTOL UAVs need little launch equipment, especially on land. Military mobility, though, implies operating from a vehicle with tie-downs for transport and probably checkout, start-up and servicing equipment such as lifts. Their engines produce total upward thrust greater than their weight. After takeoff, rotor speeds or blade pitch change to produce the forward force for cruise. Helicopter UAVs (Fire Scout MQ-8B and MQ-8C, Yamaha RMAX) and multicopters such as the DJI Phantom 4 all take off vertically. Chapter 20 returns to quadcopters.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Three families: runway takeoff (simplest where a runway exists), assisted launch for small UAVs, and vertical takeoff.</li>
+<li><i>V</i>² = 2<i>aSn</i>, KE = ½<i>mV</i>² = <i>FS</i>, <i>F</i> = <i>ma</i>. Speed squared sets the energy, the g limit sets the stroke, and stroke sets the force. Launch at 10–30% above stall.</li>
+<li>Example 17.1: 320 kg to 25 m/s in 4.6 m (<i>n</i> = 0.97) is 7.1 g, 0.36 s and 22.4 kN.</li>
+<li>Energy is the area under the force–stroke curve. Bungees peak high and fade. Tailored pneumatic-hydraulic launchers ramp up and hold, avoiding overshoot.</li>
+<li>Pneumatic launchers suffer from cold and moisture. HP launchers keep a dry nitrogen charge, repeat to ±1 knot and are quiet.</li>
+<li>Zero-length RATO: thrust through the CG and tilted up, a holdback released at ignition, the spent case jettisoned.</li>
+<li>Impulse <i>I</i> = <i>mV</i>; propellant weight = <i>I</i>/<i>I</i><sub>sp</sub> (180–240 s); unit weighs about twice its propellant. Pioneer needs 7,000 N·s and 35 N of propellant.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../recovery-systems/">Chapter 18: Recovery systems</a>: arrested landing, nets, parachutes, mid-air capture and shipboard recovery.</p>
+<footer class="chapter-source">A standalone summary of Chapter 17 and the Part VI introduction of <i>Introduction to UAV Systems</i> by Paul Gerin Fahlstrom, Thomas James Gleason and Mohammad H. Sadraey (Wiley, Aerospace Series, 5th edition, 2022), printed pages 363–381, written in new words with redrawn diagrams. Corrections: the book’s truck-launch speed “88 m/s (60 mph)” should be about 27 m/s. Its chart readings of about 30,000 N for the 450 kg, 15 m case and about 630 N·s for Exdrone compare with 25–28 kN and 600 N·s computed directly. Figure 3’s force profiles are idealised shapes chosen to match the book’s descriptions.</footer>

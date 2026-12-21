@@ -1,0 +1,155 @@
+<header class="reading-title">
+<p class="kick">Part II · The Air Vehicle · Chapter 4 of 20</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 4</span>Performance</h1>
+<p class="lead">A handful of equations, built from lift, drag, weight and fuel burn, predict how fast and far a UAV can fly, how long it can stay up, how fast it can climb and how steeply it glides. They also say how to fly to get each result, and the answers differ. Maximum range comes at the speed of best lift-to-drag ratio. Maximum endurance (for a propeller aircraft) comes at a slower speed, in denser air.</p>
+<p class="meta">About 12 minutes to read · 5 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-mission" viewBox="0 0 680 260" role="img" aria-label="A typical UAV mission profile: launch, climb to cruise altitude, cruise out, work over the target area with the payload, cruise back, descend and recover. Each phase is labelled with the performance quantity that governs it: launch speed, rate of climb, range, endurance, glide and recovery deceleration."></svg></div>
+<figcaption><b>Figure 1.</b> The phases of a typical mission and the performance question each one asks. Range governs the transits, endurance governs time over the target, and climb, glide, launch and recovery cover the ends. Each phase favours a different speed and altitude.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c4-cruise">Cruising flight</a>
+<a href="#c4-range">Range</a>
+<a href="#c4-endurance">Endurance</a>
+<a href="#c4-power">Power curves and climb</a>
+<a href="#c4-glide">Gliding flight</a>
+<a href="#c4-launch">Launch and recovery</a>
+</nav>
+
+<p><b>Flight dynamics</b>, the study of how aircraft move through the atmosphere, divides into two areas. <b>Performance</b>, this chapter, covers speed, range, endurance, ceiling, climb, glide, launch and recovery. <b>Stability and control</b> is the subject of Chapter 5. The authors present simplified derivations, not a course in flight mechanics. Their point is that a few basic equations already show how weight, drag, altitude and the way the aircraft is flown drive fuel use, and therefore range and endurance. Designers trade these quantities against each other: weight against fuel load, fuel against payload, wing size against everything else.</p>
+
+<h2 id="c4-cruise">Cruising flight</h2>
+<p class="sub">Thrust balances drag, lift balances weight.</p>
+<p>In steady, level cruise, altitude and airspeed are constant, so the four forces from Chapter 3 balance in pairs: <b>T = D</b> and <b>L = W</b>. Writing drag with the parabolic polar and using L = W to eliminate C<sub>L</sub> gives a relation between the thrust available and the cruise speed V<sub>C</sub>:</p>
+<div class="eq"><math display="block"><msub><mi>T</mi><mi>C</mi></msub><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>ρ</mi><msubsup><mi>V</mi><mi>C</mi><mn>2</mn></msubsup><mi>S</mi><msub><mi>C</mi><mrow><mi>D</mi><mi>o</mi></mrow></msub><mo>+</mo><mfrac><mrow><mn>2</mn><mi>K</mi><msup><mi>W</mi><mn>2</mn></msup></mrow><mrow><mi>ρ</mi><msubsup><mi>V</mi><mi>C</mi><mn>2</mn></msubsup><mi>S</mi></mrow></mfrac></math></div>
+<p>The first term is zero-lift drag, which grows with V². The second is induced drag, which shrinks with V². At high speed little C<sub>L</sub> is needed, so induced drag is small. There is no closed-form solution, so V<sub>C</sub> is found numerically. For a propeller aircraft, thrust itself depends on engine power and speed (Chapter 6), so the two relations are solved together. The equation also explains why cruise speed falls with altitude once the engine’s output starts to fade.</p>
+<p>The slowest steady flight comes when the wing reaches its <b>maximum lift coefficient</b> C<sub>Lmax</sub>, typically 1.5–2.5. Setting L = W there gives the <b>stall speed</b>:</p>
+<div class="eq"><math display="block"><msub><mi>V</mi><mi>s</mi></msub><mo>=</mo><msqrt><mfrac><mrow><mn>2</mn><mi>W</mi></mrow><mrow><mi>ρ</mi><mi>S</mi><msub><mi>C</mi><mrow><mi>L</mi><mi>max</mi></mrow></msub></mrow></mfrac></msqrt></math></div>
+<p>Stall speed rises with the square root of <b>wing loading</b> W/S. A light aircraft with a big wing can fly slowly, which matters for hand launch, catapults and net recovery. These are <b>airspeeds</b>, the speed relative to the air, not over the ground. Aviation commonly uses <b>knots</b> (1 knot = 0.514 m/s), and FAA rules are written in knots. Part 107, for instance, caps a small UAS at 87 knots (100 mph) ground speed. For scale, Global Hawk cruises at about 310 knots (570 km/h), the turboprop Reaper at 169 knots, and the electric Raven at about 30 km/h.</p>
+
+<h2 id="c4-range">Range</h2>
+<p class="sub">The Breguet equation: efficiency × aerodynamics × fuel fraction.</p>
+<p><b>Range</b> is the distance flown on all the fuel, or all the battery energy. It matters most for long-distance missions such as border patrol or following a moving target. The key physical fact is that the aircraft gets lighter as it burns fuel. Fuel also trades against payload, within the limits of how far the centre of gravity may shift.</p>
+<p>Fuel burn is measured by <b>specific fuel consumption</b>. For a propeller engine, c is the weight of fuel burned per unit time per unit of shaft power P<sub>e</sub>, so dW/dt = −c·P<sub>e</sub>. In consistent units c has dimensions of 1/length, and a typical value is about 0.5 lb of fuel per horsepower per hour. For a jet, <b>thrust specific fuel consumption</b> c<sub>t</sub> is fuel weight per unit time per unit thrust, with units of 1/time. Since power is thrust × speed, c<sub>t</sub> = cV/η, where η is propeller efficiency.</p>
+
+<h3>Propeller aircraft</h3>
+<p>In level flight the propeller delivers <b>power available</b> P<sub>A</sub> = ηP<sub>e</sub>. This must equal the <b>power required</b> P<sub>R</sub> = DV. Replace D with W/(L/D), divide out, and integrate the distance V·dt as the weight falls from take-off to the end of the fuel. If η/c and L/D stay constant, the result is the <b>Breguet range equation</b>:</p>
+<div class="eq"><math display="block"><mi>R</mi><mo>=</mo><mfrac><mi>η</mi><mi>c</mi></mfrac><mspace width="0.2em"/><mfrac><mi>L</mi><mi>D</mi></mfrac><mspace width="0.2em"/><mi>ln</mi><mfrac><msub><mi>W</mi><mtext>takeoff</mtext></msub><msub><mi>W</mi><mtext>end</mtext></msub></mfrac></math></div>
+<p>W<sub>end</sub> is the weight with all usable fuel gone. The fuel fraction of take-off weight is 1 − W<sub>end</sub>/W<sub>takeoff</sub>. Each factor is intuitive: an efficient propeller, a thrifty engine, a clean aircraft and a lot of fuel. Less obvious is the implication that the aircraft must fly at <b>maximum L/D</b> for maximum range. For the parabolic polar that maximum and its speed are</p>
+<div class="eq"><math display="block"><msub><mrow><mo>(</mo><mfrac><mi>L</mi><mi>D</mi></mfrac><mo>)</mo></mrow><mi>max</mi></msub><mo>=</mo><msqrt><mfrac><mrow><mi>π</mi><mspace width="0.1em"/><mi>A</mi><mi>R</mi><mspace width="0.1em"/><mi>e</mi></mrow><mrow><mn>4</mn><msub><mi>C</mi><mrow><mi>D</mi><mi>o</mi></mrow></msub></mrow></mfrac></msqrt><mspace width="2em"/><msub><mi>V</mi><mrow><mi>R</mi><mo>,</mo><mtext>prop</mtext></mrow></msub><mo>=</mo><msqrt><mfrac><mrow><mn>2</mn><mi>W</mi></mrow><mrow><mi>ρ</mi><mi>S</mi></mrow></mfrac><msqrt><mfrac><mi>K</mi><msub><mi>C</mi><mrow><mi>D</mi><mi>o</mi></mrow></msub></mfrac></msqrt></msqrt></math></div>
+<p>This is the same result as Chapter 3’s 1/(2√(K·C<sub>Do</sub>)), written in terms of the wing.</p>
+<div class="note"><b>Example 4.1.</b> C<sub>Do</sub> = 0.03, AR = 8, e = 0.9. Then (L/D)<sub>max</sub> = √(π × 8 × 0.9 / (4 × 0.03)) = √188.5 ≈ 13.7. Long range calls for a large aspect ratio: long, narrow wings. The “Example 4.1 wing” preset in Figure 3 reproduces this value.</div>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-breguet" viewBox="0 0 680 320" role="img" aria-label="Range against the ratio of end weight to take-off weight for a propeller aircraft with propeller efficiency 0.85 and specific fuel consumption 0.45 pounds per horsepower-hour, for lift-to-drag ratios of 5, 10, 15 and 20. Range grows as the weight ratio falls, and in proportion to L/D. At a weight ratio of 0.7, range is about 2,000 kilometres at L/D 5 and about 8,100 kilometres at L/D 20."></svg></div>
+<figcaption><b>Figure 2.</b> The Breguet range equation evaluated for the book’s chart values (η = 0.85, c = 0.45 lb/hp·h). Range is proportional to L/D. It grows with the logarithm of the fuel fraction, so the first kilograms of fuel buy more than the last. A 30% fuel fraction (ratio 0.7) at L/D 15 gives about 6,100 km.</figcaption>
+</figure>
+
+<p>The equation assumes L = W throughout, but W falls as fuel burns. Lift must fall with it, by flying slower, flying higher or reducing the angle of attack. The simple form above holds for two flight programmes: constant altitude and angle of attack with speed decreasing, or constant speed and angle of attack with altitude increasing. The second is called <b>cruise-climb</b>. Other programmes need other formulas, but Breguet’s remains the standard quick estimate.</p>
+
+<h3>Jet aircraft</h3>
+<p>For a jet, fuel flow is proportional to thrust rather than power, so speed stays inside the integral. If V and L/D are held constant, the jet Breguet equation is</p>
+<div class="eq"><math display="block"><mi>R</mi><mo>=</mo><mfrac><mi>V</mi><msub><mi>c</mi><mi>t</mi></msub></mfrac><mspace width="0.2em"/><mfrac><mi>L</mi><mi>D</mi></mfrac><mspace width="0.2em"/><mi>ln</mi><mfrac><msub><mi>W</mi><mtext>takeoff</mtext></msub><msub><mi>W</mi><mtext>end</mtext></msub></mfrac></math></div>
+<p>The best a jet can do is maximise V·L/D. Holding altitude and C<sub>L</sub> constant (so the aircraft slows as it lightens), the range becomes</p>
+<div class="eq"><math display="block"><mi>R</mi><mo>=</mo><mfrac><mn>2</mn><msub><mi>c</mi><mi>t</mi></msub></mfrac><msqrt><mfrac><mn>2</mn><mrow><mi>ρ</mi><mi>S</mi></mrow></mfrac></msqrt><mspace width="0.2em"/><mfrac><msubsup><mi>C</mi><mi>L</mi><mrow><mn>1</mn><mo>/</mo><mn>2</mn></mrow></msubsup><msub><mi>C</mi><mi>D</mi></msub></mfrac><mo>(</mo><msubsup><mi>W</mi><mtext>takeoff</mtext><mrow><mn>1</mn><mo>/</mo><mn>2</mn></mrow></msubsup><mo>−</mo><msubsup><mi>W</mi><mtext>end</mtext><mrow><mn>1</mn><mo>/</mo><mn>2</mn></mrow></msubsup><mo>)</mo></math></div>
+<p>Low c<sub>t</sub> and lots of fuel help, as for a propeller aircraft. But the 1/√ρ factor means a jet wants <b>low air density</b>, so it should fly high. Best range comes where C<sub>L</sub><sup>1/2</sup>/C<sub>D</sub> peaks, at V<sub>R,jet</sub> = √[(2W/ρS)·√(3K/C<sub>Do</sub>)], faster than the propeller aircraft’s best-range speed. High aspect ratio helps here too. The numbers bear this out. Global Hawk (turbofan) has a range of 22,780 km, Reaper (turboprop) 1,900 km and Raven (electric) 10 km.</p>
+
+<h2 id="c4-endurance">Endurance</h2>
+<p class="sub">Time aloft: a propeller aircraft wants slow flight in dense air.</p>
+<p><b>Endurance</b> is the time aloft on all the fuel or battery energy. It matters for missions where the payload does the work, such as filming, inspection or surveillance, and it is the main goal of MALE and HALE designs. For a propeller aircraft, minimum fuel flow means minimum power required. Integrating in the same way gives</p>
+<div class="eq"><math display="block"><mi>E</mi><mo>=</mo><mfrac><mi>η</mi><mi>c</mi></mfrac><msqrt><mrow><mn>2</mn><mi>ρ</mi><mi>S</mi></mrow></msqrt><mspace width="0.2em"/><mfrac><msubsup><mi>C</mi><mi>L</mi><mrow><mn>3</mn><mo>/</mo><mn>2</mn></mrow></msubsup><msub><mi>C</mi><mi>D</mi></msub></mfrac><mo>(</mo><msubsup><mi>W</mi><mtext>end</mtext><mrow><mo>−</mo><mn>1</mn><mo>/</mo><mn>2</mn></mrow></msubsup><mo>−</mo><msubsup><mi>W</mi><mtext>takeoff</mtext><mrow><mo>−</mo><mn>1</mn><mo>/</mo><mn>2</mn></mrow></msubsup><mo>)</mo></math></div>
+<p>Most of the same features help: propeller efficiency, low fuel consumption, plenty of fuel. One preference reverses. Range favours thin air, but the √ρ factor means <b>endurance is longest at sea level</b>. Maximum endurance needs maximum C<sub>L</sub><sup>3/2</sup>/C<sub>D</sub>, reached at C<sub>L</sub> = √(3C<sub>Do</sub>/K), where induced drag is three times zero-lift drag. The speed is</p>
+<div class="eq"><math display="block"><msub><mi>V</mi><mrow><mi>E</mi><mo>,</mo><mtext>prop</mtext></mrow></msub><mo>=</mo><msqrt><mfrac><mrow><mn>2</mn><mi>W</mi></mrow><mrow><mi>ρ</mi><mi>S</mi></mrow></mfrac><msqrt><mfrac><mi>K</mi><mrow><mn>3</mn><msub><mi>C</mi><mrow><mi>D</mi><mi>o</mi></mrow></msub></mrow></mfrac></msqrt></msqrt><mspace width="2em"/><mfrac><msub><mi>V</mi><mi>R</mi></msub><msub><mi>V</mi><mi>E</mi></msub></mfrac><mo>=</mo><mroot><mn>3</mn><mn>4</mn></mroot><mo>≈</mo><mn>1.32</mn></math></div>
+<p>The best-range speed is 1.32 times the best-endurance speed. That is no surprise, since range is speed × time. The ideal C<sub>L</sub> for endurance can be close to, or above, what the wing can safely sustain. Real aircraft then fly a little faster with a stall margin, and Figure 3 does the same.</p>
+<p>A jet’s fuel flow follows thrust, which equals drag in level flight. Its best endurance comes from minimum drag, which is maximum L/D:</p>
+<div class="eq"><math display="block"><mi>E</mi><mo>=</mo><mfrac><mn>1</mn><msub><mi>c</mi><mi>t</mi></msub></mfrac><mspace width="0.2em"/><mfrac><mi>L</mi><mi>D</mi></mfrac><mspace width="0.2em"/><mi>ln</mi><mfrac><msub><mi>W</mi><mtext>takeoff</mtext></msub><msub><mi>W</mi><mtext>end</mtext></msub></mfrac></math></div>
+<p>Its best-endurance speed is therefore the propeller aircraft’s best-range speed, falling as the aircraft lightens. Real endurances span two orders of magnitude: Global Hawk over 32 h, a fully loaded Reaper about 14 h, Raven 60–90 minutes. As with range, long endurance calls for a high-aspect-ratio wing.</p>
+
+<h2 id="c4-power">Power curves, climb and ceiling</h2>
+<p class="sub">Most of performance can be read off one chart.</p>
+<p>In a steady climb at angle θ, the forces along and across the flight path balance: L = W cos θ and T = D + W sin θ. Multiply the second by V. TV is the power available, DV the power required, and V sin θ the vertical speed. So</p>
+<div class="eq"><math display="block"><mi>R</mi><mi>O</mi><mi>C</mi><mo>=</mo><mfrac><mrow><mi>d</mi><mi>h</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac><mo>=</mo><mfrac><mrow><msub><mi>P</mi><mi>A</mi></msub><mo>−</mo><msub><mi>P</mi><mi>R</mi></msub></mrow><mi>W</mi></mfrac><mspace width="2em"/><msub><mi>P</mi><mi>A</mi></msub><mo>=</mo><mi>η</mi><msub><mi>P</mi><mi>e</mi></msub></math></div>
+<p>Rate of climb (ROC) is excess power divided by weight. It is often quoted in feet per minute, the unit FAA regulations use. Plot P<sub>A</sub> and P<sub>R</sub> against speed and most of the chapter can be read from one chart. Best climb is where the gap between the curves is widest, which is where their slopes are equal. Maximum speed is where they cross on the right, because no excess power is left. Minimum power, and so best propeller endurance, is the bottom of the P<sub>R</sub> curve. Best range is where a line from the origin touches P<sub>R</sub>, which is minimum drag, D = P<sub>R</sub>/V. Higher altitude lowers a piston engine’s output and shifts P<sub>R</sub> up and to the right. The curves close in until they no longer meet: that is the <b>ceiling</b>.</p>
+<div class="note"><b>Example 4.2.</b> A 4,000 kg turboprop MALE UAV climbs at 90 knots (46.3 m/s) with 6,300 N of drag. Its engine delivers 700 kW to a 72%-efficient propeller. P<sub>A</sub> = 700 × 0.72 = 504 kW and P<sub>R</sub> = 6,300 × 46.3 ≈ 291.7 kW. ROC = (504,000 − 291,700)/(4,000 × 9.81) ≈ 5.41 m/s, or about 1,065 ft/min.</div>
+
+<figure class="plate">
+<div class="ctl">
+<label>Altitude <input type="range" id="c4-alt" min="0" max="9000" step="250" value="3000"> <output id="c4-alt-out" for="c4-alt"></output></label>
+<label>Engine power (sea level) <input type="range" id="c4-pw" min="30" max="200" step="5" value="90"> <output id="c4-pw-out" for="c4-pw"></output></label>
+<label>Fuel fraction <input type="range" id="c4-ff" min="0.05" max="0.5" step="0.01" value="0.3"> <output id="c4-ff-out" for="c4-ff"></output></label>
+<label>C<sub>Do</sub> <input type="range" id="c4-cdo" min="0.015" max="0.06" step="0.001" value="0.025"> <output id="c4-cdo-out" for="c4-cdo"></output></label>
+<label>Aspect ratio <input type="range" id="c4-ar" min="4" max="30" step="0.5" value="16"> <output id="c4-ar-out" for="c4-ar"></output></label>
+<label>Oswald e <input type="range" id="c4-e" min="0.6" max="0.95" step="0.01" value="0.8"> <output id="c4-e-out" for="c4-e"></output></label>
+<div class="grp-b" role="group" aria-label="Presets">
+<button class="btn" type="button" data-q="base">Reset</button>
+<button class="btn" type="button" data-q="ex41">Example 4.1 wing</button>
+<button class="btn" type="button" data-q="stub">Stubby wing</button>
+</div>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-power-fig" viewBox="0 0 680 340" role="img" aria-label="Power required and power available against airspeed for an illustrative 1,000 kilogram propeller UAV. The power-required curve is U-shaped. Marked points show the stall speed, the minimum-power speed for best endurance, the tangent from the origin for best range, the speed of maximum rate of climb and the maximum speed where the curves cross."></svg></div>
+<div class="stats" aria-live="polite">
+<div><b id="c4-ld">–</b>(L/D)<sub>max</sub></div>
+<div><b id="c4-range-out">–</b>Breguet range</div>
+<div><b id="c4-end-out">–</b>endurance</div>
+<div><b id="c4-roc-out">–</b>max rate of climb</div>
+</div>
+<p class="log" id="c4-power-log" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Power required (ink) and power available (accent) for an illustrative 1,000 kg propeller UAV with a 12 m² wing, η = 0.8 and c = 0.5 lb/hp·h. Engine power is assumed to fall in proportion to air density. Raise the altitude and watch the curves close in toward the ceiling. Raise the aspect ratio and the bottom of the P<sub>R</sub> curve drops. Range and endurance use the take-off weight’s optimum speeds, with a 10% margin above stall.</figcaption>
+</figure>
+
+<h2 id="c4-glide">Gliding flight</h2>
+<p class="sub">Glide angle is the reciprocal of L/D, which makes short-field recovery hard.</p>
+<p>With the engine off (T = 0), the balance becomes W sin θ = D and W cos θ = L. Dividing one by the other gives</p>
+<div class="eq"><math display="block"><mi>tan</mi><mi>θ</mi><mo>=</mo><mfrac><mi>D</mi><mi>L</mi></mfrac><mo>=</mo><mfrac><mn>1</mn><mrow><mi>L</mi><mo>/</mo><mi>D</mi></mrow></mfrac><mspace width="2em"/><mtext>sink rate</mtext><mo>=</mo><mi>V</mi><mi>sin</mi><mi>θ</mi><mo>=</mo><mfrac><mrow><mi>V</mi><mi>D</mi></mrow><mi>W</mi></mfrac></math></div>
+<p>The shallowest glide is at maximum L/D, the tangent point of Chapter 3’s polar. Gliding matters for recovery: aircraft that land by breaking apart (like Raven) or by flying into a net must glide to the touchdown point at a speed and angle that keep the impact gentle.</p>
+<p>Efficiency causes a practical problem here. Most UAVs approach with little power and, because their L/D is high, at shallow angles of about 4–8°. They need a long, clear approach even for a net. There are two remedies. Flaps or other drag devices reduce L/D on approach, at the cost of complexity. A parafoil has an inherently low L/D.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-glide-fig" viewBox="0 0 680 230" role="img" aria-label="Glide paths from 30 metres height. With L/D of 14 the glide angle is about 4 degrees and the aircraft covers 420 metres. With L/D 7, about 8 degrees and 210 metres. With flaps reducing L/D to 4, about 14 degrees and 120 metres. A parafoil with L/D about 3 descends at about 18 degrees over 90 metres."></svg></div>
+<figcaption><b>Figure 4.</b> Ground covered while descending 30 m at different lift-to-drag ratios (illustrative values). A clean UAV at L/D 14 needs over 400 m of clear approach. Flaps or a low-L/D parafoil (accent) shrink that to around 100 m, which is why small-field recovery adds drag on purpose.</figcaption>
+</figure>
+
+<h2 id="c4-launch">Launch and recovery</h2>
+<p class="sub">Accelerate to 1.1 V<sub>s</sub> in a short stroke, then stop gently in a short stretch.</p>
+<p>A <b>catapult launch</b> is a straight-line acceleration along a ramp tilted at angle θ, ideally close to the aircraft’s best climb angle. The applied force F (the launcher’s push plus the engine, which runs at full power because the aircraft must keep flying) works against the weight component W sin θ and against rail friction μN, where N = W cos θ. Lift and drag are small at these speeds and can be neglected. Newton’s second law and the constant-acceleration relation give the essentials:</p>
+<div class="eq"><math display="block"><mi>F</mi><mo>−</mo><mi>W</mi><mi>sin</mi><mi>θ</mi><mo>−</mo><mi>μ</mi><mi>W</mi><mi>cos</mi><mi>θ</mi><mo>=</mo><mi>m</mi><mi>a</mi><mspace width="2em"/><msubsup><mi>V</mi><mn>2</mn><mn>2</mn></msubsup><mo>−</mo><msubsup><mi>V</mi><mn>1</mn><mn>2</mn></msubsup><mo>=</mo><mn>2</mn><mi>a</mi><mi>S</mi></math></div>
+<p>S is the launcher <b>stroke</b> and V<sub>1</sub> is usually zero. Metal-on-metal friction coefficients are about 0.1–0.2. The exit speed must be at least 10% above stall speed. As a newly worked illustration, take a 25 kg UAV with an 18 m/s stall speed. It must leave at 19.8 m/s. On a 3 m stroke that needs a = 19.8²/(2 × 3) ≈ 65 m/s², or 6.7 g. At θ = 10° and μ = 0.15 the required force is about 25 × 65 + 42.6 + 36.2 ≈ 1.7 kN. The structural and payload consequences of such accelerations are the subject of Chapter 17.</p>
+<p><b>Net or cable recovery</b> runs the same physics backward. The aircraft hits the net at about 10% above stall speed, and the net stretches a distance S while bringing it to rest. Lift and weight are roughly in balance beforehand, and drag is ignored, so V<sub>1</sub><sup>2</sup> = 2aS and F = ma. The net must be strong enough not to fail and stretchy enough to keep deceleration low, say under 3 g, so the airframe survives.</p>
+
+<figure class="plate">
+<div class="ctl">
+<label>Mass (kg) <input type="number" id="c4-nm" min="0.5" max="500" step="0.5" value="25"></label>
+<label>Impact speed (m/s) <input type="number" id="c4-nv" min="1" max="60" step="0.5" value="6"></label>
+<label>Net stretch (m) <input type="number" id="c4-ns" min="0.05" max="10" step="0.05" value="0.8"></label>
+<div class="grp-b" role="group" aria-label="Presets">
+<button class="btn" type="button" data-n="43">Example 4.3</button>
+<button class="btn" type="button" data-n="56">Exercise: 15 kg at 9 m/s</button>
+</div>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c4-net" viewBox="0 0 680 170" role="img" aria-label="Net recovery calculator: a bar shows the deceleration in g against a 3 g design limit, with the force on the net."></svg></div>
+<p class="log" id="c4-net-log" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> Net recovery from V<sub>1</sub><sup>2</sup> = 2aS and F = ma. The book’s Example 4.3, a 25 kg UAV hitting a net at 6 m/s with 0.8 m of stretch, gives 22.5 m/s² (2.3 g) and 562.5 N. Halve the stretch and the deceleration doubles. Doubling the speed quadruples it.</figcaption>
+</figure>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Cruise: T = D and L = W. Stall speed √(2W/ρSC<sub>Lmax</sub>) grows with wing loading, and C<sub>Lmax</sub> is typically 1.5–2.5.</li>
+<li>Propeller range: R = (η/c)(L/D) ln(W<sub>takeoff</sub>/W<sub>end</sub>), flown at maximum L/D = √(πARe/4C<sub>Do</sub>). Example 4.1 gives 13.7.</li>
+<li>Jets want thin air for range: R ∝ 1/√ρ. Propeller aircraft want dense air for endurance: E ∝ √ρ.</li>
+<li>Best propeller endurance (minimum power) is at a speed 1.32 times lower than best range (minimum drag). A jet’s best endurance is at maximum L/D.</li>
+<li>Rate of climb = (P<sub>A</sub> − P<sub>R</sub>)/W. On the power chart, maximum speed and ceiling are where the curves meet. Example 4.2 gives 5.4 m/s.</li>
+<li>Glide angle: tan θ = 1/(L/D). Efficient UAVs approach at 4–8° and need long clear approaches unless they add drag or use a parafoil.</li>
+<li>Launch and recovery: V² = 2aS. Exit at 1.1 V<sub>s</sub>, and keep net deceleration under about 3 g. Example 4.3 gives 2.3 g and 562.5 N.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../flight-stability-and-control/">Chapter 5: Flight stability and control</a>: trim, static and dynamic stability, and how control surfaces and the autopilot keep a UAV where it belongs.</p>
+<footer class="chapter-source">A standalone summary of Chapter 4 of <i>Introduction to UAV Systems</i> by Paul Gerin Fahlstrom, Thomas James Gleason and Mohammad H. Sadraey (Wiley, Aerospace Series, 5th edition, 2022), printed pages 71–88, written in new words with redrawn diagrams. The range and endurance equations are written in their standard form with explicit take-off and end weights, because the edition’s weight subscripts are garbled. Figure 3’s aircraft, its density-proportional engine model and the launch calculation are illustrative. Figure 4 uses illustrative lift-to-drag ratios. Figures 3 and 5 are interactive, and Figure 5 reproduces Example 4.3.</footer>

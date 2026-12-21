@@ -1,0 +1,191 @@
+<header class="reading-title">
+<p class="kick">Part I · Introduction · Chapter 2 of 20</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 2</span>Classes and missions of UAVs</h1>
+<p class="lead">UAVs now range from palm-sized quadcopters to jets with a 40 m wingspan, so people keep inventing schemes to sort them: by range and endurance, by mission, by service “tier,” or simply by size. No scheme lasts long, but each one encodes a design pressure. Range, time on station, payload and how the system must be carried and launched drive almost every tradeoff in the rest of the book.</p>
+<p class="meta">About 21 minutes to read · 4 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Colour the aircraft by">
+<button class="btn" type="button" data-v="size" aria-pressed="true">Size group</button>
+<button class="btn" type="button" data-v="mission" aria-pressed="false">Main mission</button>
+<button class="btn" type="button" data-v="faa" aria-pressed="false">FAA small UAS</button>
+</div>
+<label>Aircraft <select id="c2-pick"></select></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-scatter" viewBox="0 0 680 360" role="img" data-diagram-interactive aria-label="Scatter plot of example UAVs from this chapter, with take-off mass on a logarithmic horizontal axis from 0.1 to 30,000 kilograms and endurance on a logarithmic vertical axis from 0.1 to 50 hours. Small electric aircraft such as the ANAFI, Raven and Switchblade sit at the lower left with endurance under two hours. ScanEagle reaches 18 hours at 26.5 kilograms. Medium aircraft from Pioneer to Hunter cluster between 200 and 900 kilograms with 5 to 27 hours. Global Hawk sits at the upper right."></svg></div>
+<p class="log" id="c2-scatter-log" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> Example aircraft from this chapter by take-off mass and endurance, both on logarithmic axes. Switch the colouring to see the same aircraft sorted three ways, and select a point (or tab to it and press Enter) for its details. Mass spans five orders of magnitude, yet endurance does not grow steadily with size. ScanEagle outlasts aircraft thirty times heavier.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c2-criteria">Ways to classify</a>
+<a href="#c2-range">Range and endurance</a>
+<a href="#c2-missions">Missions</a>
+<a href="#c2-tiers">The tier system</a>
+<a href="#c2-small">Micro to small UAVs</a>
+<a href="#c2-medium">Medium UAVs</a>
+<a href="#c2-large">Large UAVs</a>
+<a href="#c2-expendable">Expendable UAVs</a>
+</nav>
+
+<p>The rest of the book is about system tradeoffs, so it helps first to know what kinds of systems exist and what they are asked to do. This chapter does two things. It describes the vocabulary the UAV community uses to group systems, which the authors stress is unofficial, shifting and often service-specific. It then takes a tour from the smallest aircraft to the largest, picking out the design features that matter later. Most of the book, like this chapter, concentrates on the middle of the range: from model-airplane size up to medium aircraft. Throughout, “UAS” (unmanned aircraft system) and “UAV system” mean the same thing.</p>
+
+<h2 id="c2-criteria">Ways to classify a UAV</h2>
+<p class="sub">Eight criteria, and no single standard.</p>
+<p>Manned military aircraft fall into familiar classes: fighter, transport, attack, observation. UAVs have no equally settled scheme, but the authors list eight criteria in common use. Each criterion answers a different question about the system.</p>
+<div class="scroll"><table class="cmp">
+<thead><tr><th>Criterion</th><th>Classes</th></tr></thead>
+<tbody>
+<tr><td>Where it is made</td><td>Home-built (model) or industrial</td></tr>
+<tr><td>User</td><td>Civil or military</td></tr>
+<tr><td>Mission</td><td>Filming, package delivery, ISR, precision strike, combat (UCAV), teaming, meteorology, high-altitude platform, search and observation</td></tr>
+<tr><td>Size</td><td>Micro, mini, very small, small, medium, large</td></tr>
+<tr><td>Wing configuration</td><td>Fixed wing, rotary wing (including multicopters), or hybrid</td></tr>
+<tr><td>Regulation</td><td>FAA “small unmanned aircraft” under 14 CFR Parts 48 and 107</td></tr>
+<tr><td>Altitude, range and endurance</td><td>Very low-cost close range, close range, short range, mid-range, long range, MALE, HALE</td></tr>
+<tr><td>Number of uses</td><td>Reusable or expendable</td></tr>
+</tbody>
+</table></div>
+<p>Two abbreviations recur throughout the book. <b>MALE</b> is medium-altitude, long-endurance and <b>HALE</b> is high-altitude, long-endurance. <b>ISR</b> is intelligence, surveillance and reconnaissance. A <b>UCAV</b> is an unmanned combat aerial vehicle.</p>
+<p>The regulatory criterion has the most immediate practical effect for civil operators. In the United States, a <b>small unmanned aircraft</b> weighs more than 0.55 lb (0.25 kg) and less than 55 lb (25 kg) at take-off, including everything on board or attached. Its operation and certification fall under the Federal Aviation Administration’s Part 107. One example rule: a small UAS may not normally fly at night, defined as the time between the end of evening civil twilight and the start of morning civil twilight (Alaska excepted), because the remote pilot cannot see well enough. Chapter 1 noted that the FAA’s 2021 rules relaxed this under conditions.</p>
+<p>The chapter then looks at three of these schemes in more detail: range and endurance, mission, and the services’ tiers.</p>
+
+<h2 id="c2-range">Classification by range and endurance</h2>
+<p class="sub">The Joint Program Office’s classes: obsolete, but the vocabulary stuck.</p>
+<p>Soon after it became the central manager of US military UAV programs, the Joint UAV Program Office (JPO, introduced in Chapter 1) defined a set of classes. The scheme has since been replaced, but its habit of naming a class by a mix of range and mission survives in everyday jargon. Several definitions are measured from the <b>FLOT</b>, the forward line of own troops.</p>
+<ul>
+<li><b>Very low-cost, close range.</b> About 5 km (3 miles) of range for about $10,000 per air vehicle, wanted by the Marine Corps and perhaps the Army. This is the “model airplane” class. When defined, nobody had shown it was feasible at that price. Raven and Dragon Eye later showed it was.</li>
+<li><b>Close range.</b> Wanted by every service, for very different reasons. The Air Force would assess damage to its own airfields, the Army and Marines would look over the next hill, and the Navy would fly from frigates. Range was 50 km (30 km beyond the FLOT), endurance 1–6 h, and day/night reconnaissance and surveillance the priority.</li>
+<li><b>Short range.</b> Also wanted by all services: 150 km beyond the FLOT required, 300 km desired, 8–12 h endurance. The Navy wanted it to launch and recover from large amphibious assault ships and battleships.</li>
+<li><b>Mid-range.</b> Wanted by all except the Army. Ground or air launched, with no loiter requirement and a high-subsonic speed, which implies a fast deep penetrator. Its radius of action was 650 km, with weather data collection as a secondary mission.</li>
+<li><b>Endurance.</b> At least 36 h of loiter, a radius of about 300 km, operation from land or sea, and enough speed to hold station in high-altitude winds. Altitude was unspecified but expected to be 30,000 ft (about 9 km) or more. The primary mission was reconnaissance, with communications relay second.</li>
+</ul>
+<p>The JPO never defined a long-range class, but in practice an endurance aircraft can fly missions thousands of miles long.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-jpo" viewBox="0 0 680 300" role="img" aria-label="Horizontal bars on a logarithmic distance axis from 1 to 1,000 kilometres comparing the Joint Program Office classes. Very low-cost close range reaches 5 kilometres. Close range reaches 50 kilometres with 1 to 6 hours endurance. Short range requires 150 kilometres beyond the forward line and desires 300. Mid-range has a 650 kilometre radius at high subsonic speed without loiter. Endurance has a 300 kilometre radius but at least 36 hours on station."></svg></div>
+<figcaption><b>Figure 2.</b> The JPO classes on a logarithmic range axis, with endurance or cost noted under each name. Notice that the Endurance class does not reach farthest. It has a shorter radius than mid-range but must stay aloft at least 36 hours. The light extension on short range marks the desired 300 km.</figcaption>
+</figure>
+
+<h2 id="c2-missions">Classification by mission</h2>
+<p class="sub">ISR dominates. Strike now draws the most attention.</p>
+<p>Mission lists are hard to pin down, for two reasons the authors give. The possibilities are endless, and there have never been enough fielded systems to try them all. Every community that writes a list ends up with its own, and new concepts make each list obsolete.</p>
+<p>The broadest split is civil and military, with a large overlap. The biggest single application in both worlds is <b>reconnaissance and surveillance</b>, which a civilian might call search or observation. Other long-recognised military missions also have civil twins: sampling the atmosphere for radiation or chemicals, relaying line-of-sight radio, and measuring the weather. Both communities also want a <b>high-altitude platform</b> that can loiter almost indefinitely over one spot. It would do much of a satellite’s job more cheaply, and unlike a satellite it could land for maintenance or upgrades and move to another region when needed.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-mission-map" viewBox="0 0 680 300" role="img" aria-label="Three groups of missions. Military only: precision strike, combat UCAV and loyal wingman, target designation and artillery spotting, and electronic warfare. Shared by military and civil users: intelligence, surveillance and reconnaissance or search, atmospheric sampling, communications relay, meteorology and high-altitude pseudo-satellites. Civil: filming and photography and package delivery."></svg></div>
+<figcaption><b>Figure 3.</b> UAV missions grouped by user. The shared middle column, led by ISR and search, accounts for most UAV flying to date. Weapon delivery, highlighted, is the most closely watched military mission and a major focus of new development.</figcaption>
+</figure>
+
+<h3>Intelligence, surveillance and reconnaissance</h3>
+<p>The three ISR words are often run together but mean different things. The book defines them roughly as follows.</p>
+<div class="trio">
+<div><b>Intelligence</b>Finding out, by sight or other sensing, what is present or happening at a point or in an area.</div>
+<div><b>Surveillance</b>Systematically watching an area, place, person or thing by visual, aural, electronic, photographic or other means.</div>
+<div><b>Reconnaissance</b>Identifying a specific target (a person, car or building) by comparing what is sensed with reference data.</div>
+</div>
+<p>Surveillance implies long endurance and, for the military, enough stealth to stay overhead for hours. Because the three are so intertwined, the same aircraft usually perform all of them. Boeing-Insitu’s ScanEagle is typical. Its missions include ISR, escort, protecting sea lanes, convoys and secure installations, and relaying voice, video and data.</p>
+<p>ISR sounds simple but means detecting and identifying both stationary and moving targets, by day and night. Part IV shows how demanding that is. The requirement reaches almost every subsystem, in the air and on the ground. Users differ on how far the search area is from base, how big it is and how long the aircraft must stay on station, so ISR hardware varies widely.</p>
+<p>The <b>base of operations</b> matters as much as the mission. A land base may be fixed or transportable. Transportable can mean anything from a backpack to a truck or train convoy that takes days or weeks to reassemble. Ships almost always cap the aircraft’s size. Even an aircraft carrier may require long, slender endurance wings to fold or come off. Each of these choices shapes the air vehicle’s size, the launch and recovery method, and much of the rest of the system.</p>
+
+<h3>Spotting, electronic warfare and strike</h3>
+<p>Closely tied to reconnaissance is <b>target or artillery spotting</b>. Once a target is found, the UAV can mark it with a laser so that a precision-guided munition, fired from an aircraft or by artillery, homes on it. For unguided artillery or naval gunfire, the operator watches where each round lands and corrects the next. The same reconnaissance payload does this job, but laser designation adds considerable cost. This was the mission that revived US Army interest in UAVs in the late 1970s, and it remains central for many small tactical aircraft. It is an ambiguous case: the UAV carries no weapon, yet it guides one.</p>
+<p><b>Electronic warfare</b> (EW) means listening to enemy communications or radar, then jamming the signal or analysing its characteristics. After ISR and spotting, it is the third most common military mission.</p>
+<p>The authors separate <b>flying weapons</b> from UAVs. All missiles are technically unmanned aerial vehicles, but a vehicle designed to carry its warhead into the target and destroy itself is treated as a weapon. A UAV is meant to be recovered and flown many times. The design tradeoffs overlap but often differ, as Chapter 11 explains. The main armed UAVs at the time of writing were platforms such as the MQ-1 Predator and MQ-9 Reaper. Each carried precision-guided munitions together with the imaging sensors and laser designators needed to aim them, so each was in effect an unmanned ground-attack aircraft.</p>
+<p>True combat UAVs were still experimental. Examples include Boeing’s X-45, Northrop Grumman’s X-47, Kratos’s XQ-58 Valkyrie, and European projects such as Dassault’s nEUROn and BAE’s Taranis. China’s Wing Loong (GJ-2) is a long-range strike aircraft with a satellite link. The <b>XQ-58 Valkyrie</b> illustrates the “loyal wingman” idea: an unmanned aircraft teamed with and controlled from a manned fighter, cheap enough to risk for scouting or drawing fire. It has a 22 ft span, stealth shaping, two internal bays with four stations each for bombs up to 250 kg (550 lb), Mach 0.85 top speed, a range of 2,449 miles and a 45,000 ft ceiling. In 2020 the US Air Force’s Skyborg program set several companies competing to field such a wingman. In 2021 a Singapore-based firm flew a supersonic UCAV demonstrator called Arrow, aiming for Mach 2.1.</p>
+<p>In summary, ISR accounts for most UAV activity so far, followed by spotting and then EW. Weapon delivery is the most visible and fastest-moving area. Other missions will grow as the current ones succeed.</p>
+
+<h2 id="c2-tiers">The tier system</h2>
+<p class="sub">Same word, different ladders in each service.</p>
+<p>A label you will hear constantly is the <b>tier</b>, as in “a Tier II UAV.” Each US service once built a hierarchy of UAV requirements and called its levels tiers. Each service defined its tiers differently, which causes confusion. The summary below untangles the book’s tables.</p>
+<div class="scroll"><table class="cmp">
+<thead><tr><th>Service</th><th>Tier</th><th>Mission or group</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td rowspan="5">Air Force</td><td>—</td><td>Small or micro UAV</td><td>—</td></tr>
+<tr><td>I</td><td>Low altitude, long endurance</td><td>—</td></tr>
+<tr><td>II</td><td>MALE</td><td>MQ-1 Predator</td></tr>
+<tr><td>II+</td><td>HALE, conventional: 60,000–65,000 ft (about 19.8 km), under 300 knots, 3,000 nmi radius, 24 h on station</td><td>RQ-4 Global Hawk</td></tr>
+<tr><td>III−</td><td>HALE and low observable: Tier II+ plus stealth</td><td>RQ-3 DarkStar</td></tr>
+<tr><td rowspan="4">Marine Corps</td><td>—</td><td>Micro</td><td>Wasp</td></tr>
+<tr><td>I</td><td>Mini</td><td>Dragon Eye</td></tr>
+<tr><td>II</td><td>Small</td><td>RQ-2 Pioneer</td></tr>
+<tr><td>III</td><td>Medium</td><td>Shadow</td></tr>
+<tr><td rowspan="3">Army</td><td>I</td><td>Small UAV</td><td>RQ-11A/B Raven</td></tr>
+<tr><td>II</td><td>Short-range tactical</td><td>RQ-7A/B Shadow 200</td></tr>
+<tr><td>III</td><td>Medium-range tactical</td><td>—</td></tr>
+</tbody>
+</table></div>
+<p>A Marine Tier II and an Air Force Tier II are entirely different aircraft. The newest US scheme ties eighteen missions to four broad classes (small, tactical, theatre and combat). The book leaves it out as too specific to US military needs. Any government classification will keep changing, so check current sources when you need the official one.</p>
+
+<h2 id="c2-small">Micro, mini, very small and small UAVs</h2>
+<p class="sub">Where no manned aircraft competes.</p>
+<p>The survey that follows uses informal size groups of the authors’ own, ordered from smallest to largest. Early 1980s UAVs were typically 2–3 m across, partly because sensors and electronics had not yet been miniaturised. Since then the range has stretched toward insects at one end and transport aircraft at the other. Small UAVs let a soldier or border guard carry, launch and fly an aircraft to look over a hill or behind a building. Bird- or insect-sized vehicles might fly inside buildings or perch unseen on a windowsill. No manned vehicle competes in this domain. Large UAVs exist to fly far from base, loiter for many hours with a big sensor suite, and increasingly carry substantial weapon loads.</p>
+
+<h3>Micro-UAVs</h3>
+<p>Micro-UAVs are the size of large insects or very small birds, from insect scale to roughly a model with a one-inch span. Most were still conceptual or early in development when the book was written. DARPA pursued them, including flapping-wing designs. Epson demonstrated what it called the world’s smallest and lightest micro-helicopter, with a 130 mm rotor and a mass of 8.9 g. Scale is the main challenge: miniature autopilots, and control in gusts. Even if payload and propulsion are solved, the very low <b>wing loading</b> (weight per unit wing area) of such craft may restrict them to near-calm air. Part II returns to these problems.</p>
+
+<h3>Mini-UAVs</h3>
+<p>The mini category grew out of the old “expendable” class. It covers hand-launched aircraft and small aircraft that need some kind of launcher. The JPO never defined it officially, but it has seen many demonstrations. The Parrot ANAFI, about 0.5 kg with two 4K 21-megapixel cameras and roughly 32 minutes of flight, is one example. The HR quadcopter is another: about 120 g and 18 × 17 cm, with a 1080p camera and a Wi-Fi link that streams live video to a phone.</p>
+
+<h3>Very small UAVs</h3>
+<p>In the authors’ grouping, very small UAVs run from insect size up to about 30–50 cm. They come in two families. Flapping-wing aircraft fly like birds or insects. More conventional designs are usually rotary-wing at the smaller end. Both are attractive because they can hover and perch, so surveillance can continue without spending energy on hovering. A flapping-wing craft that looks like a bird can also work close to its subjects without being noticed. The aerodynamics at these scales is unusual, but the basic principles of Chapter 3 still apply.</p>
+<ul>
+<li><b>IAI Malat Mosquito</b> (Israel): an oval flying wing, 35 cm long and 35 cm in span, with a single tractor propeller and electric power. It has 40 minutes of endurance and a radius of about 1.2 km, launches by hand or bungee, and can land by parachute.</li>
+<li><b>Aurora Flight Sciences Skate</b> (US): a rectangular flying wing about 60 cm in span that folds in half. It has no control surfaces. Twin electric motors on the leading edge tilt and vary their speed for control, giving vertical take-off and landing (VTOL) with transition to efficient wing-borne flight. It carries 227 g at about 1.1 kg take-off mass.</li>
+<li><b>Cyber Technology CyberQuad Mini</b> (Australia): four ducted fans, each just under 20 cm across, in a 42 × 42 cm square around a central pod. It carries a low-light or thermal camera and navigates waypoints autonomously.</li>
+<li><b>DJI Phantom 4 Pro and Mini 2</b> (China): consumer quadcopters. The Phantom weighs about 3 lb (1.4 kg), flies waypoints autonomously, and streams live video over Wi-Fi to a smartphone that serves as its ground station.</li>
+</ul>
+
+<h3>Small UAVs</h3>
+<p>Small UAVs have at least one dimension over 50 cm and run up to a metre or two. Many look like model aeroplanes and are hand-launched by throwing, like a toy glider. VTOL quadcopters have taken a large share of this market in the past decade.</p>
+<p>The <b>AeroVironment RQ-11 Raven</b> is the archetype. It has a 1.4 m span, is about 1 m long and has a mass of about 2 kg. It is thrown into the air, runs on electric power for nearly an hour and a half, and fits with its control station in one operator’s backpack. It carries gimballed visible, near-infrared and thermal imagers. The RQ-11B also carries a near-infrared “laser illuminator,” essentially a pointer for troops wearing night-vision goggles, not a designator for guided weapons. The B model won the Army’s Small UAV competition from 2005, with better sensors, a lighter ground station, longer endurance and better links to battlefield networks.</p>
+<p>The Turkish <b>Bayraktar mini-UAV</b> is a slightly larger electric aircraft: 1.2 m long with a 2 m span and a mass of about 5 kg. It launches like the Raven and lands on its belly or by internal parachute. Unusually for an off-the-shelf system, it was advertised with a <b>spread-spectrum, encrypted data link</b>. Its 20 km link range sets its operating radius, a limit that depends on terrain and antenna siting, as Part V explains. It has served with the Turkish Army since about 2006.</p>
+<p>Boeing-Insitu’s <b>ScanEagle</b> sits at the heavy end of the small class: a 3.11 m span, a maximum take-off mass of 26.5 kg (58 lb) and up to 5 kg of EO/IR and maritime search sensors. It reaches 80 knots, 18 hours of endurance and a 19,500 ft ceiling. About 3,000 have flown roughly 140,000 land and maritime sorties.</p>
+
+<h2 id="c2-medium">Medium UAVs</h2>
+<p class="sub">Too big to carry, smaller than a light aircraft.</p>
+<p>A medium UAV is too heavy for one person to carry but smaller than a light manned aircraft. The aircraft that revived interest in UAVs in the 1980s, such as Pioneer and Skyeye, belong here. They typically have 5–10 m spans and carry 100–200 kg of payload. In this class, the choice of launch and recovery method begins to shape the whole system.</p>
+<ul>
+<li><b>RQ-2 Pioneer.</b> Israeli-designed, built in the US by AAI, and bought by the Navy in 1985, Pioneer was long the workhorse US tactical UAV. Its missions were day and night imagery for artillery and naval-gunfire adjustment and damage assessment. It had a 205 kg fibreglass airframe, a 5.2 m span and a 26 hp engine, cruised at 200 km/h, and reached 15,000 ft with 5.5 h endurance. It could be launched by pneumatic or rocket launcher or from a runway, and recovered by arrested landing or into a net. Ships used the net.</li>
+<li><b>BAE Skyeye R4E.</b> Contemporary with Pioneer but larger: 7.32 m span, 570 kg maximum launch mass and about 80 kg of payload. It had a 52 hp rotary engine, chosen for reliability and low vibration, and flew 8–10 h up to 4,600 m. Its composite, modular airframe came apart for road transport. It had no landing gear, which would reflect radar and block the camera’s forward view. A nose wheel in particular would stop the operator landing by watching through the payload camera. Instead it offered several recovery options: a retractable skid for a semi-prepared strip (about 100 m of “skid-out,” flown by an external observer and hazardous at night), a parafoil for slow landings even on moving ships or barges, and an emergency parachute at the mercy of the wind.</li>
+<li><b>RQ-5A Hunter.</b> The first system to take the US Army’s short-range role after Aquila’s cancellation. It needed no launcher or net: it took off from a road or runway, landed on an arresting cable, and had rocket-assisted take-off and an emergency parachute. Its tractor propeller would destroy, or be destroyed by, a recovery net. It had a 10.2 m span, about 885 kg take-off mass, 12 h endurance and a 120-knot cruise. Two Moto Guzzi engines were mounted in line, one pulling and one pushing, so losing one caused no asymmetric thrust.</li>
+<li><b>Hermes 450 / Watchkeeper.</b> An all-weather ISTAR aircraft of similar size to Hunter, built in the UK by a Thales–Elbit joint venture. It weighs 450 kg including 150 kg of payload and was in British service in Afghanistan in 2011.</li>
+<li><b>Bayraktar TB2.</b> A precision-strike MALE aircraft with a 12 m span, a maximum take-off weight of 1,430 lb (about 650 kg), a 100 hp piston engine, a 330 lb EO/IR/laser-designator turret and four hardpoints for laser-guided munitions. It reaches 120 knots, 27,000 ft and 27 h of endurance. By July 2021 TB2s had flown 300,000 hours.</li>
+</ul>
+<p>Rotary-wing aircraft are common at this size. Advanced UAV Technology’s AT10 to AT1000 series are conventional helicopters with rotors of 1.7–2.3 m, all claiming autonomous landing on moving vehicles. Northrop Grumman’s <b>MQ-8B Fire Scout</b> is a full-size unmanned light helicopter with an 8.4 m rotor and a 420 hp turbine. The manned Kiowa scout helicopter it resembles carries about 630 kg against Fire Scout’s 270 kg. Remove the crew and everything that serves the crew, though, and the net payloads are similar. The <b>Bell Eagle Eye</b> is a tilt-rotor: its propellers point up for take-off and landing, then tilt forward so that the more efficient wing carries the aircraft in cruise. It reached about 345 km/h and 6,000 m.</p>
+
+<h2 id="c2-large">Large UAVs</h2>
+<p class="sub">Long range, long loiter and real weapon loads.</p>
+<p>“Large” covers everything bigger than a typical light manned aircraft. These aircraft fly far from base, loiter for long periods, and can carry weapons in quantity. The <b>MQ-1 Predator A</b> marks the lower end. It has a 17 m span and 8 m length, a ceiling of 7,620 m and up to 40 h of endurance. It cruises at 220 km/h and can stay 24 h on station 925 km from base. It carries 200 kg internally plus 136 kg under the wings, with GPS and inertial navigation and satellite control.</p>
+<p>Predator A’s weakness as a strike aircraft is that it can carry only two missiles of current weight. Once it fires them, it must fly home to rearm. That drove a second generation, led by Predator B (Reaper), that carries far more on one sortie. Europe followed a similar path. Cassidian’s twin-boom Harfang is a Predator A counterpart with 24 h endurance. Its planned successor, Talarion, has two turbojets, 800 kg internal plus 1,000 kg external payload, a ceiling above 15,000 m and about 550 km/h.</p>
+<p>At the top end is Northrop Grumman’s <b>RQ-4 Global Hawk</b>, described in Chapter 1. It flies at high altitude with radar, EO and IR sensors, is 14.5 m long with a 40 m span, cruises at about 575 km/h, stays aloft 32 h, and is routinely controlled by satellite. Its shape reduces radar signature, though it is not a stealth aircraft. Some systems are far less documented. Lockheed Martin’s <b>RQ-170 Sentinel</b> is reported to be a stealthy flying wing about 20 m across with a single turbofan. Iran said in 2011 that it had captured one nearly intact after its electronic-warfare unit overrode the controls.</p>
+
+<h2 id="c2-expendable">Expendable UAVs</h2>
+<p class="sub">From “acceptable to lose” to “built to be lost.”</p>
+<p>An expendable UAV is not designed to come back. In military usage this often means a warhead inside and a deliberate crash into the target. By the authors’ argument, that makes it a missile rather than a UAV, a point Chapter 11 develops. The first aviation-era “UAVs” were mostly guided weapons, so the overlap is old. A softer definition also exists: an aircraft that should be recovered if possible but is allowed a high loss rate. The Raven fits it. It is recoverable, but losing one on a 5 km reconnaissance flight is acceptable.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c2-expend" viewBox="0 0 680 240" role="img" aria-label="A spectrum from reusable to expended. Reusable UAVs such as Pioneer, Predator and Global Hawk are recovered and flown many times. Recoverable but attritable UAVs such as Raven may be lost without concern. Loitering munitions such as Switchblade 300 search, then strike and are destroyed. Missiles carry an internal warhead and are always destroyed. The authors draw the line between UAV and flying weapon between attritable aircraft and loitering munitions."></svg></div>
+<figcaption><b>Figure 4.</b> A spectrum from fully reusable aircraft to missiles. The authors draw the boundary of “UAV” before the vehicles designed to destroy themselves on their target. Loitering munitions such as Switchblade sit just beyond it, even though they search like reconnaissance UAVs.</figcaption>
+</figure>
+
+<p>A newer kind of lethal expendable is the <b>loitering munition</b>. It circles until it finds a target, then strikes with a small warhead intended to limit collateral damage. AeroVironment’s <b>Switchblade 300</b>, fielded by the US Army and Marine Corps from 2011, is a clear example. It has a mass of 2.7 kg and is about 2 ft long, with a pusher electric motor. It folds into a launch tube, and spring-loaded wings sweep out after launch. It has a 10 km range and about 10 minutes of flight, cruises at 63 mph with a 98 mph dash, and operates around 500 ft above ground. A gimballed nose camera lets the operator find a target before committing its 40 mm grenade-like warhead. It gives an infantry squad reach beyond its own weapons and around obstacles. It uses the same control stations as Puma, Raven and Wasp. Similar weapons include Lockheed Martin’s Terminator, Textron’s BattleHawk and the ALTIUS-600.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>No UAV classification is standard. Size, user, mission, wing type, regulation, range and endurance, and reusability each answer a different design question.</li>
+<li>In the US, a small UAS weighs 0.55–55 lb at take-off and is regulated under FAA Part 107.</li>
+<li>The old JPO classes (close, short, mid-range, endurance) defined a class by range, endurance and mission. Endurance meant at least 36 h on station, not the greatest range.</li>
+<li>ISR is the dominant mission, then target spotting and EW. Weapon delivery is the most watched. Intelligence, surveillance and reconnaissance are distinct but use the same aircraft.</li>
+<li>“Tier” means something different in each US service. Always ask whose tier.</li>
+<li>Size drives operations: man-portable aircraft are hand-launched and attritable, medium aircraft need launchers, nets or runways, and large aircraft fly MALE and HALE missions with satellite links.</li>
+<li>An aircraft designed to destroy itself on the target is, by the authors’ definition, a weapon rather than a UAV. Loitering munitions sit on that boundary.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../aerodynamics/">Chapter 3: Aerodynamics</a>: lift, drag, airfoils and the drag polar, the physics behind every performance number in Part II.</p>
+<footer class="chapter-source">A standalone summary of Chapter 2 of <i>Introduction to UAV Systems</i> by Paul Gerin Fahlstrom, Thomas James Gleason and Mohammad H. Sadraey (Wiley, Aerospace Series, 5th edition, 2022), printed pages 27–46, written in new words with redrawn diagrams. Figure 1 is interactive and plots only aircraft for which the book gives both mass and endurance. Its Global Hawk mass is Chapter 1’s 14,628 kg, and the TB2 mass is converted from 1,430 lb. The tier table re-aligns the edition’s misaligned columns, and the Bayraktar mini-UAV figures use the book’s metric values, because its imperial conversions disagree with them.</footer>

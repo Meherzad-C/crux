@@ -1,0 +1,203 @@
+<header class="reading-title">
+<p class="kick">Part V · Data Links · Chapter 14 of 20</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 14</span>Data-link margin</h1>
+<p class="lead">A data link’s margin is its cushion: how much weaker the received signal can get, from range, rain, misalignment or a jammer, before the link stops working. Margin comes from only three places: transmitter power, antenna gain and processing gain. Against a determined jammer, power is a losing contest, so antenna gain and processing gain must do the work. Each has a price. Antenna gain needs line of sight and big ground antennas. Processing gain eats bandwidth, which limits the data rate. A simple link budget, added up in decibels, shows whether a given link closes.</p>
+<p class="meta">About 24 minutes to read · 7 figures, 3 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-sources" viewBox="0 0 680 260" role="img" aria-label="The three sources of data-link margin. Transmitter power and transmitter and receiver antenna gain raise the received signal and add to the fade margin. Processing gain from spread-spectrum or frequency-hopping transmission forces a jammer to spread its power. The anti-jam margin is the fade margin plus the processing gain. Receiver antenna gain also discriminates against jammers outside the main beam."></svg></div>
+<figcaption><b>Figure 1.</b> Where margin comes from. Power and antenna gain raise the fade margin, the spare signal-to-noise ratio. Processing gain (accent) makes a jammer waste its power across a wide band. The anti-jam margin is the sum of the two, AJM = PG + fade margin.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c14-margin">What margin means</a>
+<a href="#c14-power">Transmitter power</a>
+<a href="#c14-antenna">Antenna gain</a>
+<a href="#c14-los">Line of sight and relays</a>
+<a href="#c14-pg">Processing gain</a>
+<a href="#c14-ajm">The anti-jam margin</a>
+<a href="#c14-geometry">Jamming geometry</a>
+<a href="#c14-tradeoffs">AJ, range and data rate</a>
+<a href="#c14-prop">Propagation losses</a>
+<a href="#c14-budget">The link budget</a>
+</nav>
+
+<h2 id="c14-margin">What margin means</h2>
+<p class="sub">The cushion between the signal you expect and the signal you need.</p>
+<p>The <b>data-link margin</b>, in dB, is the difference between the minimum signal power expected at the receiver and the power at which the receiver stops working, its <b>sensitivity</b>. Range, humidity, rain and everything else between transmitter and receiver weaken the signal on the way, and the margin is the allowance for that. The book’s simple illustration: if a link transmits at 40 dB and the receiver needs at least 32 dB, the margin must be at least 8 dB.</p>
+<p>The chapter treats margin in an electronic-warfare setting, because deliberate jamming is the most demanding case. The same principles hold in a benign environment with only natural losses and accidental interference. Designers often split the total into a part for the non-jamming environment and an <b>anti-jam (AJ) margin</b> on top, though only the total matters to the design. The discussion assumes a point-to-point link. If the UAS uses an outside network, the UAV designer can set requirements on it but does not design it.</p>
+
+<h2 id="c14-power">Transmitter power</h2>
+<p class="sub">Simple, and useless in a power contest with a jammer.</p>
+<p>Raising transmitter power is the straightforward way to add margin and may be enough in benign conditions. Against severe interference or jamming it is the least useful approach, because it means trying to outshout the jammer. A UAV’s downlink transmitter is almost certain to lose that contest. Even a ground-based uplink transmitter gains little by trying to produce clean modulated power at jammer levels.</p>
+
+<h2 id="c14-antenna">Antenna gain</h2>
+<p class="sub">Concentrate the energy where it is needed, and listen only in that direction.</p>
+<p>A torch bulb on its own glows in every direction and lights almost nothing beyond a few feet. Add a reflector and lens and the same power throws a bright spot hundreds of metres away. Radio engineers call this concentration <b>antenna gain</b>. An ideal <b>isotropic</b> antenna radiates equally in all directions. If all its power went into one hemisphere, it would deliver twice the power per unit area there. The <b>directive gain</b> is the power density in a given direction divided by what an isotropic antenna with the same total power would give. Unqualified “gain” means the peak, along the main lobe. Gain works the same way for receiving: the antenna delivers more of the arriving wave to the receiver.</p>
+<p>The <b>beam width</b> is the full angular width of the main lobe between its half-power (−3 dB) points. With vertical and horizontal beam widths θ and φ in radians, or antenna height h and width w at wavelength λ, the peak gain is approximately</p>
+<div class="eq"><math display="block"><msub><mi>G</mi><mtext>dB</mtext></msub><mo>≈</mo><mn>10</mn><mi>log</mi><mfrac><mrow><mn>4</mn><mi>π</mi></mrow><mrow><mi>θ</mi><mi>φ</mi></mrow></mfrac><mspace width="2em"/><msub><mi>G</mi><mtext>dB</mtext></msub><mo>≈</mo><mn>10</mn><mi>log</mi><mfrac><mrow><mn>4</mn><mi>π</mi><mi>h</mi><mi>w</mi></mrow><msup><mi>λ</mi><mn>2</mn></msup></mfrac></math></div>
+<p>Beam widths are roughly λ/h and λ/w, so the two forms agree. The book writes the size form without the 4π, as 10 log(hw/λ²), which understates the ideal gain by about 11 dB. Both forms show that gain grows with the antenna’s size measured in wavelengths.</p>
+<div class="note"><b>Examples 14.1 and 14.2.</b> A beam 35° wide and 8° high (0.611 × 0.140 rad) gives 10 log(4π / 0.0853) ≈ <b>21.7 dB</b>. A 15 GHz ground antenna (λ = 2 cm) 30 cm high and 20 cm wide has hw/λ² = 0.06/0.0004 = 150. The book’s form gives 10 log 150 ≈ 21.7 dB. With the 4π, the ideal aperture gain is 10 log 1,885 ≈ 32.8 dB, and real antennas, with efficiencies below 100%, fall somewhere below that.</div>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-gain-fig" viewBox="0 0 680 280" role="img" aria-label="Left: a directional antenna's radiation pattern on a polar plot, with a large main lobe whose beam width is measured between the half-power points and smaller side lobes. Right: a ground station antenna points its main beam, with gain G sub S, at the UAV. A jammer elsewhere is seen only through a side lobe with gain G sub J, so the signal gains a factor G sub S over G sub J relative to the jammer."></svg></div>
+<figcaption><b>Figure 2.</b> Left: a directional pattern with its half-power beam width (BW). Right: why receiver gain helps against jamming. The wanted signal arrives through the main lobe (gain G<sub>S</sub>), a jammer off to one side only through a side lobe (G<sub>J</sub>), so the signal is favoured by G<sub>S</sub>/G<sub>J</sub>. The advantage vanishes if the jammer moves into the main beam.</figcaption>
+</figure>
+
+<p>Gain helps in two ways. At the <b>transmitter</b>, it multiplies the actual power into an <b>effective radiated power</b> (ERP). An antenna small enough for a UAV can easily give 10 dB, a factor of 10. A ground antenna in the microwave bands can give 30 dB or more. To benefit, the antenna must be steered at the receiver, which means tracking the receiver’s direction, as Global Hawk’s satellite antenna does. Transmitter and receiver gains raise the received power just as more transmitter power would, which can greatly extend range. They also help against accidental interference, whose source will rarely be aimed at the UAS. A jammer, though, can use gain too. Even a beam wide enough to cover all the places the receiver might be, say 50° × 10°, has about 19 dB, as much as a UAV downlink antenna. Most UAVs cannot carry enough gain to beat a jammer by transmitter gain alone, even at 15 GHz.</p>
+<p>At the <b>receiver</b>, gain discriminates by direction (Figure 2). The usual claim ignores side-lobe detail and assumes the jammer is outside the main lobe, sometimes outside the first one or two side lobes too, and takes the ratio of peak gain to the highest side lobe beyond that angle. Active side-lobe suppression and <b>steerable nulls</b> placed on the jammer can improve it. Depending on frequency, size and cost, a ground antenna can reach <b>45–50 dB</b> of signal-to-jammer discrimination. At the top of that range, multipath and small antenna imperfections leak jammer energy into the main lobe and set a practical limit.</p>
+<p>Airborne antennas are small. At 15 GHz (λ = 2 cm), an 8 cm steerable antenna would already be large on a small UAV. At 4 wavelengths across it gives a theoretical peak of about 21 dB, and reflections off the airframe leak off-axis signals in. At 5 GHz (λ = 6 cm), a 10 cm antenna is only 1.7 wavelengths across, 14 dB or less, and a ground antenna must be three times larger at 5 GHz than at 15 GHz for the same gain.</p>
+
+<h2 id="c14-los">Line of sight and relays</h2>
+<p class="sub">Directional discrimination needs a direct path, and the Earth curves away.</p>
+<p>AJ margin from receiver-antenna discrimination requires a line-of-sight link with the antenna pointed at the transmitter. With one end on the ground, the aircraft’s altitude sets the range. From the right triangle formed by the Earth’s radius R<sub>E</sub> (about 6,378 km), the antenna height h<sub>a</sub> and the tangent distance d, d² + R<sub>E</sub>² = (R<sub>E</sub> + h<sub>a</sub>)², which for small h<sub>a</sub> simplifies to d ≈ √(2R<sub>E</sub>h<sub>a</sub>). Atmospheric refraction bends radio waves slightly over the horizon. The usual correction is to use an Earth 4/3 as large:</p>
+<div class="eq"><math display="block"><mi>d</mi><mo>≈</mo><msqrt><mrow><mn>2</mn><msub><mi>R</mi><mi>E</mi></msub><msub><mi>h</mi><mi>a</mi></msub></mrow></msqrt><mspace width="2em"/><mi>d</mi><mo>≈</mo><msqrt><mrow><mn>2</mn><mo>×</mo><mfrac><mn>4</mn><mn>3</mn></mfrac><msub><mi>R</mi><mi>E</mi></msub><msub><mi>h</mi><mi>a</mi></msub></mrow></msqrt></math></div>
+
+<figure class="plate">
+<div class="ctl">
+<label>UAV altitude above the ground antenna <input type="range" id="c14-h" min="50" max="6000" step="50" value="500"> <output id="c14-h-out" for="c14-h"></output></label>
+<label>Ground antenna mast height <input type="range" id="c14-mast" min="0" max="50" step="1" value="0"> <output id="c14-mast-out" for="c14-mast"></output></label>
+<div class="grp-b" role="group" aria-label="Presets">
+<button class="btn" type="button" data-h="500">500 m (book’s example)</button>
+<button class="btn" type="button" data-h="1200">1,200 m (European winter ceiling)</button>
+</div>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-los-fig" viewBox="0 0 680 300" role="img" aria-label="Line-of-sight range against UAV altitude from 0 to 6,000 metres over a smooth Earth, for the geometric horizon and for the radio horizon with the four-thirds Earth radius correction for refraction. A marker shows the chosen altitude and its ranges."></svg></div>
+<div class="stats" aria-live="polite">
+<div><b id="c14-d1">–</b>geometric horizon</div>
+<div><b id="c14-d2">–</b>radio horizon (4/3 Earth)</div>
+</div>
+<p class="log" id="c14-los-log" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> Line-of-sight range over a smooth Earth. The book’s figures (about 80 km at 500 m and 124 km at 1,200 m) match the geometric curve. The 4/3-Earth radio horizon reaches about 15% farther. Over land, hills usually cut these ranges, often below 100 km. A mast on the ground antenna adds its own horizon distance.</figcaption>
+</figure>
+
+<p>With an antenna 500 m up, line of sight reaches about 80 km by the geometric formula. Optical sensors and FLIRs push UAVs low. They have limited range and must stay under cloud, which often means 1,000 m or less. Median winter daytime cloud ceilings in Europe (October to April) are under 1,200 m, which limits a direct ground-to-air link to about 124 km, and terrain masking usually cuts that to well under 100 km unless the ground terminal sits on the highest ground.</p>
+<p>A <b>relay</b> extends range beyond line of sight, but creates two links to jam: ground to relay and relay to UAV. A high relay sees the ground directly, so the ground leg gets the full benefit of a big ground antenna. The air-to-air leg is limited by what the relay aircraft can carry: about 15–20 dB on a small UAV, plus perhaps steerable nulls. Low receiver gain both cuts the AJ margin and makes it more likely the jammer will sit inside the main beam, which removes the antenna’s contribution altogether. With satellite relays, ground-to-satellite and satellite-to-satellite links use high-gain antennas and are not the issue. The last leg is. Larger UAVs (Global Hawk, Predator, Reaper) can carry moderately directional, pointed antennas covering just the upper hemisphere, accepting brief dropouts while manoeuvring. Jammers on the ground have little access to an antenna pointing up, so there the gain mainly buys signal strength, and therefore bandwidth, on the upward-pointing link to the satellite.</p>
+
+<h2 id="c14-pg">Processing gain</h2>
+<p class="sub">Spread the signal so the jammer must spread its power too.</p>
+<p><b>Processing gain</b> forces a jammer to spread its power over a bandwidth wider than the information bandwidth. The link encodes its information so that the transmitted bandwidth is wider, then decodes it at the receiver back to the original bandwidth. The jammer cannot reproduce the code, so it must cover the whole broadened band and cannot concentrate on the information. A narrowband accidental interferer hits only a small slice. The measure is</p>
+<div class="eq"><math display="block"><mi>P</mi><msub><mi>G</mi><mtext>dB</mtext></msub><mo>=</mo><mn>10</mn><mi>log</mi><mfrac><msub><mi>B</mi><mtext>Tr</mtext></msub><msub><mi>B</mi><mtext>Info</mtext></msub></mfrac></math></div>
+<p>where B<sub>Tr</sub> is the transmitted bandwidth and B<sub>Info</sub> the information bandwidth.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-spread" viewBox="0 0 680 300" role="img" aria-label="Left: direct-sequence spread spectrum in three stages. The narrow original signal is spread by pseudo-noise into a wide, low spectrum; a jammer covers the same wide band; the receiver removes the known pseudo-noise, restoring the narrow signal while the jammer's power is spread thin so only a small part falls in the signal band. Right: frequency hopping on a time-frequency grid, the signal occupying a narrow band that jumps pseudo-randomly from slot to slot."></svg></div>
+<figcaption><b>Figure 4.</b> Two ways to get processing gain. Left, direct sequence: pseudo-noise spreads the signal wide and low. The receiver despreads it, and the jammer’s power, spread over the whole band, mostly falls outside the signal’s band. Right, frequency hopping: a normal narrow signal that jumps pseudo-randomly across a wide band, so a jammer that cannot follow must cover all of it.</figcaption>
+</figure>
+
+<h3>Direct-sequence spread spectrum</h3>
+<p>A <b>pseudo-noise</b> modulation added to the signal makes the transmission wide and low, with less power per unit bandwidth. A stronger jammer can make the signal-to-jammer ratio (S/J) less than 1 across the spread band. But the receiver knows the pseudo-noise, subtracts it, restores the original narrow signal and rejects everything outside it. The jammer’s power inside the original band falls by B<sub>Info</sub>/B<sub>Tr</sub>, so S/J after despreading can exceed 1. The transmitted signal looks like noise, which makes interception and direction-finding hard. The drawback is the very high modulation rate and wide instantaneous RF bandwidth. A 1 Mbps downlink with 20 dB of processing gain needs a 100 Mbps pseudo-noise modulator and 100 MHz of instantaneous bandwidth, which raises cost.</p>
+<h3>Frequency hopping</h3>
+<p>Here the instantaneous signal is ordinary and narrow, but its carrier jumps pseudo-randomly. A jammer that cannot follow must jam the whole hopping range, while the receiver, knowing the pattern, always listens in the right narrow band. The processing gain is the hopping range over the information bandwidth. <b>Slow hoppers</b> (about 1–100 hops per second) can be followed by a jammer that finds and tunes to each new frequency within a few milliseconds. They are easy, in principle, to intercept, locate and jam. In practice, other emitters (some hopping too) complicate matters, and the enemy must “fingerprint” the signal. For a UAV downlink, the fingerprint may simply be a transmitter in the air well over the front line. <b>Fast hoppers</b> (10,000 hops per second or more) leave a following jammer only microseconds. An intercept receiver must listen across a wide band, and bursts are hard to exploit.</p>
+<h3>Comparing them</h3>
+<p>For equal processing gain, frequency hoppers may be cheaper. Hopping rates are far lower than spreading modulation rates and instantaneous bandwidths are narrower. They can also hop over wider bands than a direct-sequence system can spread across, which allows more gain, and side-lobe cancelling is easier. Their main weakness is greater susceptibility to interception, location and follower jamming, which narrows as hop rates rise, along with some of the cost advantage. Competent organisations have chosen each for UAV links. Frequency assignment is not a decisive argument either way. Direct-sequence links may need tens of MHz and hoppers whole bands, up to a GHz in higher bands, but spreading itself minimises mutual interference. To other receivers, a direct-sequence signal looks like a slight rise in noise, and the spread-spectrum receiver turns narrowband intruders into low-level noise. Hoppers move away from interference at every hop and can be programmed to skip occupied frequencies, or not to hop at all in training. Both kinds have received US and European assignments. The band must be available for basic UAV use first, and each design is assessed individually.</p>
+<p><b>Scrambling and redundancy.</b> A further technique, often combined with hopping, works on a digitised video frame. It scrambles the frame so adjacent lines are sent far apart in time, adds error-detection bits to each block, and sends every block twice at different times. The bandwidth rises by a factor of 2–3, giving 3–5 dB of extra processing gain. Brief jamming, by a swept jammer for instance, then causes scattered blemishes rather than a lost strip, and the duplicate can often fill the gap. This is especially useful when a hopper hops several times per frame and occasionally lands on an interferer.</p>
+
+<h2 id="c14-ajm">The anti-jam margin</h2>
+<p class="sub">Processing gain plus fade margin, and the last 10 dB are the hard ones.</p>
+<p>The usual definition is</p>
+<div class="eq"><math display="block"><mi>A</mi><mi>J</mi><msub><mi>M</mi><mtext>dB</mtext></msub><mo>=</mo><mi>P</mi><msub><mi>G</mi><mtext>dB</mtext></msub><mo>+</mo><mtext>Fade</mtext><msub><mi>M</mi><mtext>dB</mtext></msub></math></div>
+<p>The <b>fade margin</b> is the available signal-to-noise ratio (S/N) in normal conditions divided by the required S/N. A jammer must overcome it, after its power has been cut by the processing gain. Receiver antenna gain is not listed separately. It raises the signal and so enters through the fade margin, which implicitly assumes the jammer is outside the main beam. Transmitter power and antenna gain also enter through the fade margin. Side-lobe cancellers or nulls could be added to the processing gain or given their own term.</p>
+<p>A single AJ number is an approximation, fine for comparisons. A precise answer needs signal and jammer power budgets for the actual situation. Every well-designed link has some AJ margin, since it has a fade margin. The first 10–20 dB come easily, and the last 10–12 dB needed against severe jamming are the hard part. In power terms, 50 dB versus 40 dB means the jammer needs ten times more power, not 20% more. Global Hawk adds encryption against cyber-attack, and with satellite communications it can fly safely anywhere in the world.</p>
+
+<h2 id="c14-geometry">Jamming geometry</h2>
+<p class="sub">Circles around jammers for the uplink, circles and wedges for the downlink.</p>
+<p>Whether the link is jammed at a given moment depends on the geometry. With omnidirectional receiving antennas, and ignoring atmosphere and terrain, signal and jammer strengths fall as 1/R². For the <b>uplink</b> (received on the UAV), S/J goes as R<sub>J</sub>²/R<sub>L</sub>², where R<sub>L</sub> is the range from the ground link antenna and R<sub>J</sub> the range from the jammer. Let k be the value of R<sub>L</sub>²/R<sub>J</sub>² at which S/J becomes barely acceptable. Points with that ratio form a <b>circle</b> around the jammer (an Apollonius circle), displaced behind it by D = R<sub>LJ</sub>/(k − 1) along the line from the link antenna, with radius</p>
+<div class="eq"><math display="block"><mtext>radius</mtext><mo>=</mo><mfrac><mrow><msub><mi>R</mi><mrow><mi>L</mi><mi>J</mi></mrow></msub><msqrt><mi>k</mi></msqrt></mrow><mrow><mi>k</mi><mo>−</mo><mn>1</mn></mrow></mfrac></math></div>
+<p>R<sub>LJ</sub> is the distance from link antenna to jammer. Inside the circle the uplink is jammed. k grows with the AJ margin, so the circle shrinks as roughly k<sup>−1/2</sup>. Finding k requires a full power analysis, and other losses distort the circle into an oval.</p>
+
+<figure class="plate">
+<div class="ctl">
+<label>Uplink margin factor k (R<sub>L</sub>²/R<sub>J</sub>² at the edge) <input type="range" id="c14-k" min="2" max="100" step="0.5" value="9"> <output id="c14-k-out" for="c14-k"></output></label>
+<label>Ground antenna beam width <input type="range" id="c14-bw" min="2" max="60" step="1" value="10"> <output id="c14-bw-out" for="c14-bw"></output></label>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-jam" viewBox="0 0 680 320" role="img" aria-label="Map view of jamming regions with a link ground antenna at the left and a jammer to its right. The uplink is jammed inside a circle around the jammer, displaced behind it. The downlink, received on a high-gain ground antenna, can be jammed only inside a wedge pointing from the ground station through the jammer, as wide as the antenna's main beam, beyond a circle around the ground station within which the link survives even with the jammer in the beam."></svg></div>
+<p class="log" id="c14-jam-log" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> Where one jammer denies the link (schematic, smooth Earth, 1/R² losses only). The uplink is jammed inside the circle (accent) around the jammer. A larger margin k shrinks it. The downlink, received on a directional ground antenna, is jammed only in a wedge (support colour) as wide as the antenna’s beam, outside the circle within which the link survives even with the jammer in the beam. Narrow the beam and the wedge shrinks. Several jammers make several such zones.</figcaption>
+</figure>
+
+<p>For the <b>downlink</b> (received on the ground), the jammer-to-receiver range is fixed at R<sub>LJ</sub>, so for a given S/J the link range is fixed too. With omnidirectional antennas the link works inside a circle around the ground station and is jammed outside it. Transmitter gain on the aircraft enlarges the circle without changing its shape. With a <b>high-gain ground antenna</b>, the jammer matters only when it is in the main beam, that is, when the UAV is nearly in line with it. If the extra gain is enough, the jammed region becomes a <b>wedge</b> centred on the line from ground station to jammer, as wide as the main beam, truncated at the circle within which the link survives even with the jammer in the beam. Real antenna patterns blur the wedge, and the simple picture assumes a clear path from jammer to ground antenna. It also assumes no help from elevation, which is reasonable for small UAVs at low elevation angles, whose signals sit low in the beam and are prone to multipath.</p>
+<p>With several jammers, each makes its own zone: wedges against the downlink, ovals against the uplink. Enough downlink wedges, which reach out to the link’s maximum range, can seriously hurt the mission. <b>Narrow beams</b> are therefore very valuable, and beyond some point side-lobe cancelling or steerable nulls may be worth more than extra gain, because angular discrimination, not gain as such, limits the jammed area. A cautionary case is a low-gain Yagi of 10–15 dB with a 50° beam, used for non-line-of-sight reception. It adds to the fade margin, and so to the AJ margin as usually defined, but its beam is so wide that the jammer is almost always inside it and boosted by the same gain. It adds essentially nothing against jamming. Every AJ claim needs a system-specific check.</p>
+
+<h2 id="c14-tradeoffs">AJ, range and data rate</h2>
+<p class="sub">The three cannot all be had at once.</p>
+<p>An AJ requirement ripples into operating frequency, range and data rate. <b>Higher frequencies</b> allow more antenna gain for the same size, gain being the easiest route to AJ margin, and more processing gain for the same fractional bandwidth. With a 1 Mbps data rate, 20 dB of processing gain needs 100 MHz of spread bandwidth. That is 25% of a 400 MHz carrier but well under 1% of 15 GHz, which is easier to build and makes side-lobe cancellers easier. (The book gives 1.33% for this case. 100 MHz is about 0.7% of 15 GHz.) But higher frequencies need line of sight, so range is limited unless relays are used, and relays find it hard to carry high-gain antennas. Short-range links can exploit both antenna gain and processing gain. Long-range links may get only processing gain, so the case for high frequency is strongest at short range. High-frequency components are also dearer and less mature.</p>
+<p>The coupling between AJ and <b>data rate</b> is strong whenever a link cannot rely on line of sight and big antennas. A high-gain ground antenna can easily give a downlink 30 dB of AJ margin. Getting the same 30 dB from processing gain would mean cutting the data rate from, say, 10 MHz to 100 kHz, or widening the spread by the same factor. In simple terms: processing gain = AJ margin − antenna gain, and transmitted bandwidth = processing gain × data rate.</p>
+<div class="note"><b>Examples 14.3 and 14.4.</b> A downlink must carry 10 MHz of data bandwidth with 40 dB of AJ margin. On a <b>line-of-sight</b> link with a 30 dB ground antenna, only 10 dB of processing gain is needed, a 100 MHz transmitted bandwidth, feasible in any band down to UHF. At <b>long range, non-line-of-sight, with omnidirectional antennas</b>, all 40 dB must come from processing gain: 10,000 × 10 MHz = 100 GHz of transmitted bandwidth. That is impossible at any frequency that propagates beyond line of sight, and indeed at any frequency for conventional RF technology. Even 1 MHz would need 10 GHz. The only way to get long range and 40 dB is high-gain relay antennas at high frequency.</div>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-bw-fig" viewBox="0 0 680 310" role="img" aria-label="Transmitted bandwidth on a logarithmic axis from 10 kilohertz to 1 terahertz against processing gain from 0 to 50 decibels, for data-rate bandwidths of 10 kilohertz, 100 kilohertz, 1 megahertz and 10 megahertz. A dashed line at about 1 gigahertz marks a practical maximum transmitted bandwidth. 40 decibels of processing gain stays below the line only for data rates up to about 100 kilohertz; at 10 megahertz no more than about 20 decibels is available."></svg></div>
+<figcaption><b>Figure 6.</b> Transmitted bandwidth = data rate × 10<sup>PG/10</sup>, after the book’s chart. Against a practical ceiling of about 1 GHz (accent; perhaps 2–3 GHz in the 15 GHz band), 40 dB of processing gain is possible only for data rates up to about 100 kHz, and a 10 MHz video link gets at most about 20 dB. Beyond that, AJ margin must come from antennas.</figcaption>
+</figure>
+
+<p>For a long-range link there are three choices:</p>
+<ol>
+<li><b>Low-frequency, non-line-of-sight, low data rate.</b> The low frequency limits the bandwidth available for spreading, and so the data rate that can keep an AJ margin.</li>
+<li><b>High-frequency, line of sight via relays with low-gain antennas, moderate data rate.</b> UAVs can serve as relays, and wide spread bandwidths are available, but there is little antenna gain.</li>
+<li><b>High-frequency, line of sight via relays with high-gain tracking antennas, high data rate.</b> Large relay aircraft get both antenna gain and wide bandwidth, giving high data rates with high AJ margin.</li>
+</ol>
+<p><b>AJ uplinks</b> are a different problem. The UAV’s receiving antenna cannot be big enough for much gain, though it can carry steerable nulls against a few jammers. But the uplink needs only about 1–2 kbps, so 40 dB of processing gain needs only 10–20 MHz of spread bandwidth, if the uplink has its own transmitter and receiver (<b>dual simplex</b>). In a <b>duplex</b> link with one transmitter and receiver at each end, uplink data is squeezed into time slots taken from the downlink, at a similar instantaneous rate, and gets similar processing gain. A shared high-gain ground antenna gives the uplink high ERP, but an uplink jammer can use its own tracking high-gain antenna aimed at the aircraft, leaving processing gain and nulls as the defences. High uplink AJ margins are therefore fairly easy with dual simplex. With duplex, if processing gain is not enough, active antenna processing must stand in for receiver gain.</p>
+
+<h2 id="c14-prop">Propagation losses</h2>
+<p class="sub">Obstruction, absorption and, above 7–10 GHz, rain.</p>
+<p>Radio waves travel in straight lines, modified by <b>refraction</b> (density changes bend the path), <b>diffraction</b> around obstacles near the line, and, at long wavelengths, guiding between atmospheric layers and the ground, which allows very long-range communication but at frequencies too low for most UAV links. Above a few GHz, links are effectively <b>line of sight</b>, curved slightly beyond the horizon by refraction. The 4/3-Earth correction suits the sea. Over land, high ground usually sets the horizon. The path must also clear obstructions by about 60% of the first <b>Fresnel zone</b>, the ellipse of points where the detour from transmitter to receiver is half a wavelength longer than the direct path. For an obstruction at mid-path, the first Fresnel radius is about r = 0.5√(λR). Over R = 50 km, 0.6r is about 5 cm for visible light, 15 m at λ = 5 cm and 150 m at λ = 5 m. Most links use centimetre or millimetre waves, so about 100 m of clearance guarantees an unobstructed path. Diffraction can also help, bending energy over hills into the valleys behind, mostly below 1 GHz. That is why TV reception works without a clear sight of the mast.</p>
+<p><b>Atmospheric absorption</b>, mainly by water vapour and oxygen, is small up to about 15 GHz, typically under 3 dB over 100 km. It grows with frequency and can limit range in the 95–120 GHz window, and outside the windows it confines links to very short range. <b>Rain</b> matters above about 7–10 GHz. Below 7 GHz, even heavy rain costs under 1 dB. The loss depends on frequency and on elevation angle: a steep beam climbs out of the rain quickly, but a long-range UAV link at low elevation stays under the cloud for much of its path. The book gives these figures for about 50 km:</p>
+<ul>
+<li>At 15 GHz, heavy rain (12.5 mm/h) can cost on the order of 50–100 dB. The book gives both figures in different places.</li>
+<li>At 10 GHz, heavy rain can cost over 30 dB.</li>
+<li>Even light rain (2.5 mm/h) costs about 6 dB at 15 GHz.</li>
+</ul>
+<p>Systems for rainy climates must allow for this.</p>
+
+<h2 id="c14-budget">The signal-to-noise budget</h2>
+<p class="sub">Add the gains, subtract the losses, all in decibels.</p>
+<p>The <b>link budget</b> solves the range equation by adding and subtracting decibels. The signal at the receiver antenna output and the receiver noise are</p>
+<div class="eq"><math display="block"><mi>S</mi><mo>=</mo><msub><mtext>ERP</mtext><mi>T</mi></msub><msub><mi>G</mi><mi>R</mi></msub><msup><mrow><mo>(</mo><mfrac><mi>λ</mi><mrow><mn>4</mn><mi>π</mi><mi>R</mi></mrow></mfrac><mo>)</mo></mrow><mn>2</mn></msup><mspace width="2em"/><mi>N</mi><mo>=</mo><mi>k</mi><mi>T</mi><mi>B</mi><mi>F</mi></math></div>
+<p>ERP<sub>T</sub> includes the transmitter antenna gain and its losses. G<sub>R</sub> is the net receiver antenna gain, k Boltzmann’s constant (about 1.38 × 10<sup>−23</sup> J/K), T the noise temperature (conventionally 290 K, so kT ≈ 4 × 10<sup>−21</sup> W/Hz, or −174 dBm/Hz), B the noise bandwidth and F the noise figure. (λ/4πR)² is the <b>free-space loss</b>. Smaller losses (absorption under 3 dB below 15 GHz over 100 km, polarisation mismatch of 1–2 dB) are usually covered by about 3 dB of miscellaneous loss. Rain must be added separately. In decibels:</p>
+<div class="eq"><math display="block"><mi>S</mi><mo>/</mo><mi>N</mi><mo>=</mo><msub><mtext>ERP</mtext><mi>T</mi></msub><mo>+</mo><msub><mi>G</mi><mi>R</mi></msub><mo>−</mo><mi>k</mi><mi>T</mi><mo>−</mo><mi>B</mi><mo>−</mo><mi>F</mi><mo>−</mo><mtext>free-space loss</mtext><mo>−</mo><mtext>rain</mtext><mo>−</mo><mtext>misc.</mtext></math></div>
+<p>Subtracting the minimum required S/N gives the <b>fade margin</b>. It is named for geometrical fades, and it is also the AJ margin before any processing gain. Good practice is at least <b>10 dB</b>.</p>
+
+<figure class="plate">
+<div class="ctl">
+<label>Frequency <input type="range" id="c14-f" min="0.4" max="40" step="0.1" value="15"> <output id="c14-f-out" for="c14-f"></output></label>
+<label>Range <input type="range" id="c14-r" min="1" max="200" step="1" value="30"> <output id="c14-r-out" for="c14-r"></output></label>
+<label>Transmitter power (W) <input type="number" id="c14-p" min="0.01" max="1000" step="0.5" value="15"></label>
+<label>Air antenna gain (dB) <input type="number" id="c14-gt" min="-5" max="40" step="1" value="12"></label>
+<label>Ground antenna gain (dB) <input type="number" id="c14-gr" min="-5" max="50" step="1" value="25"></label>
+<label>Bandwidth (MHz) <input type="number" id="c14-b" min="0.001" max="1000" step="0.5" value="5"></label>
+<label>Rain loss (dB) <input type="number" id="c14-rain" min="0" max="120" step="1" value="15"></label>
+<div class="grp-b" role="group" aria-label="Presets">
+<button class="btn" type="button" data-b="ex">Example 14.5</button>
+<button class="btn" type="button" data-b="dry">Same, dry air</button>
+<button class="btn" type="button" data-b="far">Same, 60 km</button>
+</div>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c14-budget-fig" viewBox="0 0 680 340" role="img" aria-label="A waterfall chart of the data-link budget in decibels. Bars add the effective radiated power, the receiver antenna gain and the 174 decibel noise-floor term, then subtract the bandwidth, noise figure, free-space loss, rain and miscellaneous losses to reach the available signal-to-noise ratio, which is compared with the 10 decibel requirement to give the fade margin."></svg></div>
+<p class="log" id="c14-budget-log" aria-live="polite"></p>
+<figcaption><b>Figure 7.</b> The book’s Example 14.5 as a waterfall: a 15 GHz line-of-sight downlink at 30 km. Transmitter 15 W (41.8 dBm), air antenna 12 dB, 1 dB transmitter loss, ground antenna 25 dB, 5 MHz bandwidth, 6 dB noise figure, 15 dB of medium rain (7.5 mm/h), 3 dB miscellaneous loss, 10 dB required S/N. It closes with only about 5 dB of fade margin. Remove the rain or double the range to see how fast that changes.</figcaption>
+</figure>
+
+<div class="note"><b>Example 14.5.</b> ERP = 41.8 dBm + 12 dB − 1 dB = 52.8 dBm. Add G<sub>R</sub> = 25 dB and +174 dB for kT (since kT is −174 dBm/Hz). Subtract the bandwidth term 10 log(5 × 10<sup>6</sup>) = 67 dB, the noise figure 6 dB, the free-space loss of about 146 dB (λ = 2 cm, R = 30 km), rain 15 dB and miscellaneous 3 dB. That gives an available S/N of 14.8 dB. Less the 10 dB required, the fade margin is <b>4.8 dB</b>. The link works, but about 5 dB of extra loss, from the environment, an error in the estimate or a hardware fault, would break it, which is well below the 10 dB good practice calls for.</div>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Margin is expected received signal minus receiver sensitivity. It comes only from transmitter power, antenna gain and processing gain, and power is a losing contest against a jammer.</li>
+<li>Gain ≈ 10 log(4π/θφ). Example 14.1 gives 21.7 dB. Ground antennas can discriminate 45–50 dB against off-axis jammers, while small airborne antennas manage about 15–21 dB.</li>
+<li>Antenna discrimination needs line of sight: d ≈ √(2R<sub>E</sub>h), about 80 km at 500 m and 124 km at 1,200 m (more with 4/3-Earth refraction, less with terrain). Relays extend range at the cost of a weaker air-to-air leg.</li>
+<li>Processing gain = 10 log(B<sub>Tr</sub>/B<sub>Info</sub>), by direct sequence (noise-like, needs fast modulators) or frequency hopping (cheaper, but slow hoppers can be followed). AJM = PG + fade margin.</li>
+<li>Uplink jamming zones are circles around jammers. Downlink jamming with a narrow ground beam is confined to wedges, so narrow beams and nulls pay off. A wide-beam Yagi adds no real AJ.</li>
+<li>Transmitted bandwidth = data rate × processing gain. At 10 MHz, only about 20 dB of processing gain is achievable, so high data rate, long range and high AJ need high-gain relays. Uplinks, at 1–2 kbps, get large processing gain cheaply in dual simplex.</li>
+<li>Budget: S/N = ERP + G<sub>R</sub> − kT − B − F − free-space loss − rain − misc. Rain above 7–10 GHz can dominate. Example 14.5 closes with just 4.8 dB, against a 10 dB rule of thumb.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../data-rate-reduction/">Chapter 15: Data-rate reduction</a>: compression versus truncation, how much video can be cut before the operator suffers, and where the reduction should happen.</p>
+<footer class="chapter-source">A standalone summary of Chapter 14 of <i>Introduction to UAV Systems</i> by Paul Gerin Fahlstrom, Thomas James Gleason and Mohammad H. Sadraey (Wiley, Aerospace Series, 5th edition, 2022), printed pages 315–342, written in new words with redrawn diagrams. The size-based gain formula is given with the 4π factor that makes it consistent with the beam-width form, and Example 14.2 is shown both ways. The fractional-bandwidth example is recomputed. Both of the book’s heavy-rain figures for 15 GHz are reported. Figures 3 and 7 are interactive, and Figure 7 reproduces Example 14.5. Figure 5’s jamming geometry is the book’s simplified free-space model. Figures 1, 2 and 4 are schematic.</footer>

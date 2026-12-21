@@ -1,0 +1,197 @@
+<header class="reading-title">
+<p class="kick">Part III · Mission Planning and Control · Chapter 9 of 20</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 9</span>Control of air vehicle and payload</h1>
+<p class="lead">A UAV still needs everything a manned crew provides: mission planning, piloting, payload operation and command. The difference is that each function can be done by a remote human, by a computer, or by both, at many levels of automation. Piloting is now easy to automate, and modern autopilots can fly a whole mission. Two things remain hard: interpreting sensor images in real time, and deciding what to do when something unplanned happens.</p>
+<p class="meta">About 22 minutes to read · 6 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-levels" viewBox="0 0 680 340" role="img" aria-label="Six levels of control. Level 1 partial remote control: human flies, payload data recorded for later, no obstacle detection. Level 2 full remote control: human flies and operates the payload live. Level 3 assisted remote control: human commands, onboard inner loops assist. Level 4 exception control: computers fly the plan and alert humans to exceptions and obstacles. Level 5 full flight automation: humans plan, the flight is automatic, payload still remote. Level 6 full flight and payload automation: humans only plan; obstacles detected and avoided in all phases."></svg></div>
+<figcaption><b>Figure 1.</b> The book’s six levels of control, showing who handles the flight, the payload and obstacles at each. Automation (accent) rises from level 1 to level 6. Obstacle handling grows from none, to detect and alert at level 4, to detect and avoid in every phase at levels 5–6.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c9-crew">The four crew functions</a>
+<a href="#c9-levels-sec">Levels of control</a>
+<a href="#c9-piloting">Remote piloting</a>
+<a href="#c9-autopilot">The autopilot</a>
+<a href="#c9-sensors">Sensors for the autopilot</a>
+<a href="#c9-targets">Navigation and target location</a>
+<a href="#c9-payloads">Controlling payloads</a>
+<a href="#c9-mission">Controlling the mission</a>
+<a href="#c9-autonomy">Autonomy</a>
+</nav>
+
+<h2 id="c9-crew">The four crew functions</h2>
+<p class="sub">Separating “how to fly” from “where to go.”</p>
+<p>Remote operators, helped by computers on the ground and in the aircraft, must do everything a manned crew would: command, pilot, copilot, operate radar or weapons, and so on. A pilot is always required, and all but the simplest missions use a separate payload operator. There must always be an aircraft commander, though in many manned aircraft the pilot fills that role. The crew is not aboard and cannot look out of the windows. Pilot, copilot and commander therefore all depend on the payload for much of their situational awareness, which is why some systems merge the commander and payload operator roles. The book defines four functions:</p>
+<ol>
+<li><b>Mission planning</b>: turning the customer’s tasking into a plan.</li>
+<li><b>Piloting</b>: moving the control surfaces and throttle to take off, fly a specified path and land.</li>
+<li><b>Payload control</b>: switching payloads on and off, pointing them, and interpreting their output in real time when the mission needs it.</li>
+<li><b>Commanding</b>: carrying out the plan and changing it in response to events.</li>
+</ol>
+<p>Unlike most manned practice, this separates “pure” piloting from all discretionary decisions. The pilot only gets the aircraft from one point to the next. That includes riding out gusts, wind shear and turbulence, and coping with power loss or damage, but not deciding where to go next. That split determines which functions can be automated easily.</p>
+
+<h2 id="c9-levels-sec">Levels of control</h2>
+<p class="sub">From a human flying every input to humans only writing the plan.</p>
+<ul>
+<li><b>Level 1, partial remote control.</b> Humans do everything they would do on board for the <i>flight</i>, using downlinked instruments and sending direct control inputs. Payload data goes onto a memory card and is used after recovery.</li>
+<li><b>Level 2, full remote control.</b> As level 1, but humans also run the <i>payload</i>, whose data comes down live and is used and saved at the station. One person can do both for a small quadcopter. A MALE UAV needs at least a pilot and a payload operator.</li>
+<li><b>Level 3, assisted remote control.</b> The same human tasks, but onboard automatic inner loops assist the control inputs.</li>
+<li><b>Level 4, exception control.</b> Computers do all real-time control from a detailed flight or mission plan and watch for <b>exceptions</b>. When one occurs, they notify the humans and ask what to do.</li>
+<li><b>Level 5, full flight automation.</b> Humans only prepare the flight plan, which the system flies without intervention. The payload is still controlled remotely.</li>
+<li><b>Level 6, full flight and payload automation.</b> Humans prepare the flight and payload plans and the system does the rest.</li>
+</ul>
+<p>Each level can be applied to each function separately. Planning can use automated software tools, but its decision-making remains inherently human. Payloads usually matter only over the target. On an electric UAV, a camera left running from take-off to landing cuts endurance noticeably, unless the camera is needed for navigation or flight safety.</p>
+
+<h2 id="c9-piloting">Remote piloting</h2>
+<p class="sub">Manual, assisted or “fly by mouse,” and why delay matters.</p>
+<p>Today’s routine UAV flying is well within autopilot capability. Pilots rightly point to the art of flying. But a well-defined set of situations calls for an equally well-defined set of responses, and software can handle them in a way hard to tell from a live pilot. Under normal conditions an autopilot can fly better than the best human. Modern fighters already fly near the edge of instability, with automatic loops making corrections at a bandwidth and sensitivity no human can match. A crash from an unanticipated situation would not prove autopilots inferior, since manned aircraft also crash from pilot error. Modern autopilots can take off, fly any planned route and land unaided.</p>
+<h3>Remote manual piloting</h3>
+<p>The lowest level is flying with control sticks, as the old term “remotely piloted vehicle” implied. It suits small aircraft within line of sight, like model aeroplanes. In control terms it is a closed loop with the human inside it (Chapter 5). The <b>controller</b> and comparator are the pilot’s brain, the <b>actuator</b> is the hand on the joystick, the <b>plant</b> is the aircraft, and the <b>measurement device</b> is the pilot’s eye, plus any onboard sensors shown on the display. Real flight has many outputs and many loops. With live camera video, the pilot can fly by <b>video piloting</b> (FPV), using goggles or a monitor.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-signals" viewBox="0 0 680 230" role="img" aria-label="The signal chain in remote manual piloting. S1, the pilot's mechanical force on the joystick. S2, the electrical signal from the stick's potentiometer to the station microcontroller. S3, the digital signal from the microcontroller, via an analog-to-digital converter, to the transmitter. S4, the electrical signal from the transmitter to the antenna. S5, the radio wave from the antenna to the UAV. S6, reflected light and infrared from the UAV back to the pilot's eye, closing the loop."></svg></div>
+<figcaption><b>Figure 2.</b> Six kinds of signal in one remotely piloted loop: force, analog voltage, digital data, RF drive, radio wave, and finally light seen by the pilot. Every stage adds a little delay. The loop closes through the pilot’s eye (support colour).</figcaption>
+</figure>
+
+<p>Beyond line of sight, the pilot must fly from onboard cameras and downlinked instruments. They need real skill, including flying on instruments alone if fog, cloud or a sensor failure blinds the cameras. Early military UAVs often flew take-off and landing this way and used more automated modes in between. Delay is the serious problem. With a satellite relay, the pilot may be on another continent, and the round trip through up- and downlinks takes long enough that the pilot cannot respond to turbulence or other fast changes. The authors’ straightforward, perhaps only, solution is to <b>close the fast loop on the aircraft</b> with an autopilot-assisted mode. Figure 4 lets you try it.</p>
+<h3>Autopilot-assisted control</h3>
+<p>Here the operator still “flies,” but commands are relative to the current state: turn left or right, climb or descend, at some rate. The autopilot converts these into surface deflections while keeping the aircraft stable, avoiding stalls and spins and limiting manoeuvre loads. That goes far beyond a fighter’s stability augmentation and lets a non-pilot fly in routine conditions. Combined with autonomous waypoint navigation, it works far beyond line of sight. The operator sees forward video, flight and engine instruments, and a map, and onboard loops handle every transient. It suits simple, game-controller-like consoles used outdoors, even with gloves on.</p>
+<p>The risk is that ground track stays in the operator’s hands (and head), so the operator can still fly into terrain. This mode needs more training than full automation. Some users require qualified pilots, while others train operators specifically for UAVs. A key lever is <b>automating the landing</b>, often the hardest thing a pilot does, especially in gusts or crosswinds. If landing is automatic, operator qualifications can be relaxed whatever mode is used elsewhere.</p>
+<h3>Complete automation: “fly by mouse”</h3>
+<p>Many systems automate the inner loops entirely. The autopilot holds attitude, altitude, airspeed and ground track to commands from the operator or a stored flight plan. With GPS, inputs can be Earth-referenced waypoints, altitudes and speeds. The autopilot adjusts airspeed and heading for the wind to hold the desired ground speed and track. The lowest human role is then the commander’s: where to go next, how high, how fast. Coordinates and library manoeuvres (orbits of various shapes) are strung together on a ground computer, hence “fly by mouse” or “fly by keyboard.” A pure fly-by-mouse system is awkward for dynamic tasks, such as taking another look at something from a new angle. The friendly design suspends the plan and lets the pilot or commander take semi-manual control.</p>
+<p>The options form a continuum and can differ by flight phase. A typical mix is fully automatic take-off and landing, fly-by-mouse for planned segments, and assisted control for real-time events. Small autopilots, MEMS inertial sensors and GPS have made full fly-by-mouse cheap. The choice therefore tends to follow the system: line-of-sight or beyond, simple or elaborate ground station, flexible short missions or long planned ones. Unplanned changes to the plan, such as an engine failure, belong to the commander, not the pilot.</p>
+
+<h2 id="c9-autopilot">The autopilot</h2>
+<p class="sub">Control, guidance, navigation and stabilisation.</p>
+<p>The autopilot matters more on a UAV than on a manned aircraft. It is integrated hardware and software with four jobs: <b>control</b> (follow commands), <b>navigate</b>, <b>guide</b>, and <b>stabilise</b> where needed. <b>Guidance</b> is the “driver”: it plans and decides the path toward the goal, typically outputting waypoints to follow. <b>Navigation</b> works out where the aircraft is. <b>Control</b>, the hardest and most sensitive part, uses <b>feedback</b>. The actual state (flight path, attitude, altitude, airspeed) is measured and subtracted from the desired state. The resulting error is processed and drives a control surface, whose force or moment pushes the aircraft back toward the desired state until the error is zero. The four elements of the loop are controller, actuator, vehicle and sensor.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-gnc" viewBox="0 0 680 300" role="img" aria-label="Autopilot structure. The mission feeds a guidance system that produces the path; the control system compares commands with measured states and drives servo actuators that move the control surfaces of the UAV. Sensors measure the motion. An inner loop feeds attitude and rate measurements straight back to the controller for stabilisation; an outer loop feeds position and navigation data back through the navigation system to guidance."></svg></div>
+<figcaption><b>Figure 3.</b> Guidance, navigation and control in one autopilot. The inner loop (accent) stabilises attitude quickly from gyro rates. The outer loop (support colour) steers the path from navigation data. Commands from the ground enter the outer loop. The fast inner loop must stay on the aircraft.</figcaption>
+</figure>
+
+<h3>Categories and loops</h3>
+<p>The book lists four categories of autopilot function. <b>Stability augmentation</b> (roll, yaw and pitch dampers) is essential for inherently unstable rotorcraft and quadcopters. <b>Hold functions</b> serve long cruises and turns. Longitudinally they are pitch-attitude hold, altitude hold, auto-throttle and airspeed hold. Laterally they are bank-angle hold, heading hold and turn-rate mode. <b>Navigation functions</b> include automatic flare, glide-slope hold, terrain following and automatic landing longitudinally, and localiser, VOR hold and waypoint tracking laterally. The <b>combined</b> category is what lets a modern quadcopter fly home when its link is lost.</p>
+<p>Doing all this at once needs several nested loops. By the usual convention, which the book’s later description follows, the <b>inner loop</b> handles the fast variables and does the primary stabilisation: attitude and angular rates from gyros. <b>Outer loops</b> hold slower states (altitude, airspeed, heading), manoeuvre and navigate, and can capture guidance beams for assisted recovery. There is a set of loops for each of the three axes:</p>
+<div class="scroll"><table class="cmp">
+<thead><tr><th>Plane</th><th>Control tools</th><th>Sensors</th><th>Signals fed back</th></tr></thead>
+<tbody>
+<tr><td>Longitudinal (x–z)</td><td>Elevator, throttle</td><td>Vertical gyro, pitch-rate gyro, pitot tube, altimeter, GPS</td><td>Angle of attack, pitch angle and rate, airspeed, vertical speed, altitude, x and z</td></tr>
+<tr><td>Directional (x–y)</td><td>Rudder</td><td>Directional gyro, yaw-rate gyro, GPS, compass</td><td>Heading, yaw rate, y</td></tr>
+<tr><td>Lateral (y–z)</td><td>Ailerons</td><td>Vertical gyro, roll-rate gyro</td><td>Bank angle, turn rate, roll rate</td></tr>
+</tbody>
+</table></div>
+<p>Feeding external signals into the outer loop is called <b>coupling</b>, and each coupling is a <b>mode of operation</b>. Airspeed mode holds airspeed from a pitot tube. Attitude mode holds pitch, bank and heading from gyros. Modes can switch themselves: after intercepting a glide slope, the pitch channel changes from altitude hold to glide-slope tracking. The outer loop also includes any human operator, together with payload and mission control. The error signal is <b>compensated</b> so the aircraft approaches the target state smoothly without overshoot, while the loop keeps adjusting for disturbances.</p>
+<p>Autopilots are also classed by <b>axes</b>. A <b>single-axis</b> system controls roll with the ailerons, the classic “wing leveller,” and the ground pilot can inject turn commands or couple a compass or radio beam to hold a course. A <b>two-axis</b> system adds pitch, so altitude can be held and steep turns flown without losing height. Rudders alone are sometimes used to “skid to turn.” A <b>three-axis</b> system adds the rudder. It contributes little beyond turn coordination, but becomes more attractive when firing missiles. Modern industrial UAVs all use three-axis autopilots, while one- and two-axis units survive in home-built models. In radio-control jargon, “axes” sometimes means “channels,” and channels sometimes means communication signals, so check who is using the term.</p>
+<h3>Controller and actuators</h3>
+<p>The <b>controller</b> turns the error into an actuator command according to a <b>control law</b>. In analog systems it is a circuit. In digital ones it is code on a microcontroller, with analog-to-digital and digital-to-analog converters. Designers work in the time domain (differential equations, state-space models) or the frequency domain (functions of s). For linear plants the options include simple gain, PI, PD, PID, gain scheduling, lead-lag and rate feedback. Nonlinear and uncertain plants call for dynamic inversion, quantitative feedback theory, neural networks, H∞ or robust control, and optimal control such as the linear quadratic regulator. The workhorse is <b>PID</b>:</p>
+<div class="eq"><math display="block"><mi>u</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><msub><mi>K</mi><mi>P</mi></msub><mi>e</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>+</mo><msub><mi>K</mi><mi>I</mi></msub><mo>∫</mo><mi>e</mi><mo>(</mo><mi>t</mi><mo>)</mo><mspace width="0.1em"/><mi>d</mi><mi>t</mi><mo>+</mo><msub><mi>K</mi><mi>D</mi></msub><mfrac><mrow><mi>d</mi><mi>e</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac></math></div>
+<p>The proportional term amplifies the error. The integral term removes steady-state error. The derivative term damps oscillation by reacting to the error’s rate of change. Large aircraft use hydraulic <b>actuators</b>, but UAVs use electric <b>servos</b>, avoiding heavy, leak-prone pumps and plumbing. Linear electric jacks push surfaces, and rotary motors turn them. Open-source and commercial autopilots (ArduPilot, MicroPilot, DJI WooKong, Pixhawk, CubePilot) dominate small UAVs. Alternatively, builders buy the flight controller, code, speed controllers, data link, power board and navigation sensors separately, then compile, upload, wire and tune them.</p>
+
+<figure class="plate">
+<div class="ctl">
+<label>Round-trip delay <input type="range" id="c9-delay" min="0" max="1.5" step="0.05" value="0.6"> <output id="c9-delay-out" for="c9-delay"></output></label>
+<label>K<sub>P</sub> <input type="range" id="c9-kp" min="0" max="5" step="0.1" value="2"> <output id="c9-kp-out" for="c9-kp"></output></label>
+<label>K<sub>I</sub> <input type="range" id="c9-ki" min="0" max="1.5" step="0.05" value="0.3"> <output id="c9-ki-out" for="c9-ki"></output></label>
+<label>K<sub>D</sub> <input type="range" id="c9-kd" min="0" max="2" step="0.05" value="0.9"> <output id="c9-kd-out" for="c9-kd"></output></label>
+<div class="grp-b" role="group" aria-label="Presets">
+<button class="btn" type="button" data-l="los">Line of sight</button>
+<button class="btn" type="button" data-l="sat">Satellite relay</button>
+<button class="btn" type="button" data-l="p">P only</button>
+</div>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-loop" viewBox="0 0 680 320" role="img" aria-label="Bank angle against time after a 20 degree turn command at one second and a gust at seven seconds. One curve shows remote piloting with the whole loop closed through the delayed data link; the other shows autopilot-assisted control, with the loop closed on board and only the command delayed."></svg></div>
+<p class="log" id="c9-loop-log" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> The same PID law closing a roll loop two ways (illustrative roll model). The operator commands a 20° bank at t = 1 s, and a gust hits at t = 7 s. Remote control (accent) closes the loop through the data link, so the measurements and commands both arrive late. Assisted control (support colour) closes it on board, and only the operator’s command is late. Raise the delay toward satellite values and the remote loop rings, then diverges. The assisted loop just starts later.</figcaption>
+</figure>
+
+<h2 id="c9-sensors">Sensors for the autopilot</h2>
+<p class="sub">Altitude, airspeed, attitude, position and acceleration.</p>
+<p>Both loop levels need the current state: x and y position, altitude, airspeed, attitude angles and rates. Avionics, including gyros and other inertial devices, has shrunk onto integrated circuits.</p>
+<ul>
+<li><b>Altimeter.</b> Barometric, radar or GPS. Small UAVs mostly use GPS, and large ones may add radar altimeters. A basic barometric unit has a partly evacuated chamber that expands or contracts with static pressure and moves a pickoff to produce a current proportional to altitude. In altitude hold, that error drives the elevator, and a follow-up motor nulls the pickoff.</li>
+<li><b>Airspeed sensor.</b> Range depends on ground speed, but lift, drag, moments and the stall margin depend on <b>airspeed</b>, and GPS measures only ground speed. A <b>pitot tube</b> faces the flow and senses total pressure. A <b>static port</b> faces sideways and senses static pressure. Together, as a pitot-static system, the difference is dynamic pressure. Mechanically it is the altimeter with the chamber opened to pitot pressure inside a case held at static pressure. The error goes to pitch and throttle.</li>
+<li><b>Attitude sensors.</b> Angle of attack (a small wind vane, mainly for stall protection and usually omitted on small UAVs), bank, heading, pitch, climb angle and sometimes sideslip. Classic <b>gyroscopes</b> are nested spinning wheels that keep their orientation in inertial space. <b>Attitude gyros</b> measure angles and <b>rate gyros</b> measure rates. Autopilots usually integrate rate-gyro outputs to estimate attitude. A minimal system has a pitch gyro, two axes add yaw, and three add roll. Gravity references correct the drift, but rate gyros cannot navigate long-term without a better inertial reference. Mechanical gyros have largely given way to MEMS chips on the flight controller.</li>
+<li><b>GPS.</b> A US-government system of 33 satellites at about 20,180 km. Ranges to three satellites fix position, and a fourth adds altitude. The book quotes 5–15 m for the restricted military service, about 100 m for the civil service, about 30 cm for receivers using the L5 band, and 1–5 m with differential GPS from surveyed ground stations within about 100 km. GPS updates may be too slow for the inner loop, so rate sensors remain. GPS supplies the drift-free long-term reference. Its spread-spectrum signals resist jamming and spoofing but are not immune. The reasons to keep other navigation are anti-satellite weapons and, above all, jamming, which grows more tempting as militaries depend on GPS. China and Russia run their own systems.</li>
+<li><b>Accelerometers.</b> Without GPS, an inertial system integrates acceleration once for velocity and again for position, using three orthogonal accelerometers. These too are now MEMS devices.</li>
+</ul>
+
+<h2 id="c9-targets">Navigation and target location</h2>
+<p class="sub">Aircraft position, plus a line of sight, plus a range.</p>
+<p><b>Navigation</b> determines position, orientation and velocity, onboard, externally or both. Position is latitude (angle north or south of the equator, 0–90°), longitude (angle east or west of Greenwich, 0–180°) and altitude above sea level. Early UAVs measured position from the azimuth and range of the surveyed data-link antenna. Cheap, tiny GPS receivers are now standard. Finding a ground target then needs the <b>vector</b> from sensor to target, expressed in Earth coordinates:</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-geo" viewBox="0 0 680 300" role="img" aria-label="Left: GPS trilateration, three range circles from three satellites intersecting at the receiver's position. Right: target location geometry. The air vehicle at a known position and altitude looks along a sensor line of sight at azimuth and depression angles. The target lies where that line meets the ground, at slant range R, found by a laser rangefinder, triangulation from two positions, intersection with digital terrain or a flat-earth assumption, or stadia ranging from the target's known size."></svg></div>
+<figcaption><b>Figure 5.</b> Left: GPS fixes the aircraft from ranges to known satellites. Right: a target is located by combining the aircraft’s position, the sensor line of sight (gimbal angles plus aircraft attitude, sampled at the same instant) and a range. The range can be measured actively or inferred passively.</figcaption>
+</figure>
+
+<ol>
+<li><b>Line-of-sight angles relative to the airframe</b>, read from the sensor gimbals.</li>
+<li><b>Airframe attitude in Earth coordinates.</b> GPS keeps it aligned, but its updates are too slow during rapid manoeuvres or turbulence, so the autopilot’s inertial platform bridges the gap. Target location may need far more accuracy than flying does, so the location requirement, not the autopilot, may set the inertial platform’s specification.</li>
+<li><b>Simultaneity.</b> The sensor slews and the airframe moves, so gimbal angles and attitude must be sampled at the same moment, or fast enough, and time-tagged so they can be matched.</li>
+<li><b>Range.</b> A laser rangefinder or radar measures it directly, also time-tagged. A passive sensor must infer it. <b>Triangulation</b> uses the change in angles as the aircraft flies a known path: adequate at short range with good angles, but slower and less accurate. <b>Terrain intersection</b> extends the line of sight to digital terrain, or less accurately to a flat earth, and needs accurate altitude. <b>Stadia ranging</b> compares the target’s angular size with stored dimensions for its type: labour-intensive, but sometimes the only option. With military-grade GPS, passive triangulation can keep errors within about 50 m.</li>
+</ol>
+
+<h2 id="c9-payloads">Controlling payloads</h2>
+<p class="sub">Easy to automate unless an image must be understood.</p>
+<p>Payload control is the same closed loop with the payload as the plant. The operator’s eye measures, their brain compares and decides, and their hand on the joystick or mouse acts, switching the payload on or off or changing its view. When the operator also flies, two loops run at once. Most payloads fall into three classes:</p>
+<ul>
+<li><b>Signal relay and intercept</b> (Chapter 12). A relay mission is simple: orbit and retransmit well-specified signals. It can be highly automated, with exception reporting and the ability to upload a new plan. Intercept missions add real-time analysis. Classification by frequency and waveform and keyword spotting can be automated, but a human probably decides what goes to the customer. That may simply mean forwarding the downlink automatically to the user.</li>
+<li><b>Atmospheric, radiological and environmental monitoring.</b> Fly a plan and log readings by time and place, which is fully automatable. Simple adaptations can be automated too. If radiation crosses a threshold, the system inserts a mapping pattern or hunts for the maximum. A designer would still probably report that as an exception and let a human ratify it, perhaps with a veto window after which the automatic choice proceeds.</li>
+<li><b>Imaging and pseudo-imaging.</b> These are the hard ones, because no computer yet matches the human eye–brain system at interpreting scenes. Pointing a camera at preplanned areas and recording was automated on 1960s reconnaissance drones. Some detections can be automated reliably: moving objects with radar, or vegetation encroaching on a power line with radar or a scanning laser. Automatic target recognition works best on small areas around an object already flagged. Otherwise a human is needed in real time to spot what deserves a closer look. That means downlinked images, operator control of pointing and zoom, the ability to alter the flight path for another angle, and help in searching systematically, because the operator is “looking through a soda straw” (Chapter 10).</li>
+</ul>
+
+<h2 id="c9-mission">Controlling the mission</h2>
+<p class="sub">Exceptions are easy to detect but hard to answer.</p>
+<p>Mission control decides <i>what</i> to do rather than <i>how</i>. The book treats the commander as a micromanager who makes most choices, leaving the pilot and payload operator to implement them. Events that may force a change of plan include:</p>
+<ul>
+<li>Loss of power.</li>
+<li>Loss of the command uplink, or of GPS.</li>
+<li>Payload malfunction, or a weather change.</li>
+<li>Changed flight characteristics, perhaps from damage.</li>
+<li>Something seen by the sensors that outranks the planned mission.</li>
+</ul>
+<p>Onboard computers can recognise most of these easily. Noticing something unusual in an image generally cannot be done without a human. Automation works when events have simple <b>threshold-crossing</b> signatures and rote responses: a chemical sensor that triggers a mapping pattern, or a power-line patrol that orbits a suspected encroachment for later review. With a few well-defined events, the rules (“if event 4 and event 7 but not event 2, then…”) are manageable. They become complicated very quickly as the number of events grows.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c9-exception" viewBox="0 0 680 270" role="img" aria-label="Exception handling for a loss of power. On board, the autopilot detects the loss and immediately sets a minimum-descent-rate glide, and the aircraft reports the exception. In the ground station, computers compute the area reachable without power and flag possible safe crash sites. The human operator looks at candidate sites with the sensors and chooses one using judgment. The aircraft is then flown there at whatever level of automation the system supports."></svg></div>
+<figcaption><b>Figure 6.</b> The book’s exception-reporting answer to an engine failure. Machines do what they are good at: an instant safe glide, reachable-area geometry and candidate sites. The human does what machines cannot yet do, judging whether an open space is a vacant lot or a schoolyard.</figcaption>
+</figure>
+
+<p>Hard cases combine an easy-to-detect event with a response that needs judgment. Loss of power is the classic. A UAV can be allowed to crash without hurting its crew, but the public will tolerate injuries or damage from a UAV crash less than from a manned one. Where it comes down matters, and it might deliberately dive into water or empty ground, an option less acceptable for a manned aircraft. A computer may not tell a schoolyard from a vacant lot, and a human usually can. The rules would need information that only a mission planner could supply in advance. The simple solution is <b>exception reporting</b>. The autopilot sets a minimum-descent glide at once, ground computers work out the reachable area and candidate sites, and the human chooses using the sensors. The aircraft is then flown there at whatever automation level the system offers.</p>
+<p>Real operations show the range. Predator is flown by a team of three: pilot, sensor operator and mission intelligence coordinator. In 2018 a SkyGuardian made the first transatlantic UAV flight through civil airspace, to the UK. ScanEagle flies its whole mission on autopilot and has shown it can accept in-flight reprogramming.</p>
+
+<h2 id="c9-autonomy">Autonomy</h2>
+<p class="sub">Piloting and preplanned payloads are solved; real-time interpretation and judgment are not.</p>
+<p><b>Autonomy</b> means self-governance: performing a function without a human. Here that means replacing the commander with a computer that has “artificial intelligence,” and giving the autopilot complete, unsupervised piloting. Much autonomy is already routine. Fully autonomous complex missions are realistic if they can be planned completely in advance. The Kettering Bug flew itself toward a target within 15 years of Kitty Hawk, and 1960s drones photographed preset targets and came home untouched. Research now aims at decisions needing “intelligent judgment,” using <b>machine learning</b> (systems that learn from data and decide with minimal human input) and <b>deep learning</b> (machine learning on large volumes of unstructured text, images and video).</p>
+<p>The authors propose a <b>UAV Turing test</b>: can an observer tell the unmanned system from a manned one? By that test:</p>
+<ul>
+<li><b>Piloting</b> passes. A modern autopilot flies like an average pilot most of the time, though perhaps not like a great one in extremes, because unplanned changes are assigned to the commander.</li>
+<li><b>Payloads</b> pass if no real-time response to what they see is needed, and self-detecting sensors (radiation, chemicals) pass up to the point where their findings must change the plan.</li>
+<li>The two open problems are <b>real-time interpretation of sensor information</b> and <b>responding to exceptions that require a new plan</b>. Automatic target detection, recognition and identification sounds more mechanical than judgment, but the human visual system is so complex that it is not clearly any easier.</li>
+</ul>
+<p>Other frameworks are finer-grained. One cited by the book defines eleven levels of guidance, navigation and control autonomy, from 0 (remote control) through automatic flight control, navigation independent of external systems, fault adaptation, real-time obstacle detection and path planning, cooperative and collaborative planning, and situational awareness, up to swarm decision-making and 10 (fully autonomous). Global Hawk and Reaper already fly preprogrammed missions with partial payload autonomy. Global Hawk’s synthetic-aperture radar offers 0.3 m spot imaging, 1 m wide-area search and a moving-target indicator down to 4 knots. Reaper’s deployment in 2006 moved the US Air Force from ISR toward precision strike, launched abroad and flown from the United States. Chapter 11 returns to autonomy and lethal force.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Four crew functions: plan, pilot, operate payloads, command. Keep piloting (“how”) separate from commanding (“where and what”).</li>
+<li>Six levels of control run from full human piloting to humans only planning. Obstacle handling grows from none to detect-and-alert (level 4) to detect-and-avoid (levels 5–6).</li>
+<li>Delay through the data link wrecks direct remote piloting. Close the fast loop on board with autopilot assistance, and automate landing to relax operator qualifications.</li>
+<li>An autopilot controls, navigates, guides and stabilises with nested loops: fast inner loops for attitude and rates, outer loops for path and navigation. PID is the workhorse control law.</li>
+<li>Sensors: barometric, radar or GPS altitude, pitot-static airspeed, MEMS gyros and accelerometers, and GPS, which is accurate but jammable, for long-term reference.</li>
+<li>Target location = aircraft position + time-matched gimbal and attitude angles + range, from a laser or radar, or inferred by triangulation, terrain intersection or stadia.</li>
+<li>Relay, intercept and monitoring payloads automate well. Imaging needs a human eye in real time. The open autonomy problems are real-time image interpretation and judgment about exceptions.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../reconnaissance-surveillance-payloads/">Chapter 10: Reconnaissance and surveillance payloads</a>: imaging sensors, the Johnson criteria for detection and recognition, and the search problem.</p>
+<footer class="chapter-source">A standalone summary of Chapter 9 of <i>Introduction to UAV Systems</i> by Paul Gerin Fahlstrom, Thomas James Gleason and Mohammad H. Sadraey (Wiley, Aerospace Series, 5th edition, 2022), printed pages 183–214, written in new words with redrawn diagrams. Obstacle handling by level follows the book’s text, where its table is misaligned. Inner and outer loops are described by the standard convention, which the book’s later description also follows. Figure 4 is interactive and uses an illustrative first-order roll model with illustrative delays. Figures 1, 3, 5 and 6 are schematic.</footer>

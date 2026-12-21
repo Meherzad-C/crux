@@ -1,0 +1,191 @@
+<header class="reading-title">
+<p class="kick">Part IV · Payloads · Chapter 10 of 20</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 10</span>Reconnaissance and surveillance payloads</h1>
+<p class="lead">Imaging sensors are the most common and most important UAV payloads. Whether one can find a target depends on four things: enough resolution lines across the target, enough contrast surviving the atmosphere, an operator who can actually see it on the screen, and a stable line of sight. A standard “load-line” method combines these into a predicted range. The same physics shows why a UAV, looking through a soda straw, searches large areas far more slowly than a manned aircraft.</p>
+<p class="meta">About 22 minutes to read · 6 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-spectrum" viewBox="0 0 680 250" role="img" aria-label="The electromagnetic spectrum from ultraviolet through visible light at 400 to 700 nanometres, near infrared, mid infrared and far infrared up to 1 millimetre, then microwaves and radio. Passive daytime electro-optical cameras use reflected visible and near-infrared light. Passive thermal infrared cameras use emitted mid- and far-infrared radiation, roughly 3 to 12 micrometres. Active radar transmits its own microwave energy and receives the echo."></svg></div>
+<figcaption><b>Figure 1.</b> Where reconnaissance sensors look in the spectrum (log wavelength scale, approximate bands). Passive EO cameras use reflected visible and near-IR light. Passive thermal cameras use emitted mid- and far-IR. Radar (accent) is active: it supplies its own illumination and works day or night.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c10-sensors">Imaging sensors</a>
+<a href="#c10-dri">Detection, recognition, identification</a>
+<a href="#c10-resolution">Resolution</a>
+<a href="#c10-contrast">Contrast and the atmosphere</a>
+<a href="#c10-display">Signature and display</a>
+<a href="#c10-range">Predicting range</a>
+<a href="#c10-search">The search problem</a>
+<a href="#c10-stab">Mounting and stabilisation</a>
+</nav>
+
+<p>Part IV turns to what the aircraft carries. Reconnaissance and surveillance payloads are by far the most used and the highest priority. Even a specialised mission, such as monitoring pollution, usually needs to find particular “targets” on the ground first. This chapter covers the two most important sensors, daytime electro-optical (EO) cameras and night-vision infrared (IR) cameras. It also covers the method for predicting how far away they can find things, how searches are planned, and the mechanics of pointing and stabilising them. Chapter 11 covers weapons and Chapter 12 other payloads.</p>
+
+<h2 id="c10-sensors">Imaging sensors</h2>
+<p class="sub">Passive cameras see reflected or emitted energy; radar brings its own.</p>
+<p>All these sensors use <b>electromagnetic waves</b>: synchronised oscillations of electric and magnetic fields, from radio through microwaves, infrared, visible light and ultraviolet to X-rays and gamma rays, all travelling at about 300,000 km/s. Visible light spans roughly 400–700 nm. <b>Infrared</b> (thermal radiation) runs from the red edge near 780 nm out to 1 mm.</p>
+<p><b>Passive</b> sensors radiate nothing. Daytime photographic and video cameras need reflected light from the sun, moon or stars. Because they turn light into electrical signals they are called <b>EO</b> cameras. IR cameras sense the heat targets emit. <b>Active</b> sensors such as radar transmit energy and detect its reflection. The atmosphere absorbs and scatters both kinds. A sensor is <b>imaging</b> if its output is a picture the operator can interpret: a still photo or a video, which is a sequence of frames at some rate. The book distinguishes four kinds of image:</p>
+<ul>
+<li><b>Visible colour</b> (EO): exactly what we are used to seeing.</li>
+<li><b>Near-IR monochrome</b>: familiar in outline but with odd tones. Foliage, highly reflective in the near IR, can look white.</li>
+<li><b>Mid- or far-IR monochrome</b>: a map of temperature and emissivity, with hot objects bright (or dark, at the operator’s choice). Thermal scenes take training to read. A parked vehicle that drives off leaves a cool “shadow” on the ground it shaded.</li>
+<li><b>Synthetic radar images</b>, often in false colour to show motion or polarisation. These need the most training of all.</li>
+</ul>
+<p>Sensors can be tiny. The book shows a 5.9 g EO camera and a 3.5 g IR camera. At the other extreme, Global Hawk carries synthetic aperture radar for spot and wide-area imaging, an EO/IR system, an electronically scanned array radar for signals intelligence, and a ground moving target indicator.</p>
+
+<h2 id="c10-dri">Detection, recognition, identification</h2>
+<p class="sub">Three tasks, each needing more lines across the target.</p>
+<p>The payload’s purpose is to search for targets, find them, and then recognise or identify them. With a rangefinder and the navigation system it may also locate them (Chapter 9). The three tasks are defined as follows:</p>
+<div class="trio">
+<div><b>Detection</b>There is an object of interest at this point in the sensor’s field of regard.</div>
+<div><b>Recognition</b>The object belongs to a general class: a truck, a tank, a small boat, a person.</div>
+<div><b>Identification</b>The object is a specific type: a dump truck, an M1 tank, a cigarette-class speedboat, an enemy soldier.</div>
+</div>
+<p>Success depends on sensor resolution, target contrast, atmospheric transmission, target signature and display characteristics, and also on the data link that carries the image down. EO and IR sensors follow almost the same analysis. Imaging radar is different enough to need separate treatment.</p>
+
+<h2 id="c10-resolution">Resolution: lines across the target</h2>
+<p class="sub">The Johnson criteria, and why detectors, not optics, usually set the limit.</p>
+<p>Resolution is counted in <b>lines</b> across the target, normally its vertical dimension, since sensors usually resolve less finely vertically and the convention works well unless the target is very elongated. A line is the smallest vertical resolution element, and a <b>cycle</b> (line pair) is two lines. Picture a bar chart of alternating black and white stripes. A display could just resolve them if each bar filled exactly one display line. A truck seen side-on might span four lines, which is two cycles.</p>
+<p>The classic <b>Johnson criteria</b> say about two lines (one cycle) across the target give a 50% chance of detection. More lines raise the probability and allow recognition and then identification.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-johnson" viewBox="0 0 680 300" role="img" aria-label="Probability of success against cycles of resolution across the target, from 0 to 12 cycles. Detection reaches 50 percent at 1 cycle and about 90 percent at 1.8 cycles. Optimistic recognition reaches 50 percent at 3 cycles and pessimistic recognition at 4 cycles. Identification reaches 50 percent at about 6.4 cycles."></svg></div>
+<figcaption><b>Figure 2.</b> Probability of success against cycles across the target, using the standard Johnson-type curve shape with commonly used 50% points (detection 1, recognition 3–4, identification 6.4 cycles). The book’s Example 10.1 reads 90% detection at 1.8 cycles, marked by the dot. Each step up the task ladder needs several times more resolution.</figcaption>
+</figure>
+
+<p>EO sensors work from about 0.4 to 12 µm. The <b>diffraction limit</b> of a circular optical aperture is very fine at these wavelengths:</p>
+<div class="eq"><math display="block"><mi>θ</mi><mo>=</mo><mfrac><mrow><mn>2.44</mn><mi>λ</mi></mrow><mi>D</mi></mfrac></math></div>
+<p>θ is the angle subtended by the smallest resolvable object, λ the wavelength and D the aperture diameter. With λ = 0.5 µm and D = 5 cm, θ = 24.4 µrad. In practice the <b>detector</b> sets the resolution: a vidicon tube, a CCD, or an IR array with a fixed number of rows. A “640 × 480” focal-plane array has 480 lines and 307,200 pixels. The old vidicon had 525 lines, and modern silicon arrays exceed 10 million pixels.</p>
+<p>Angular resolution is the field of view divided by the number of lines. A 525-line sensor with a 2° (34.9 mrad) vertical field of view gives 262.5 lines per degree, which is about 15 lines/mrad or 7.5 cycles/mrad. One cycle therefore spans about 133 µrad, far coarser than the 24.4 µrad optical limit. (The book’s worked numbers here call these lines rather than cycles, but its conclusion stands.) A 10-megapixel square array, with about 3,160 lines in the same field, would roughly match the optics at about 22 µrad per cycle. Sending 10-megapixel video to the ground in real time is the data link’s problem (Chapter 15), so detector-limited resolution remains common. Resolution can be degraded further by blur from motion or vibration, by high-frequency loss in analog video electronics (a fading problem now that imaging is digital), and by data-link processing. As an example, the book says Insitu’s RQ-21 Blackjack EO sensor can classify a 1 m object from 3,000 ft above ground at 45° depression (a slant range of 4,242 ft), and its IR sensor a 3 m object from the same position.</p>
+
+<h2 id="c10-contrast">Contrast and the atmosphere</h2>
+<p class="sub">The contrast that matters is what survives to the sensor’s aperture.</p>
+<p>Resolution figures assume a clean, high signal-to-noise image. Fainter targets are harder to resolve. For reflected light (visible and near-IR), the signal is the <b>contrast</b> between target brightness B<sub>t</sub> and background brightness B<sub>b</sub>. For thermal sensors it is the radiant temperature difference:</p>
+<div class="eq"><math display="block"><mi>C</mi><mo>=</mo><mfrac><mrow><msub><mi>B</mi><mi>t</mi></msub><mo>−</mo><msub><mi>B</mi><mi>b</mi></msub></mrow><msub><mi>B</mi><mi>b</mi></msub></mfrac><mspace width="2em"/><mi>Δ</mi><mi>T</mi><mo>=</mo><msub><mi>T</mi><mi>t</mi></msub><mo>−</mo><msub><mi>T</mi><mi>b</mi></msub></math></div>
+<p>Resolution and contrast combine in the <b>minimum resolvable contrast</b> (MRC) for visible and near-IR sensors and the <b>minimum resolvable temperature difference</b> (MRT or MRΔT) for thermal ones. Each is the smallest contrast or ΔT between the bars of a test chart, measured at the sensor’s entrance aperture, that can still be resolved, plotted as a curve against the chart’s spatial frequency in cycles per milliradian. Two points matter. These are <b>system</b> curves covering optics, detector, electronics, display, the human observer, and blur from vibration and motion. They must be compared with the contrast <b>after</b> the atmosphere has degraded it. Computing the curves means combining many modulation transfer functions (MTFs) and noise terms. The system designer usually starts from the curve the sensor supplier provides.</p>
+<p><b>Thermal contrast</b> is simply attenuated: both target and background radiance are reduced by the transmission τ(R) to range R, so ΔT(R) = τ(R)·ΔT<sub>0</sub>. <b>Visible contrast</b> suffers twice, because the air also scatters sunlight into the line of sight as <b>veiling glare</b>:</p>
+<div class="eq"><math display="block"><mi>C</mi><mo>(</mo><mi>R</mi><mo>)</mo><mo>=</mo><mfrac><msub><mi>C</mi><mn>0</mn></msub><mrow><mn>1</mn><mo>+</mo><mfrac><mi>A</mi><mi>B</mi></mfrac><mrow><mo>(</mo><mfrac><mn>1</mn><mrow><mi>τ</mi><mo>(</mo><mi>R</mi><mo>)</mo></mrow></mfrac><mo>−</mo><mn>1</mn><mo>)</mo></mrow></mrow></mfrac></math></div>
+<p>A/B is the ratio of the atmosphere’s radiance along the line of sight to the background’s. It is rarely known. The book’s rough guide is A/B ≈ 2–3 when overcast and 0.4–0.6 in sunshine, from typical background reflectivities of 0.3–0.5. Transmission follows <b>Beer’s law</b> (the book spells it Bier’s law), τ(R) = e<sup>−kR</sup>, with an extinction coefficient k. For ordinary haze in the visible and near-IR, k ≈ C(λ)/V, where V is the meteorological visibility. At 500 nm, C ≈ 4.1. On a fairly clear day (V = 10 km), k = 0.41 km⁻¹ and transmission over 5 km is about 0.13.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-atmo" viewBox="0 0 680 310" role="img" aria-label="Fraction of the target's zero-range contrast remaining against range from 0 to 8 kilometres at 10 kilometres visibility. The thermal curve at 10 micrometres falls slowly, with an extinction coefficient of 0.029 per kilometre for haze only. The visible curve in sunlight, with an atmosphere-to-background ratio of 0.5, falls faster. The visible curve under overcast, with a ratio of 2.5, falls fastest because veiling glare adds to attenuation."></svg></div>
+<figcaption><b>Figure 3.</b> How much contrast survives at 10 km visibility, from the book’s formulas: haze only, with k = 4.1/V in the visible and 0.29/V at 10 µm. Overcast skies (accent) lose contrast fastest, because scattered light fills in the shadows. Thermal contrast survives haze best. Water vapour, rain and fog, not included here, hit IR hard.</figcaption>
+</figure>
+
+<p>In the mid- and far-IR, attenuation comes from both absorption and scattering. The total extinction is the sum of four terms, k<sub>IR</sub> = k<sub>H₂O</sub> + k<sub>fog</sub> + k<sub>haze</sub> + k<sub>smoke/dust</sub>:</p>
+<ul>
+<li><b>Water vapour</b> absorbs, in proportion to absolute humidity (g/m³). A cool, clammy day is much better for IR than a hot, humid one. Narrow absorption lines can saturate, which strictly breaks Beer’s law, but this is usually ignored.</li>
+<li><b>Rain</b> scatters, in addition to the vapour absorption. It is estimated from the visibility or the rain rate in mm/h.</li>
+<li><b>Fog</b> both absorbs and scatters and varies strongly with height. Wet fogs, which condense on surfaces such as windscreens, attenuate more than dry fogs of the same visibility.</li>
+<li><b>Haze</b> scatters less at long wavelengths: C(λ) ≈ 0.29 at 10 µm, against about 4 in the visible.</li>
+<li><b>Smoke and dust</b> depend on the concentration–path-length product cL (g/m²): k = αcL. For dust, α ≈ 0.5 m²/g at nearly all wavelengths from visible to far-IR.</li>
+</ul>
+<p>Most attenuators thin out with height. A UAV looking steeply down usually sees through less of them than a ground observer looking the same distance horizontally, with fog and low cloud the obvious exceptions.</p>
+
+<h2 id="c10-display">Target signature and the display</h2>
+<p class="sub">Assume modest contrast, and make the screen big enough.</p>
+<p>Real signatures are complex. Reflective contrast depends on paint, roughness, background materials and lighting. Thermal contrast depends on heat sources and history. Unless the requirement specifies values, the book suggests assuming an EO contrast of about 0.5 (most targets 0.25–0.5, lower for worst cases) and a ΔT of 1.75–2.75 °C. Some targets will sometimes have essentially zero contrast and will not be found. Hot spots such as exhausts are often far hotter than nominal but should count as margin, not as the basis of performance.</p>
+<p>The <b>display</b> matters too. A target embedded in clutter must subtend at least about 12 minutes of arc (1/5°) at the operator’s eye to be detected with high probability. Two lines of a 500-line display are 1/250 of the screen height. That height must therefore subtend 250 × 1/5° = 50° at a typical 24-inch viewing distance, which means a screen about 22 inches tall, or 37 inches diagonal at 4:3. A 350-line image needs about 25 inches diagonal. Many tactical displays are 12 inches or less, and leaning closer than about 20 inches strains the eyes over long periods. There is a sound technical case for big, high-definition screens wherever the station has room.</p>
+
+<h2 id="c10-range">Predicting range: the load-line method</h2>
+<p class="sub">Where the contrast you have crosses the contrast you need.</p>
+<p>With the MRC or MRT curve, the atmospheric extinction and the target signature known, a simple graphical procedure predicts detection, recognition and identification ranges. First, relabel the curve’s spatial-frequency axis as range for a particular target and task:</p>
+<div class="eq"><math display="block"><mi>R</mi><mo>=</mo><mfrac><mrow><mi>h</mi><msub><mi>f</mi><mi>s</mi></msub></mrow><mi>n</mi></mfrac></math></div>
+<p>h is the target height perpendicular to the line of sight, n the number of lines the task needs, and f<sub>s</sub> the spatial frequency in lines per radian. For a 4 m target and 50% detection (n = 2), 0.125 cycles/mrad corresponds to 500 m, 0.25 to 1,000 m, and so on. Second, draw the <b>load line</b>: the contrast available at each range, ΔT<sub>0</sub>e<sup>−kR</sup>, which is a straight line on a logarithmic contrast axis. The predicted maximum range is where the load line crosses the sensor curve. Closer in, the available contrast exceeds the required contrast. Farther out, it does not. In the book’s example (ΔT<sub>0</sub> = 2 °C, k = 0.1 km⁻¹, a 4 m target, 50% detection), the crossing is at 0.63 cycles/mrad, about 2.5 km. The method also runs backward, turning a required range into a required MRT.</p>
+
+<figure class="plate">
+<div class="ctl">
+<label>Task <select id="c10-task">
+<option value="1">Detection, 50% (1 cycle)</option>
+<option value="1.8">Detection, 90% (1.8 cycles)</option>
+<option value="3">Recognition, optimistic (3 cycles)</option>
+<option value="4">Recognition, pessimistic (4 cycles)</option>
+<option value="6.4">Identification, 50% (6.4 cycles)</option>
+</select></label>
+<label>Target height h <input type="range" id="c10-h" min="1" max="10" step="0.5" value="4"> <output id="c10-h-out" for="c10-h"></output></label>
+<label>Thermal contrast ΔT₀ <input type="range" id="c10-dt" min="0.5" max="10" step="0.25" value="2"> <output id="c10-dt-out" for="c10-dt"></output></label>
+<label>IR extinction k <input type="range" id="c10-k" min="0.02" max="1" step="0.01" value="0.1"> <output id="c10-k-out" for="c10-k"></output></label>
+<label>Check range (m) <input type="number" id="c10-chk" min="100" max="20000" step="50" value="1500"></label>
+<div class="grp-b" role="group" aria-label="Presets">
+<button class="btn" type="button" data-z="book">Book’s load-line example</button>
+<button class="btn" type="button" data-z="ex101">Example 10.1</button>
+<button class="btn" type="button" data-z="fog">Humid, hazy day</button>
+</div>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-load" viewBox="0 0 680 340" role="img" aria-label="Load-line analysis on a logarithmic temperature-difference axis against range. A rising curve shows the temperature difference the sensor needs to perform the task at each range; a falling straight line shows the temperature difference available after atmospheric attenuation. Their crossing marks the maximum range."></svg></div>
+<div class="stats" aria-live="polite">
+<div><b id="c10-rmax">–</b>maximum range</div>
+<div><b id="c10-fx">–</b>spatial frequency at crossing</div>
+<div><b id="c10-fchk">–</b>needed at check range</div>
+</div>
+<p class="log" id="c10-load-log" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> The load-line method with a generic exponential MRT curve. The curve is illustrative, calibrated so that the book’s example (4 m target, 50% detection, ΔT₀ = 2 °C, k = 0.1 km⁻¹) crosses at 0.63 cycles/mrad and about 2.5 km. Switch to identification and the required-contrast curve moves sharply left. Raise k for a humid day and the load line tilts down. The check range reproduces Example 10.1: 0.54 cycles/mrad for 90% detection of a 5 m target at 1,500 m.</figcaption>
+</figure>
+
+<div class="note"><b>Example 10.1.</b> A 5 m target is 1,500 m away, and 90% detection probability is wanted. From the Johnson curve, 90% detection needs about 1.8 cycles, which is 3.6 lines. Then f<sub>s</sub> = Rn/h = 1,500 × 3.6 / 5 = 1,080 lines/rad, which is 1.08 lines/mrad or 0.54 cycles/mrad. The sensor’s MRT at 0.54 cycles/mrad must be below the ΔT surviving to 1,500 m.</div>
+
+<p>The authors stress that this is an <b>estimate</b>. It averages over many trials and several operators, for one contrast and one atmosphere, while both vary constantly. Neither the target signature nor the atmosphere along the actual line of sight is usually measured, and scene clutter is not modelled. The method is valuable for <b>comparing similar sensors</b>. If one is predicted to reach 2.2 km and another 2 km, their real ranges might be quite different, but the roughly 10% difference and its direction can be trusted. Sensitivity studies, such as the cost of more vibration, are equally reliable. Comparing <b>unlike</b> sensors, such as an EO camera against a forward-looking IR (FLIR), is riskier. FLIRs appear to beat the model for detection, because a hot engine or exhaust tens of degrees above its surroundings stands out like a flare, sometimes with under one line across it. They may do worse for identification. EO contrast can never exceed 1, and high-contrast clutter is common. The authors suggest calibrating the model against the situation in question, perhaps detecting with one line for an FLIR. Limiting targets are usually cool, though, so the standard model is rarely too pessimistic for specification work.</p>
+<p>The <b>pitfalls</b> lie mostly in the inputs. A laboratory MRT measured on a bench, with coaxial cable and a high-quality monitor watched by an expert, can be far better than the operational chain. The operational chain includes aircraft vibration, the data link and a small tactical display, and these must be folded in analytically or by measurement. Field tests are also hard to make comparable. Specified contrasts are hard to stage, and a characterised atmosphere of, say, 7 km visibility is hard to hold steady over enough trials. In practice, a model is validated at a few easy points (clear air, high contrast) and compliance is shown “by analysis.” Specification writers and test planners need to know that.</p>
+
+<h2 id="c10-search">The search problem</h2>
+<p class="sub">A soda-straw view makes large areas slow to search.</p>
+<p>The load-line method gives the probability of seeing a target that is already in the picture. Finding it in an area many fields of view wide is another matter. Searches come in three types:</p>
+<ul>
+<li><b>Point</b>: a small region around an approximately known location. For example, a command post located by radio direction-finding, uncertain by a few hundred metres, too far apart for economical artillery fire.</li>
+<li><b>Area</b>: an extended region, such as artillery somewhere in several square kilometres east of a road junction, or stray livestock.</li>
+<li><b>Route</b>: either targets or obstructions along a road (or a pipeline or power line right-of-way), or, much harder, enemy positions able to deny the route. The second is really an area search of ground several hundred metres either side.</li>
+</ul>
+<p>Military users value UAVs for surviving hazardous airspace and being expendable. Civil users value lower costs without a flight crew. Either way, the price is that the operator sees only what the sensor shows. NASA’s Viking 400, for example, surveyed Greenland glaciers for the University of Kansas: 600 nmi range, 11 h endurance, about 520 lb at take-off with up to 100 lb of instruments.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-fov" viewBox="0 0 680 300" role="img" aria-label="Left: side view of a UAV at 1,500 metres looking down at 45 degrees with a 7 degree field of view. The near edge of the field of view meets the ground at about 1,327 metres horizontal distance and 2,003 metres slant range; the far edge at about 1,695 metres and 2,263 metres slant range, so the footprint is about 368 metres deep. Right: the footprint seen from above is a keystone about 250 metres wide at the near edge and 280 metres at the far edge."></svg></div>
+<figcaption><b>Figure 5.</b> The book’s example footprint, recomputed: 1,500 m altitude, 45° look-down and a 7° field of view, about 368 m deep and roughly 250–280 m across on the ground (wider with a 4:3 sensor). A sensor that detects 2 m targets to about 2.2 km sees only this patch. Tilt it up toward the horizon and the far part of the picture lies beyond the detection range.</figcaption>
+</figure>
+
+<p><b>Field of view</b> and resolution trade directly. With 500 lines and two lines needed across a 2 m target, the field of view can span at most 500 m. Seen at a slant, the footprint is a keystone. A routine EO sensor might detect 2 m targets out to about 2.2 km slant range with a 7° field of view. From 1,500 m altitude (above small-arms fire) at 45° depression, that covers roughly 350 × 350 m. Lower look-down angles reach farther, but the top of the picture then lies beyond detection range. An operator steering manually may “search” large areas in which they could not have seen a target in the open. A <b>detection-horizon</b> line drawn on the display, computed from altitude and look-down angle, keeps the search honest.</p>
+<p>Searching this way is like <b>looking through a soda straw</b>. Covering a square kilometre takes at least 12–15 overlapping looks. An observer in a manned aircraft keeps orientation through peripheral vision. An operator at a screen sees each patch in isolation, so without help they search a random sample of the area and may not realise it. Training in systematic scans helps a little, but parallel overlapping strips are hard to keep without linear features to steer by. The authors conclude that thorough, efficient search of anything bigger than one field of view needs an <b>automatic system</b> that uses the aircraft’s navigation and inertial reference to step the field of view across the area. It should use <b>step/stare</b>: slew quickly to each aim point, hold still while the operator looks, then move on. Continuous slewing blurs the picture, masks target motion and needs a high data rate. If the link is limited, one still frame per field of view may be all there is.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c10-search-fig" viewBox="0 0 680 300" role="img" aria-label="Left: a one-kilometre square covered by a step-stare pattern of twelve overlapping fields of view numbered in order. Right: estimated search times from the book's figures. Single-scene search takes 6 seconds in low clutter, 14 in medium and 20 in high clutter. A 10 square kilometre area search in high clutter takes about 53 minutes. A point search of about one square kilometre takes about 5 minutes. A route search moves at about one kilometre per minute."></svg></div>
+<figcaption><b>Figure 6.</b> Left: a step/stare pattern covering 1 km² in twelve overlapping looks. Right: the book’s search-time estimates, with about 15 scenes per km² and 1 s to slew and settle between scenes. Large-area search in clutter takes most of a small UAV’s time on station. Point and route searches are practical.</figcaption>
+</figure>
+
+<p><b>Search time.</b> Experiments show that the chance of spotting a target in a scene rises quickly over the first few seconds and then flattens. It may flatten sooner when the operator does not expect anything to be there, a “discouragement factor” that grows over long runs of empty scenes. A cited model gives per-scene search times by <b>clutter</b>. Clutter is measured by a congestion factor, the number of target-like objects per eye fixation, with about 15 fixations per display. Low clutter (under 3) takes about 6 s, medium (3–7) 14 s and high (over 7) 20 s. An authors’ colleague’s Aquila experience suggests these may be somewhat long once discouragement is counted, a topic the book flags for human-factors research. Searching a 2 × 5 km area in high clutter with the 7° field of view takes about 15 scenes/km² × 21 s ≈ 320 s/km², or about 53 minutes for 10 km². That uses much of a small UAV’s endurance, and moving targets could slip through. A manned helicopter could make a few low passes in minutes.</p>
+<p>Bigger or more prominent targets allow wider fields of view and faster searches. People on foot need narrower fields of view and take much longer. Many targets together raise the chance of finding the group, since finding one leads to the rest, but barely shorten the search, because field of view is set by the size of a single target. Ten tanks are no easier to resolve than one. Point searches are practical: with the location known to about 500 m, the 1 km² takes no more than about 5 minutes even in heavy clutter. A route search can proceed at no less than about 1 km/min, and a convoy on an open road can be found just by scanning along it. A full route reconnaissance including ambush positions is an elongated area search. A UAV also has no magic way to see through trees. Its lower resolution, lack of peripheral vision and slow search make it less likely than a manned aircraft to spot movement under forest cover. Automatic target recognition may eventually cut dwell times. Until then, the authors urge caution in claims about large-area search. For scale, Global Hawk Block 10’s IR sensor achieved at least 12,000 km²/h at an average image-interpretability (NIIRS) rating of 4.7 or better.</p>
+
+<h2 id="c10-stab">Mounting and stabilisation</h2>
+<p class="sub">A good camera on a shaky mount is a bad camera.</p>
+<p><b>Location and installation.</b> Imaging sensors need an unobstructed view, which usually means under the nose. That in turn favours pusher engines, as on Global Hawk and Reaper. Sensors should sit near the centre of gravity, away from wingtips, which flex and vibrate in gusts. They should be faired for low drag yet free to rotate. The book lists four arrangements: inside a faired fuselage (Global Hawk, Raven), a nose roll–tilt turret (Aeronautics Orbiter), a belly pan–tilt turret (RQ-20B, Stalker), and a faired nose pan–tilt unit (ScanEagle, Raven). Most VTOL UAVs leave their cameras uncovered, trading drag for cost and weight.</p>
+<p><b>Line-of-sight stability.</b> No airframe holds still. Propellers and shafts vibrate, and a gust sets a stable aircraft oscillating about trim for seconds or minutes. The authors give an angular stability target of about 0.02° (roughly 0.35–0.4 mrad). As an example, from 2 km altitude at 3 km slant range (a ground circle of coverage about 4.4 km across), a 2.3 m tank subtends about 0.77 mrad. Two lines across it need about 0.4 mrad per line, so the mount must be <b>much steadier</b> than that to keep a usable MRC. An airframe cannot approach this, so the sensor rides a <b>stabilised gimbal–gyro platform</b>. Stability is quoted as the RMS deviation from the desired pointing vector in mrad. Higher stability costs more money and weight.</p>
+<p>A <b>gyroscope</b> is a spinning rotor with rigidity in space and precession, governed by Newton’s second law for rotation: torque = d(Iω)/dt. Mounted in <b>gimbals</b>, frames that let the rotor turn freely about the other axes, it can either measure attitude (Chapter 9) or, with its spin axis along the line of sight, stabilise it. MEMS, ring-laser, fibre-optic, Coriolis-vibratory and digital gyros now supplement mechanical ones. Two or three gimbals meet most UAV needs. Two cannot point everywhere. Four avoid <b>gimbal lock</b> but are heavy and large.</p>
+<p>A design choice is whether the sensors ride on the gimbal or sit off it, looking via a stabilised mirror. On-gimbal sensors need no mirror volume, avoid the mirror’s half-angle correction and image rotation, and need a smaller aperture. They also need bigger torque motors, higher loop bandwidth to reject on-gimbal disturbances, stiffer and more complex structures, and tighter component balance. Other practical concerns follow:</p>
+<ul>
+<li><b>Cooling</b>: ram air is usually preferred over liquid cooling, whose tubes across the gimbals add torque, weight, leaks and corrosion.</li>
+<li><b>Disturbances</b>: wind loads on flat optical windows depend on turret orientation and are measured in flight tests via torquer current. Cryocooler compressors on FLIRs vibrate. Feed-forward compensation from compressor current can cut the latter by over half. Old mechanically scanned detectors added gyroscopic torques from their spinning mirrors.</li>
+<li><b>Boresight</b>: keeping sensors and any laser aligned within a few hundred µrad through manoeuvres and temperature swings takes finite-element modelling and sometimes passive thermal compensation, designed in from the start.</li>
+<li><b>Stiffness</b>: gimbal resonances must be at least 3–4 times the servo bandwidth. Torsional modes, which torque motors excite readily, are the most dangerous, so closed torque-tube sections and good torsional load paths matter.</li>
+</ul>
+<p>The stabilised platform is as important and as complex as the optics. Do not choose a sensor on MRC or MRT alone without knowing whether the published curve includes platform motion and vibration. Choosing an existing payload and designing the aircraft around its space, weight, power and environment is often safer than “small improvements” that grow into weight, cost and schedule problems.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>EO cameras see reflected visible and near-IR light. Thermal cameras see emitted mid- and far-IR. Radar is active and produces synthetic images.</li>
+<li>Detection, recognition and identification need about 1, 3–4 and 6.4 cycles across the target. Resolution is usually limited by the detector, not the diffraction limit 2.44λ/D.</li>
+<li>Contrast must be judged at the aperture. Thermal ΔT falls as e<sup>−kR</sup>. Visible contrast also suffers veiling glare (A/B). k ≈ C(λ)/V in haze, and water vapour, fog and smoke hurt IR.</li>
+<li>Load-line method: convert spatial frequency to range with R = hf<sub>s</sub>/n, then intersect the MRC or MRT with the contrast surviving the atmosphere. The book’s example gives 2.5 km. It is good for comparing similar sensors, poor across unlike ones.</li>
+<li>Use system-level MRC or MRT curves that include vibration, data link and display. Targets need about 12 arcmin on screen, which argues for large displays.</li>
+<li>Searching is soda-straw work: 12–15 looks per km² and 6–20 s per scene, so a 10 km² area in clutter takes about an hour. Automated step/stare and a detection horizon are essential.</li>
+<li>Mount sensors near the CG under the nose and stabilise the line of sight to well under a few tenths of a milliradian with gyro-stabilised gimbals. Check what published curves actually include.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../weapon-payloads/">Chapter 11: Weapon payloads</a>: the history of armed UAVs, carrying and releasing weapons, signature reduction, and autonomy in the use of lethal force.</p>
+<footer class="chapter-source">A standalone summary of Chapter 10 of <i>Introduction to UAV Systems</i> by Paul Gerin Fahlstrom, Thomas James Gleason and Mohammad H. Sadraey (Wiley, Aerospace Series, 5th edition, 2022), printed pages 215–246, written in new words with redrawn diagrams. The vidicon resolution example is restated in consistent lines and cycles. The probability curves in Figure 2 use a standard Johnson-type function with commonly quoted 50% points. The MRT curve in Figure 4 is generic and illustrative, calibrated to the book’s load-line example. Figures 3, 5 and 6 are computed from the book’s formulas and figures. The tank stability example is restated with its angles recomputed. Figure 4 is interactive.</footer>

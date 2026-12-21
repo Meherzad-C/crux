@@ -1,0 +1,199 @@
+<header class="reading-title">
+<p class="kick">Part III · Mission Planning and Control · Chapter 8 of 20</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 8</span>Mission planning and control station</h1>
+<p class="lead">The mission planning and control station (MPCS) is the nerve centre of a UAV system. It launches, flies and recovers the aircraft, runs the payload, receives and displays the data, and connects the system to the people who task it and use its products. Physically it may be a handheld transmitter or a building. Architecturally it is a small office network, bridged to the aircraft by the data link and connected through gateways to the outside world. Its quality largely decides how usable the whole system is.</p>
+<p class="meta">About 20 minutes to read · 6 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-blocks" viewBox="0 0 680 300" role="img" aria-label="MPCS block diagram. Computers handling flight control, payload control, mission planning, communications, built-in test and training sit on a high-bandwidth bus shared with air vehicle status displays, payload displays, recording and playback, input and output devices, the air vehicle and payload controls, the data link to the air vehicle and the data link to users. A separate communications block links to command, supply, maintenance and other support elements of the organisation."></svg></div>
+<figcaption><b>Figure 1.</b> Inside an MPCS, most elements share a high-bandwidth bus around the computers. Data flows to the aircraft through the data link (accent) and to users and commanders through other links. The communications block on the right stands for voice and network links to the rest of the organisation.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c8-subsystems">What the MPCS does</a>
+<a href="#c8-config">Physical configurations</a>
+<a href="#c8-interfaces">Interfaces</a>
+<a href="#c8-architecture">Architecture</a>
+<a href="#c8-lan">Inside the LAN</a>
+<a href="#c8-osi">The OSI layers</a>
+<a href="#c8-planning">Mission planning</a>
+<a href="#c8-pic">The pilot in command</a>
+</nav>
+
+<p>Part III moves from the aircraft to the ground. This chapter covers the station itself: its subsystems, physical forms, interfaces and internal network architecture, followed by preflight mission planning and the human pilot’s role. Chapter 9 covers how the station and the autopilot actually control the aircraft and payload.</p>
+
+<h2 id="c8-subsystems">What the MPCS does</h2>
+<p class="sub">Two kinds of display, many input devices, and a computer in the middle.</p>
+<p>The planning function can sit somewhere other than the control function, which is why the MPCS is often just called the <b>ground control station</b> (GCS). Some ability to replan in real time is essential, though, so the authors assume at least simple planning is always available at the control site. To do its job, the MPCS contains:</p>
+<ul>
+<li>Readouts and controls for the air vehicle’s (AV’s) status.</li>
+<li>Displays and controls for the payload data.</li>
+<li>Map displays for planning and for following the AV’s position and track.</li>
+<li>The ground terminal of the data link, which sends commands up and receives status and payload data down.</li>
+<li>One or more computers. At minimum they connect operators to the AV and manage the data link and data flow. They may also navigate and run the less time-critical “outer loop” autopilot and payload calculations.</li>
+<li>Communication links to other organisations, for command and control and for distributing what the UAV gathers.</li>
+</ul>
+<p>Experience shows that even the simplest system benefits from a user-friendly interface that integrates basic flight and navigation and automates as much as possible. Many users now require that the system be operable by people without a pilot’s skill and training. The book therefore assumes a station in which the operator says <b>where to go, how high and perhaps how fast</b>, and the computers and autopilot do the flying. Payload automation varies more. It ranges from a manually steered camera with inertial line-of-sight stabilisation, through automatic tracking or pointing at a grid coordinate, up to automated search patterns coordinated with the flight path. Full autonomy, with artificial intelligence replacing real-time human supervision, is also possible. Chapter 9 discusses these levels.</p>
+<p>Apart from the rare free-flying system, the MPCS controls the AV over the data link: commands go up the <b>uplink</b>, status and sensor data come down the <b>downlink</b>. Control may be long-range, or only within line of sight, in which case the AV can fly a preprogrammed path beyond it. A line-of-sight data link can also measure the AV’s azimuth and range from the ground station. That provides position, either alone or to correct drift in an onboard navigator. GPS has largely replaced both inertial navigation and data-link navigation, though systems that must work where GPS may be jammed sometimes keep them.</p>
+<p>The station shows two kinds of information:</p>
+<ol>
+<li><b>Flight data</b>: position, altitude, heading, airspeed and fuel, increasingly on reconfigurable “glass cockpit” screens, even when drawn as virtual gauges. Software windows navigated with mouse and keyboard can be adapted to new payloads, missions or aircraft.</li>
+<li><b>Payload data</b>: video for TV or thermal cameras, with freeze-frame and enhancement; a pseudo-image or blip display for radar; text or gauges for weather sensors; a spectrum analyser and audio for electronic warfare. Each display should carry time, AV position and altitude, and payload pointing angles.</li>
+</ol>
+<p><b>Recording and playback</b> of all sensor data is highly desirable. Operators can review at leisure, and selected clips can be edited and sent to other users. Inputs come through joysticks, knobs, switches, mice and keyboards, with feedback from the displays and sometimes tactile joysticks. A core job is <b>target location</b>. The sensor gives the target’s position relative to the AV, and combining that with the AV’s own position puts the target on the map grid. Simple systems leave this to operators with paper maps, but most automate it. Modern stations also include preflight planning (routes, search areas, fuel management, threat avoidance), self-test and fault isolation, and built-in simulators for training without flying. Power comes from mains, generators or, for the smallest stations, batteries.</p>
+<div class="scroll"><table class="cmp">
+<thead><tr><th>Group</th><th>Functions (in mission order)</th></tr></thead>
+<tbody>
+<tr><td>Planning, before launch</td><td>Process tasking messages · study mission-area maps · designate flight routes (waypoints, speeds, altitudes) · give the operator the plan · load the mission plan</td></tr>
+<tr><td>Operation</td><td>Launch · monitor position · control the UAV · control and monitor the payload · recommend flight-plan changes · inform the commander · save sensor data · recover · produce hard copies or digital media of sensor data</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="c8-config">Physical configurations</h2>
+<p class="sub">From a one-pound transmitter to a building on another continent.</p>
+<p>A control station need not be on the ground. It can be in a submarine, a ship, a vehicle or another aircraft. Almost always it must be portable enough to move and set up quickly. The book distinguishes six types.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-gcs" viewBox="0 0 680 290" role="img" aria-label="Six control-station types on a logarithmic range axis. Handheld radio controller: a few hundred feet, line of sight. Portable ground control station: a few thousand feet, line of sight. Close-range station in a van: 10 to 20 miles, line of sight. Medium-range station in a light truck: 100 to 1,000 miles, possibly beyond line of sight. Long-range station in a large truck: hundreds to thousands of miles. Central station in a building: unlimited, via satellite."></svg></div>
+<figcaption><b>Figure 2.</b> Control-station types and their typical ranges, on a logarithmic scale. Up to close range, control needs line of sight (support colour). Beyond that, relays and satellites make range essentially unlimited (accent). Global Hawk and ScanEagle can be flown from an office thousands of miles away.</figcaption>
+</figure>
+
+<ul>
+<li><b>Handheld radio controller.</b> Hobby aircraft and small quadcopters use a transmitter of about a pound or two, with two sticks, switches and an antenna. The pilot keeps visual line of sight and moves the sticks to change attitude and throttle in real time, over a few hundred feet. The simplest models only transmit (the book cites a 6-channel 2.4 GHz Spektrum set). Others also receive payload video (Radiolink AT10II, Flysky FS-i6), and some add an LCD for setup.</li>
+<li><b>Smartphones.</b> Phones are now a common alternative. DJI Mavic 2 Pro and Mini 2, Parrot ANAFI, Ryze Tello and others need only an app and Wi-Fi or Bluetooth.</li>
+<li><b>Video piloting.</b> When the pilot can watch live camera output, they can fly through it, with a <b>first-person view</b> (FPV) or remote-person view (RPV). The next step adds live flight data, as numbers or a moving map, which usually needs a laptop-sized display. An on-screen display (OSD) can overlay navigation data on analog FPV video.</li>
+<li><b>Portable GCS.</b> Suitcase, briefcase or backpack sized, like the Worthington Sharpe portable station. Raven is typically flown this way, from an open field.</li>
+<li><b>Vehicle shelters.</b> Mobile stations use one or two shelters on vehicles from HMMWVs to 5-ton trucks, with working space and climate control for people and equipment. Shadow 200’s GCS is on a light four-wheel truck with two operators. Pioneer’s was in a shelter on a HMMWV or truck. Predator’s is in a commercial trailer or light truck.</li>
+<li><b>Central station.</b> A building, hangar or group of trucks with satellite links, from which aircraft such as Global Hawk and ScanEagle can be flown thousands of miles away.</li>
+</ul>
+<p>As electronics shrink, <b>people and displays</b> now set the shelter’s size. The usual crew is an AV operator and a payload or weapons operator seated side by side, plus a <b>mission commander</b> who directs them and handles the command-and-control interfaces. The commander should be able to see both sets of displays, from their own workstation or by looking over the operators’ shoulders. An intelligence officer needs access too, in the station or through remote displays.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-shelter" viewBox="0 0 680 260" role="img" aria-label="Top view of a ground station shelter for a MALE UAV. The pilot and payload operator sit side by side at a shared workstation; the mission commander sits behind them where both sets of displays are visible; a communications rack is at one end; cabling runs to a communications antenna and data-link antenna outside the shelter."></svg></div>
+<figcaption><b>Figure 3.</b> A MALE UAV ground station as an equipment configuration (schematic, after the book’s sketch). The pilot and payload operator sit side by side. The mission commander sits where both sets of displays are visible. Communications gear and antennas connect the shelter to the aircraft and the outside world.</figcaption>
+</figure>
+
+<p>The book strongly advises against letting outsiders take real-time control. A commander who wants another look at a scene should ask the mission commander, not get a duplicate joystick. Only the crew has the full situational awareness and training to retask without endangering the aircraft or the flight plan. The best second look is often a <b>replay</b> of the first, which is why recording, editing and routing matter. How equipment is wired and placed in the shelter is the <b>equipment configuration</b>, as distinct from the software architecture. Mission monitor, map, status readouts and controls are usually combined into consoles that contain their own interfaces to the data link, computers and communications.</p>
+
+<h2 id="c8-interfaces">Interfaces</h2>
+<p class="sub">Four connections, two of them largely outside the designer’s control.</p>
+<ul>
+<li><b>The air vehicle.</b> Logically, a bridge from the MPCS network to the AV’s network via the data link. Physically, it may run in stages: station network to a data-link interface in the shelter, then to a remote antenna site, then over radio to the air data terminal, and finally to the AV’s network. It may pass through satellites or airborne relays on the way.</li>
+<li><b>The launcher.</b> Anything from a voice link to a data interface that confirms the AV is ready, starts its launch programme and fires the launch. For runway or carrier take-offs, usually a voice link to the deck or ground crew.</li>
+<li><b>The recovery system.</b> For an automatic net landing, just confirmation that the net and its beacons are ready. For a manual landing by an external pilot, a separate control console with its own short-range link or a path through the MPCS.</li>
+<li><b>The outside world.</b> Tasking and reporting nets, dedicated fire-control networks if the UAV adjusts artillery, and high-bandwidth links (cable, fibre or radio) to distribute live or recorded video.</li>
+</ul>
+<p>The data link to the AV and the outside-world interfaces are the most critical. They are also the least under the MPCS designer’s control and the most likely to impose data-rate and format constraints. Part V of the book is devoted to the first. The second is beyond its scope.</p>
+
+<h2 id="c8-architecture">Architecture: openness, interoperability, commonality</h2>
+<p class="sub">Think of the station and the aircraft as two networks joined by a bridge.</p>
+<p>“Architecture” here means data flow and interfaces inside the MPCS. It matters in proportion to three design goals:</p>
+<div class="trio">
+<div><b>Openness</b>New functions, such as the processing and display for a new sensor, can be added without redesigning what exists. You plug in a new card or load new software, like adding a board to a desktop computer.</div>
+<div><b>Interoperability</b>One station can control any of several AVs or payloads and connect to any of several outside networks.</div>
+<div><b>Commonality</b>Stations share hardware and software modules with other stations.</div>
+</div>
+<p>The three overlap. Openness makes the other two easier, but none guarantees the others. The MPCS is usually the most expensive single subsystem and the least exposed or expendable, so it is the best place to invest in them. The AV comes next, with common payloads, data links, navigators and even engines. The data link ideally just bridges the two and is transparent. In practice it rarely is, and its limits shape everything else.</p>
+<p>The authors frame this with <b>local area network</b> (LAN) ideas. LANs arose in the 1970s, when microcomputers replaced mainframes with dumb terminals by distributed “smart” nodes and peripherals that needed to share data and facilities. An MPCS is in effect a miniature office: video, status and messages arrive, and are processed, stored, printed and sent on. The MPCS and the AV are two LANs <b>bridged</b> by the data link. <b>Gateways</b> connect the system to other command, control, communications and intelligence networks.</p>
+<h3>Levels of communication</h3>
+<p>Picture two different word processors exchanging text. At the <b>basic level</b> only unformatted data passes, plain ASCII for example, so the words survive but underlining and italics do not. That is tolerable for text and hopeless for graphics, commands or sensor data. At the <b>enhanced level</b> devices share a common format that keeps all the coding. Many proprietary networks work this way and cannot talk to each other, which the UAV community wants to avoid. In an <b>open communication system</b>, any device can exchange complete information with any other, regardless of manufacturer. Even a single-company system must interoperate with weapons and networks from other firms and countries, so standards are essential. Some are de facto standards set by industry leaders, and others are agreed among governments, manufacturers and professional societies. The US UAV Joint Project Office and its Joint Integration Interface group recommended the ISO <b>Open Systems Interconnection</b> (OSI) model as the framework, with MIL standards and RS-232C applied within it.</p>
+<h3>Bridges and gateways</h3>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-bridge" viewBox="0 0 680 250" role="img" aria-label="The MPCS LAN and the air vehicle LAN are joined by the data link acting as a bridge, with a protocol converter at each end. A gateway node in the MPCS LAN converts formats and protocols to reach outside networks such as JSTARS and tactical command networks."></svg></div>
+<figcaption><b>Figure 4.</b> A bridge joins networks of similar architecture, here the station and the aircraft over the data link. A gateway translates between different architectures, such as the station and an outside system like JSTARS. Making the data link a transparent bridge means a different link can be swapped in without touching either LAN.</figcaption>
+</figure>
+
+<p>A <b>bridge</b> links LANs of similar architecture, as the data link links the MPCS and the AV. Unless the link was designed for the LAN, each end needs a processor to convert between LAN formats and link formats. The data link has two identities. It is a <b>peripheral</b> on the MPCS LAN, taking commands (antenna pointing, anti-jam modes) and reporting data (antenna azimuth, range to the AV). It is also the <b>bridge</b> to the AV, where it should be as transparent as possible. If the AV’s LAN has a different architecture, the link becomes a <b>gateway</b>, a node that converts formats and protocols. Outside-world interfaces are generally gateways. Talking to JSTARS (an airborne surveillance and targeting radar system) without a common standard is like a Windows PC talking to an iPhone: nothing works without an explicit translator. The authors prefer making the data link accept the LANs’ own formats, so that changing data links does not mean rewriting gateways.</p>
+
+<h2 id="c8-lan">Inside the LAN</h2>
+<p class="sub">Topology, medium and access.</p>
+<p>A LAN has three critical characteristics: its <b>layout and logical structure</b> (topology), its <b>communications medium</b>, and how devices <b>transmit and gain access</b>.</p>
+<figure class="plate">
+<div class="ctl">
+<div class="grp-b" role="group" aria-label="Topology">
+<button class="btn" type="button" data-t="bus" aria-pressed="true">Bus</button>
+<button class="btn" type="button" data-t="ring" aria-pressed="false">Token ring</button>
+<button class="btn" type="button" data-t="star" aria-pressed="false">Star</button>
+</div>
+<div class="grp-b" role="group" aria-label="Stepper">
+<button class="btn go" type="button" id="c8-step">Next step</button>
+<button class="btn" type="button" id="c8-reset">Reset</button>
+</div>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-topo" viewBox="0 0 680 290" role="img" aria-label="Six MPCS devices (payload workstation, AV workstation, map display, recorder, computer and data-link interface) connected as a bus, a token ring or a star. Step through to watch the payload workstation send a message to the data-link interface under the chosen topology."></svg></div>
+<p class="log" id="c8-topo-log" aria-live="polite"></p>
+<figcaption><b>Figure 5.</b> Three ways to wire the same six devices. Step through a message from the payload workstation to the data-link interface. On the bus everyone hears every packet and a second device may collide. On the ring the message must wait for the token and pass device to device. In the star the central controller connects the two directly. The sequences are illustrative.</figcaption>
+</figure>
+<ul>
+<li><b>Bus.</b> All devices tap a single cable in parallel and must recognise their own address in each broadcast packet. Simultaneous transmissions collide, so devices insert random delays, detect collisions and retry, often with longer delays. A busy bus becomes slow. Fault-finding means checking each device in turn.</li>
+<li><b>Ring.</b> Devices sit in sequence on a closed loop, and each can talk only to the next. Each receiver checks the address, then accepts the packet or regenerates and forwards it. A circulating <b>token</b> grants the right to transmit. A device waits for it, attaches its message, and gets it back with an acknowledgement before releasing it. Because only the token holder transmits, nothing collides. The token can also be scheduled: sending it back to a busy device after every other holder gives that device about half the ring’s capacity.</li>
+<li><b>Star.</b> Every device connects to a central controller that sets up each connection. It is simple and cheap for devices close together, as in a control station.</li>
+</ul>
+<p>The <b>medium</b> can be plain wire, twisted pair, shielded or coaxial cable, or fibre. It sets the bandwidth and how far signals go before they must be regenerated. Fibre is far superior in bandwidth, emits nothing that could be intercepted, and is immune to electromagnetic interference. Whatever the medium, the <b>access</b> scheme must stop devices transmitting at once, since colliding data is destroyed, and must let each device recognise data addressed to it.</p>
+
+<h2 id="c8-osi">The OSI layers</h2>
+<p class="sub">Seven layers from connector pins to applications.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c8-osi-fig" viewBox="0 0 680 320" role="img" aria-label="The seven OSI layers as a stack with the role of each. 7 Application: interface between software and communications, such as file and print servers and the operating system. 6 Presentation: common data syntax between devices. 5 Session: manages users and the mode of communication. 4 Transport: error recognition and recovery. 3 Network: paths, flow control, routing and congestion. 2 Data link: frames, headers, addresses, error-correction data, for example MIL-STD-1553. 1 Physical: cables, voltages, timing and connectors, for example RS-232C."></svg></div>
+<figcaption><b>Figure 6.</b> The OSI stack with the role the book gives each layer and the standards it mentions. The lower layers are easy to standardise. The application layer is hardest, because it faces device-specific software.</figcaption>
+</figure>
+
+<ol>
+<li><b>Physical</b>: hardware rules for cables, voltage levels, timing and connectors. RS-232C, for example, specifies which signal goes on which pin.</li>
+<li><b>Data link</b>: if the physical layer is the slot in the mailbox, this layer wraps and addresses the letter. It adds headers and trailers to frames, keeps them distinct from data, and carries the “data about the data” used for error correction and routing. MIL-STD-1553, the aircraft internal command/response multiplex data bus, is a standard in general use here.</li>
+<li><b>Network</b>: sets up paths between computers, with flow control, routing and congestion control.</li>
+<li><b>Transport</b>: error recognition and recovery.</li>
+<li><b>Session</b>: manages the network, recognising devices and users, controlling transfers, and choosing one-way, two-way simultaneous or two-way alternating communication.</li>
+<li><b>Presentation</b>: imposes a common syntax so devices understand each other. If colour information goes to both a colour and a monochrome monitor, a given colour can be shown as highlighting on the monochrome screen.</li>
+<li><b>Application</b>: the interface between software and the communications process, including file and print servers and the familiar operating systems (Windows, macOS, Linux, Android, iOS). It is the hardest layer to standardise, because it deals with inherently non-standard devices.</li>
+</ol>
+
+<h2 id="c8-planning">Mission planning</h2>
+<p class="sub">Automated aids pay off in operator acceptance and in efficient use of scarce aircraft.</p>
+<p>Ground-station work falls into three groups: preflight mission planning (this section), and navigation with target location and remote control of AV and payload (both in Chapter 9). As for manned flights, preflight planning is critical. Consider monitoring a road junction or bridge and reporting traffic. Planning means choosing routes there and back and a loiter area. It may mean avoiding air defences, and it almost always means coordinating with airspace management. In simple settings it can be little more than a filed flight plan.</p>
+<p>Choosing the loiter point may need to be done before take-off. The planner considers the sensor’s field of regard, field of view and effective range. For a video camera, the sun’s position matters. In rough terrain or forest, the planner must check which vantage point will actually have line of sight to the target. Even simple missions benefit from automated aids:</p>
+<ul>
+<li>Digital maps on which routes are drawn with a mouse, touch screen or light pen.</li>
+<li>Automatic flight-time and fuel calculations for the chosen route.</li>
+<li>A library of generic flight segments that can be tailored and inserted.</li>
+<li>Automatic recording of the route in forms that both drive the AV and can be filed with airspace control.</li>
+<li>Synthetic views computed from map data, to compare vantage points and altitudes.</li>
+</ul>
+<p>The stored plan is broken into segments, such as launch to loiter point, loiter, move to a second point, and return. Operators simply activate each segment in turn. Good software lets them leave and rejoin the plan easily. If something interesting appears en route, they suspend the segment, enter a standard orbit, examine the target, and resume from wherever the AV has got to. Complex missions with alternative sub-missions put a premium on time and fuel bookkeeping. A <b>library of task plans</b> helps. A “search a small area” routine, for instance, takes the centre point, radius, viewing direction, expected clutter and target class. From known sensor performance it computes the standoff range, search pattern and rate, and total time, then adds them to the mission summary. All this can be done by hand with handbooks and rules of thumb. The authors’ experience is that automating it pays off heavily, in operator acceptance and in efficient use of limited aircraft.</p>
+<p>Surveillance targets vary along several axes: fixed or moving, small or large, single or multiple, safe or risky (fire, volcano, enemy fire), and easy or hard to find (a house in a farm versus a face in a crowd). An optimum plan should minimise energy, flight time, distance and exposure to obstacles, and maximise payload effectiveness. These goals conflict, so the book points to <b>multidisciplinary design optimisation</b> (MDO). The mission becomes a mathematical problem relating flight variables to objectives and constraints, often as differential equations solved by optimisation methods. A recent example of demanding planning is the US Navy’s 2021 test in which a Boeing MQ-25 Stingray, controlled from a ground station, refuelled an F/A-18 Super Hornet in mid-air. That required precise control of height, separation, attitude and speed.</p>
+
+<h2 id="c8-pic">The pilot in command</h2>
+<p class="sub">FAA Part 107 rules and the case for good ergonomics.</p>
+<p>Unless a UAV is fully autonomous, a human controls it and its payload through the station at some level. Some organisations require a rated pilot, or a qualified model-aircraft pilot, who could fly the AV by eye if needed. UAV pilots are typically trained less than conventional pilots, but specifically for unmanned flight. They may be called remote controller, remote pilot, operator or <b>pilot in command</b> (PIC), the FAA’s term. Under FAA Part 107 for commercial small UAS (under 55 lb, or 25 kg), the book lists these basic rules:</p>
+<ul>
+<li>Fly below 400 ft above ground and at least 500 ft below cloud, with at least 3 statute miles of visibility.</li>
+<li>Stay within <b>visual line of sight</b> (VLOS) of the remote PIC and the person on the controls, or of a visual observer, using unaided vision apart from corrective lenses.</li>
+<li>Do not fly over people not involved in the operation, unless they are under a covered structure or inside a covered stationary vehicle.</li>
+<li>Fly in daylight, or in civil twilight (30 minutes either side of sunrise and sunset) with anti-collision lighting.</li>
+<li>Foreign-registered small UAS may operate if they meet Part 375.</li>
+</ul>
+<p>Model aircraft meeting the statutory hobby criteria are exempt from Part 107 but may not endanger the national airspace. Chapter 1 noted later rule changes for night flight and flight over people. The PIC carries out every function in the MPCS table, so the station must give them whatever they need, when they need it. That makes <b>ergonomics</b> (human factors engineering), designing equipment and workplaces to fit people, central. A poorly designed interface invites errors and fatigue that can cost the aircraft, and a poor workplace causes repetitive strain injuries.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>The MPCS is the system’s nerve centre. It plans, launches, flies and recovers the AV, runs and displays the payload, records data, and connects to commanders and users.</li>
+<li>Operators should say where to go, not how to fly. Payload automation ranges from manual pointing to coordinated automatic search.</li>
+<li>Stations range from handheld transmitters with a few hundred feet of range to central stations flying aircraft by satellite from thousands of miles away. Crew size, not electronics, now drives shelter size.</li>
+<li>Keep control with the trained crew. Outsiders task through the mission commander, and recordings provide the second look.</li>
+<li>Architecture goals are openness, interoperability and commonality. The MPCS and AV are LANs bridged by the data link, with gateways to outside networks, framed by the seven-layer OSI model.</li>
+<li>Bus topologies risk collisions, token rings avoid them by passing a token, and stars rely on a central controller. Fibre offers the most bandwidth and security.</li>
+<li>Automated mission-planning aids (maps, fuel and time calculation, segment libraries, synthetic views) pay off. Remote pilots fly under rules such as FAA Part 107 and need well-designed, ergonomic stations.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../control-of-air-vehicle-and-payload/">Chapter 9: Control of air vehicle and payload</a>: levels of control, remote piloting and its delays, autopilots, navigation and target location, and autonomy.</p>
+<footer class="chapter-source">A standalone summary of Chapter 8 of <i>Introduction to UAV Systems</i> by Paul Gerin Fahlstrom, Thomas James Gleason and Mohammad H. Sadraey (Wiley, Aerospace Series, 5th edition, 2022), printed pages 161–182, written in new words with redrawn diagrams. The control-station table is re-aligned from the edition’s misaligned columns, which also give the handheld controller’s weight inconsistently. Figure 5 is interactive, with illustrative message sequences. Figures 1, 3 and 4 are schematic.</footer>

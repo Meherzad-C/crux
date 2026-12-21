@@ -1,0 +1,83 @@
+@import url('../../assets/interactive-figures.css');
+
+.chapter-text {
+  --olive: light-dark(#1e2a33, #2f6f8a);
+  --olive-ink: light-dark(#fff, #f2fbff);
+  --red-soft: light-dark(#dcf0f7, #11303d);
+  --blue-soft: light-dark(#f7e6d4, #3a2712);
+  --code: light-dark(#f2f5f7, #161a1d);
+}
+
+.chapter-text .ctl :is(input[type="text"], select) { max-width: 100%; }
+.chapter-text .ctl select {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--raised);
+  color: var(--ink);
+  font: 550 .9rem/1.2 var(--sans);
+  cursor: pointer;
+}
+
+.chapter-text .remember { margin: 38px 0 18px; padding: 16px 20px; border: 1px solid var(--olive); border-radius: 10px; }
+.chapter-text .remember h2 { margin: 0 0 10px; }
+.chapter-text .remember ul { margin-block-end: 0; }
+.chapter-text .eq {
+  margin: 1em 0;
+  padding: 10px 14px;
+  overflow-x: auto;
+  border-radius: 8px;
+  background: var(--surface);
+  font: 1.02rem/1.6 var(--serif);
+  text-align: center;
+}
+.chapter-text .eq math { font-size: 1.08em; }
+
+.chapter-text .dg .cv.w { fill: var(--olive-ink); stroke: none; }
+.chapter-text .dg .gn { fill: var(--bg); stroke: var(--panel-ink); stroke-width: 1.4; }
+.chapter-text .dg .gn.h { fill: var(--red-soft); stroke: var(--red); stroke-width: 1.8; }
+.chapter-text .dg .gn.b { fill: var(--blue-soft); stroke: var(--blue); stroke-width: 1.5; }
+.chapter-text .dg .gn.g { fill: var(--surface); stroke: var(--muted); }
+.chapter-text .dg .ge { fill: none; stroke: var(--panel-ink); stroke-width: 1.4; }
+.chapter-text .dg .ge.r { stroke: var(--red); stroke-width: 2.4; }
+.chapter-text .dg .ge.b { stroke: var(--blue); stroke-width: 2.2; }
+.chapter-text .dg .ge.g, .chapter-text .dg .gr { stroke: var(--line); }
+.chapter-text .dg .ge.d { stroke-dasharray: 6 4; }
+
+/* Plot primitives shared by the chapter modules. */
+.chapter-text .dg .grid { stroke: var(--line); stroke-width: 1; }
+.chapter-text .dg .axis { stroke: var(--muted); stroke-width: 1.2; fill: none; }
+.chapter-text .dg .tk { fill: var(--muted); font-size: 11px; }
+.chapter-text .dg .al { fill: var(--muted); font-size: 12px; font-weight: 600; }
+.chapter-text .dg .ln { fill: none; stroke: var(--panel-ink); stroke-width: 2; stroke-linejoin: round; }
+.chapter-text .dg .ln.r { stroke: var(--red); stroke-width: 2.6; }
+.chapter-text .dg .ln.b { stroke: var(--blue); stroke-width: 2.2; }
+.chapter-text .dg .ln.m { stroke: var(--muted); stroke-width: 1.4; }
+.chapter-text .dg .ln.d { stroke-dasharray: 6 4; }
+.chapter-text .dg .ln.t { stroke-dasharray: 2 4; }
+.chapter-text .dg .dot { fill: var(--red); stroke: var(--surface); stroke-width: 2; }
+.chapter-text .dg .dot.b { fill: var(--blue); }
+.chapter-text .dg .dot.k { fill: var(--panel-ink); }
+.chapter-text .dg .area { fill: var(--red-soft); stroke: none; }
+.chapter-text .dg .area.b { fill: var(--blue-soft); }
+.chapter-text .dg .area.g { fill: var(--active); }
+.chapter-text .dg .body { fill: var(--bg); stroke: var(--panel-ink); stroke-width: 1.6; stroke-linejoin: round; }
+.chapter-text .dg .body.h { fill: var(--red-soft); stroke: var(--red); }
+.chapter-text .dg .body.b { fill: var(--blue-soft); stroke: var(--blue); }
+.chapter-text .dg .body.g { fill: var(--surface); stroke: var(--muted); }
+.chapter-text .dg .vec { stroke: var(--red); stroke-width: 2.4; fill: none; }
+.chapter-text .dg .vec.b { stroke: var(--blue); }
+.chapter-text .dg .vec.k { stroke: var(--panel-ink); }
+.chapter-text .dg .vec.m { stroke: var(--muted); stroke-width: 1.6; }
+.chapter-text .dg .sel { cursor: pointer; }
+.chapter-text .dg .sel:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.chapter-text .dg .bar { fill: var(--panel-ink); }
+.chapter-text .dg .bar.r { fill: var(--red); }
+.chapter-text .dg .bar.b { fill: var(--blue); }
+.chapter-text .dg .bar.g { fill: var(--line); }
+
+.chapter-text .dg .el.mono, .chapter-text .dg .nl.mono { font-family: var(--mono); }
+.chapter-text .dg .dot.o { fill: var(--surface); stroke: var(--panel-ink); stroke-width: 2.2; }
+.chapter-text .dg .sel:focus { outline: none; }
+.chapter-text .dg .sel:focus-visible circle.dot { stroke: var(--focus); stroke-width: 3; }

@@ -1,0 +1,127 @@
+<header class="reading-title">
+<p class="kick">Part V · Data Links · Chapter 16 of 20</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 16</span>Data-link tradeoffs</h1>
+<p class="lead">The three data-link chapters come down to one tradeoff. Range, data rate, anti-jam margin and cost all pull against each other, and latency behaves like lost data rate. Range is set by the mission and splits designs into two regimes, line of sight and beyond it. Data rate is the factor designers and users control most. Hard links are ranked from easy to extremely difficult. A system built around a cheap interim link can reach a dead end when the real link arrives.</p>
+<p class="meta">About 9 minutes to read · 5 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c16-factors" viewBox="0 0 680 270" role="img" aria-label="Four strongly interacting factors in data-link design: operating range, set by the mission; data rate, the most controllable; anti-jam margin, set by the threat; and cost, which rises when any of the others rises. Data rate and anti-jam margin trade inversely at a given range and cost. Latency acts like reduced data rate. Outside the link, the tradeoff reaches the mission, operator training, payload choice, ground-station design and the air vehicle's weight, power and cost."></svg></div>
+<figcaption><b>Figure 1.</b> The four interacting factors. Range is fixed by the mission and the threat sets the AJ margin. At a given range and cost, data rate and AJ margin trade inversely, and raising any of them raises cost. Most consequences land outside the link itself.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c16-basic">The basic tradeoffs</a>
+<a href="#c16-regimes">Range as a step function</a>
+<a href="#c16-levers">Frequency and data rate</a>
+<a href="#c16-hierarchy">A hierarchy of difficulty</a>
+<a href="#c16-explore">Exploring the trade</a>
+<a href="#c16-pitfalls">The pitfall of putting it off</a>
+<a href="#c16-future">Where the leverage is</a>
+</nav>
+
+<h2 id="c16-basic">The basic tradeoffs</h2>
+<p class="sub">Most consequences land outside the link.</p>
+<p>Chapters 13–15 raised many tradeoffs in choosing and designing a UAS data link. Most reach well beyond the link itself. They touch the missions the system can fly and how it flies them, the training and skills operators need, payload choice and specification, the ground-station design, and at least the air vehicle’s cost, weight and power.</p>
+<p>Four factors interact strongly: <b>operating range</b>, <b>data rate</b>, <b>AJ margin</b> and <b>cost</b>. A fifth behaves like one of them. <b>Latency</b> from long transmission paths, or from passing through a distributed network, has effects much like a lower data rate (Chapter 15) and must be weighed too. At a given range and cost, data rate and AJ margin are continuous variables that trade <b>inversely</b>. Raising any of range, data rate or AJ margin generally raises cost.</p>
+
+<h2 id="c16-regimes">Range as a step function</h2>
+<p class="sub">Line of sight allows a four-way trade; beyond it, three.</p>
+<p>Range comes straight from the mission. It is probably the easiest parameter to fix and is seldom open to the designer. For the AJ trade, its effect is a <b>step</b>. One set of considerations applies within line of sight of the ground station, and another beyond it.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c16-step" viewBox="0 0 680 300" role="img" aria-label="Two regimes of data-link design. Within line of sight, a high-gain ground antenna can supply 30 to 40 decibels of anti-jam margin at reasonable cost, so there is a four-way trade among data rate, processing gain, anti-jam margin and ground-antenna size and cost, with cost as a parameter. Beyond line of sight, using low frequencies or a small relay, there is no ground-antenna gain, so the trade is among data rate, processing gain and anti-jam margin, and with the transmission bandwidth used up it becomes a direct trade of data rate for anti-jam margin. A large airborne relay with tracking high-gain antennas restores antenna gain at high cost."></svg></div>
+<figcaption><b>Figure 2.</b> Range as a step. Within line of sight, ground-antenna gain (accent) substitutes for processing gain and lets data rate stay high. Beyond it, the trade usually narrows to data rate against AJ margin, unless a large airborne relay brings antenna gain back.</figcaption>
+</figure>
+
+<ol>
+<li><b>Within line of sight</b>, ground-antenna gain can stand in for processing gain at reasonable cost, up to 30 or 40 dB, allowing higher data rates for the same AJ margin. The trade has four parts, data rate, processing gain, AJ margin and ground-antenna size and cost (including active antenna processing), with cost as a parameter.</li>
+<li><b>Beyond line of sight</b>, ground-antenna gain is unavailable unless a large airborne relay is provided. With low frequencies for direct propagation, a small relay, or both, the trade shrinks to data rate, processing gain and AJ margin. Even a moderate AJ margin will probably use the whole transmission bandwidth, so the trade becomes <b>data rate directly against AJ margin</b>.</li>
+</ol>
+<p>Airborne data and communication relays are increasingly expected on future battlefields. They could provide the large platforms that high-gain antennas need, giving UAV links good AJ performance without fielding such platforms for UAVs alone. As military systems come to depend on networks for rapid, universal data exchange, a UAV system will probably have to use a <b>distributed network</b> outside its own control. If so, its proponents must make sure the network supports any requirements unique to UAVs (and perhaps to unmanned ground vehicles). A likely example is closed-loop control that cannot tolerate large network latency.</p>
+<p>Because the change at the line-of-sight boundary is discrete, a <b>common link</b> trying to cover both regimes will probably cost significantly more than two links each designed for one. The distinction blurs only for the most capable links, which are already in the most expensive configurations to meet their data-rate and AJ requirements.</p>
+
+<h2 id="c16-levers">Frequency and data rate</h2>
+<p class="sub">Higher AJ needs higher frequency; data rate is the designer’s lever.</p>
+<p>Operating frequency enters through three effects: how much antenna gain is available, line-of-sight versus beyond-line-of-sight propagation, and the transmission bandwidth, which limits processing gain. As a rule, <b>higher AJ margins need higher frequencies</b>, and higher frequencies raise hardware cost.</p>
+<p><b>Data rate</b> is the factor most under the control of the system designer and user. Onboard processing and advances in electronics can greatly reduce the data needed for a given information content. Well-designed control loops and software can absorb the delays that rate reduction and latency introduce. And choices of how to use the system, made with the link’s limits in mind, can allow successful operations despite those limits.</p>
+
+<h2 id="c16-hierarchy">A hierarchy of difficulty</h2>
+<p class="sub">From easy to extremely difficult, with MICNS in the third tier.</p>
+<p>With these factors in mind, link attributes can be ranked from easy (low cost) to extremely difficult (high cost):</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c16-tiers" viewBox="0 0 680 360" role="img" aria-label="A staircase of four levels of difficulty for data-link attributes. Easy: resistance to unintentional interference, protection from anti-radiation missiles, remote ground distribution of sensor data without anti-jam, geometric anti-jam from antenna gain at line-of-sight ranges, and a high data-rate downlink without processing gain. Moderately difficult: an anti-jam uplink, resistance to exploitation and deception, moderate anti-jam margin on the downlink at 1 to 2 megabits per second at long range, a low-probability-of-intercept uplink, and navigation data at line-of-sight ranges. Very difficult, where MICNS sits: high anti-jam margin on the downlink at 10 to 12 megabits per second within line of sight, and somewhat lower margin at 1 to 2 megabits per second beyond line of sight. Extremely difficult: high anti-jam margin at 10 to 12 megabits per second beyond line of sight, which becomes relatively simple with a secure satellite network if delay can be tolerated."></svg></div>
+<figcaption><b>Figure 3.</b> The book’s hierarchy of data-link attributes, after its Table 16.1. Each step up means more complexity and cost. Technical risk is probably no more than moderate at any level, but schedule and cost risk can be high near the top. A “low-cost, jam-resistant” link belongs on the second step.</figcaption>
+</figure>
+
+<p>Apart from the top step, all of these can certainly be provided in a dedicated UAV link. The ranking reflects escalating complexity and cost. Technical risk is probably no more than moderate anywhere, but schedule and cost risk can be high for the harder combinations. For calibration, <b>MICNS</b> is “very difficult”. Whether a given link is “easy” or “moderately difficult” depends on how many attributes it combines and on basic design choices. The top two levels are at least expensive and may be risky.</p>
+<p>A <b>secure satellite network</b> changes the picture. If one is available at little or no cost to the UAS, and the missions can tolerate significant transmission delay, the “extremely difficult” top level is probably not just possible but fairly simple and cheap. That is a major effect on UAS tradeoffs from thirty years of revolution in worldwide communications. The network’s infrastructure may still be open to interference, jamming or hacking, and the designer must account for that.</p>
+<p>A <b>“low-cost, jam-resistant”</b> link probably falls in the moderately difficult category. If so, it should not be expected to carry more than <b>1–2 Mbps</b> unless it is limited to line of sight.</p>
+
+<h2 id="c16-explore">Exploring the trade</h2>
+<p class="sub">Processing gain = AJ margin − antenna gain; bandwidth = processing gain × data rate.</p>
+<p>The interactive below uses Chapter 14’s simple relations. The processing gain needed is the AJ margin less any ground-antenna gain. The transmitted bandwidth is that gain (as a ratio) times the data rate. The largest data rate a link can offer at a given AJ margin is then the bandwidth ceiling divided by the processing gain. Within line of sight the antenna absorbs the first 30–40 dB. Beyond it, every decibel of AJ margin costs data rate.</p>
+
+<figure class="plate">
+<div class="ctl">
+<label>Required AJ margin <input type="range" id="c16-aj" min="0" max="60" step="1" value="40"> <output id="c16-aj-o">40 dB</output></label>
+<label>Required data rate <select id="c16-rate">
+<option value="1e5">100 kbps</option><option value="1e6">1 Mbps</option><option value="2e6">2 Mbps</option><option value="1e7" selected>10 Mbps</option>
+</select></label>
+<label>Ground-antenna gain (line of sight) <input type="range" id="c16-g" min="0" max="40" step="1" value="30"> <output id="c16-g-o">30 dB</output></label>
+<label>Transmitted-bandwidth ceiling <select id="c16-bw">
+<option value="3e9">3 GHz (15 GHz band)</option><option value="1e9" selected>1 GHz (microwave)</option><option value="1e8">100 MHz (UHF)</option><option value="1e7">10 MHz (low frequency, direct beyond line of sight)</option>
+</select></label>
+<div class="grp-b" role="group" aria-label="Presets">
+<button class="btn" type="button" data-t="ex">Example 14.3 (40 dB, 10 Mbps)</button>
+<button class="btn" type="button" data-t="lc">Low-cost jam-resistant</button>
+<button class="btn" type="button" data-t="hf">Direct low frequency</button>
+</div>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c16-trade" viewBox="0 0 680 320" role="img" aria-label="Largest data rate a link can carry against anti-jam margin, on a logarithmic scale from 1 kilobit to 10 gigabits per second, for a line-of-sight link with the chosen ground-antenna gain and for a beyond-line-of-sight link with no antenna gain, both limited by the chosen bandwidth ceiling. The required data rate and anti-jam margin are marked as a point."></svg></div>
+<p class="log" id="c16-trade-log" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Data rate against AJ margin in the two regimes. Within line of sight (accent) the curve stays flat until the AJ margin exceeds the antenna gain. Beyond it (support colour) it falls 10 times for every 10 dB. Example 14.3 fits easily within line of sight and needs an impossible 100 GHz beyond it. A 1 GHz ceiling at 30 dB beyond line of sight gives exactly the 1 Mbps the book expects of a low-cost jam-resistant link. The difficulty tier applies the book’s hierarchy with one assumption of mine: “moderate” AJ margin means up to about 30 dB and “high” means 40 dB or more.</figcaption>
+</figure>
+
+<h2 id="c16-pitfalls">The pitfall of putting it off</h2>
+<p class="sub">Design for the objective link from the start.</p>
+<p>A system designed around the high data rates and low latency of a cheap <b>interim</b> link with little AJ margin can reach a dead end when the link is later upgraded to high AJ capability, or moved onto a network with real latency.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c16-deadend" viewBox="0 0 680 270" role="img" aria-label="A system designed around a cheap interim link with high data rate, low latency and no anti-jam margin, when later upgraded to an anti-jam or high-latency objective link, faces three choices: major redesign of the system, training and mission profiles; a very expensive link with large airborne relays carrying tracking high-gain antennas; or accepting anti-jam margins inadequate for the threat. The better path designs from the start for the objective link's anti-jam margin, data rate and latency, sharing the burden across subsystems, and provides an emulator in the ground station so that a high and low mix of links can train operators the same way."></svg></div>
+<figcaption><b>Figure 5.</b> The dead end and the way around it. A system built for an interim link’s high rate and low latency faces three poor choices when the real link arrives. Designing for the objective link from the start, and emulating it on the simple link for training, avoids them.</figcaption>
+</figure>
+
+<p>The choices then narrow to three:</p>
+<ul>
+<li><b>Major redesign</b> of the UAV system, including major changes to training and mission profiles.</li>
+<li>A very expensive link using <b>large airborne relays</b> with tracking, high-gain antennas.</li>
+<li><b>AJ margins</b> inadequate for the electronic-warfare environment.</li>
+</ul>
+<p>Avoiding this means considering the <b>objective</b> link’s attributes in the original design. Decide what AJ margin will eventually be needed, what that implies for data rate, and what latency must be tolerated. Then design the system, including how it will be used, so the burden of acceptable mission performance is shared sensibly among subsystems, giving an affordable objective system that meets all essential requirements.</p>
+<p>If a <b>high/low mix</b> of links stays in service after the objective link arrives, the simple non-AJ link probably needs an interface that lets it <b>emulate</b> the objective link for training. Otherwise operators may need retraining whenever they switch, because rate reduction changes how they perform their tasks. Such an interface could probably sit entirely in the ground station, but designing it is harder than it looks.</p>
+
+<h2 id="c16-future">Where the leverage is</h2>
+<p class="sub">Onboard processing and understanding the operator.</p>
+<p>Technologically, the highest leverage for data links appears to lie in two areas. One is <b>better onboard processing</b> to reduce the data rate required. The other is <b>better understanding of operator task performance</b>, so that procedures make the best use of the data rate available. Above all, designers must understand the limits and options and choose system designs, mission profiles and operator procedures that achieve the mission within an affordable link.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Range, data rate, AJ margin and cost interact strongly, and latency acts like reduced data rate. At fixed range and cost, data rate and AJ margin trade inversely.</li>
+<li>Range is a step. Within line of sight, ground-antenna gain buys 30–40 dB cheaply. Beyond it, the trade is usually data rate directly against AJ margin, unless a large relay brings antenna gain back.</li>
+<li>Higher AJ margins need higher frequencies, which cost more. Data rate is the lever the designer and user control most.</li>
+<li>Difficulty climbs from easy (interference resistance, geometric AJ) to extremely difficult (high AJ at 10–12 Mbps beyond line of sight). MICNS sat at “very difficult”.</li>
+<li>A low-cost jam-resistant link should not be expected to exceed 1–2 Mbps beyond line of sight. A secure satellite network makes the top tier easy if delay is acceptable.</li>
+<li>One link for both regimes will cost more than two specialised links.</li>
+<li>Design for the objective link from the start. Interim links with high rate and no AJ lead to dead ends.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../launch-systems/">Chapter 17: Launch systems</a>, the start of Part VI: rails, catapults, rockets and runways, and the energy needed to get a UAV to flying speed.</p>
+<footer class="chapter-source">A standalone summary of Chapter 16 of <i>Introduction to UAV Systems</i> by Paul Gerin Fahlstrom, Thomas James Gleason and Mohammad H. Sadraey (Wiley, Aerospace Series, 5th edition, 2022), printed pages 357–361, written in new words with redrawn diagrams. Figure 3 follows the book’s Table 16.1. Figure 4 is interactive. It applies Chapter 14’s simple processing-gain relation and maps results onto the book’s hierarchy, using my own reading of “moderate” and “high” AJ margin as about 30 dB and 40 dB or more. The book gives no numbers for those words.</footer>

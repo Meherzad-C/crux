@@ -1,0 +1,128 @@
+<header class="reading-title">
+<p class="kick">Part VI · Launch and Recovery · Chapter 19 of 20</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 19</span>Launch and recovery tradeoffs</h1>
+<p class="lead">No launch or recovery method suits every UAV. This chapter sets the methods of the previous two side by side as subjective lists of advantages and disadvantages. It compares the running costs of rails and rockets, and it makes one point above all. Launch and recovery depend on each other and on the aircraft design, so they must be chosen together, and early.</p>
+<p class="meta">About 7 minutes to read · 4 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c19-launch-grid" viewBox="0 0 680 330" role="img" aria-label="A matrix of seven launch methods against eight qualities, marking where the book lists each quality as an advantage, a disadvantage or a partial case. Runway takeoff suits any size, has no hardware cost and no signature, but needs a runway and burdens the aircraft with landing gear. Truck launch avoids landing gear and needs only a graded road but suits only small UAVs. Pneumatic rails have low recurring cost and no signature but high up-front cost, slow pressurisation and poor bad-weather performance. Hydraulic-pneumatic rails add reliability at environmental extremes and short pressurisation. Rocket-assisted takeoff has a small footprint, low up-front cost and no pressurisation, but a heat, light and noise signature and high recurring cost. Vertical takeoff needs no extra equipment but makes the aircraft less efficient in cruise."></svg></div>
+<figcaption><b>Figure 1.</b> The book’s launch tables (19.1–19.7) as a matrix. A filled support-colour dot is an advantage the book lists, an accent ring a disadvantage, and a half dot a qualified case. Blank means the table is silent. Development cost is excluded, as in the book.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c19-launch">Launch methods compared</a>
+<a href="#c19-cost">Rails against rockets</a>
+<a href="#c19-recovery">Recovery methods compared</a>
+<a href="#c19-together">Choosing them together</a>
+</nav>
+
+<h2 id="c19-launch">Launch methods compared</h2>
+<p class="sub">Runways, trucks, rails, rockets and rotors.</p>
+<p>The book’s evaluation covers the basic types in current use: conventional takeoff from a runway, road or prepared area; truck launch; pneumatic rails in split-tube and air-motor forms; hydraulic-pneumatic rails; RATO; and vertical takeoff. It is subjective and leaves out development cost. In brief:</p>
+<div class="scroll"><table class="cmp">
+<thead><tr><th>Launch</th><th>Advantages</th><th>Disadvantages</th></tr></thead>
+<tbody>
+<tr><td>Wheels, runway</td><td>No launch hardware, so no effect on transportability or cost. Any size of UAV. No significant signature.</td><td>Needs a runway, road or other paved or smooth area. Landing gear adds weight and complexity.</td></tr>
+<tr><td>Truck launch</td><td>Uses roads or open ground too rough for a small UAV’s wheels. No landing gear needed on the UAV. No signature.</td><td>Only relatively small UAVs. Needs at least a graded road or flat, open ground.</td></tr>
+<tr><td>Pneumatic rail (split tube)</td><td>Fixed attitude until flying speed. Few parts. Low tare weight. Proven. Negligible consumables and recurring cost. No signature.</td><td>Small UAVs only. A costly added subsystem with high up-front cost and a large footprint. Degraded in bad weather. Slow to pressurise. Needs air conditioning. Folding-cylinder seals may fail.</td></tr>
+<tr><td>Pneumatic rail (air motor)</td><td>As for the split tube.</td><td>As for the split tube, except that low-temperature performance is unknown rather than a known sealing problem.</td></tr>
+<tr><td>Hydraulic-pneumatic rail</td><td>Fixed attitude. Proven reliability and performance at environmental extremes. Repeatable, accurate speed. Demonstrated to at least 1,000 lb and 85 knots. Quick to pressurise. Adapts to a wide range of weight, speed and g tolerance. Negligible recurring cost. No signature.</td><td>Relatively small UAVs only. A costly subsystem with high up-front cost and a large footprint.</td></tr>
+<tr><td>RATO</td><td>Small footprint. No significant environmental limits. Low up-front cost. No pressurisation. The UAV can be stored ready to go with its rocket fitted. Gives large UAVs short-field takeoff.</td><td>Zero-length launch only for relatively small UAVs. Heat, light and noise signature. Rockets need special handling. CG alignment is critical. Safety. High recurring cost.</td></tr>
+<tr><td>Vertical takeoff</td><td>Soft, accurate takeoff. No extra equipment.</td><td>A challenging control system. VTOL aircraft cruise less efficiently.</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="c19-cost">Rails against rockets</h2>
+<p class="sub">Pay up front for a launcher, or pay per launch for rockets.</p>
+<p>The book compares the operating cost of a typical rail launcher with a typical RATO system, leaving out personnel, trucks, development, special handling and storage for rockets, and incidentals such as fuel. A rail launcher costs a lot to buy and little to use. RATO costs little to set up but a rocket per launch. For a <b>few launches</b> RATO may be attractive, provided a suitable rocket exists without significant research and development cost. If <b>many launches</b> are expected, a rail wins. The book’s Figure 19.1 is a sketch without numbers. The interactive below draws the same two lines from figures you choose.</p>
+
+<figure class="plate">
+<div class="ctl">
+<label>Rail launcher purchase ($k) <input type="number" id="c19-rc" min="0" max="5000" step="10" value="400"></label>
+<label>Rail cost per launch ($) <input type="number" id="c19-rl" min="0" max="10000" step="10" value="50"></label>
+<label>RATO stand and kit ($k) <input type="number" id="c19-tc" min="0" max="1000" step="5" value="30"></label>
+<label>Rocket unit per launch ($k) <input type="number" id="c19-tl" min="0.1" max="100" step="0.1" value="4"></label>
+<div class="grp-b" role="group" aria-label="Presets">
+<button class="btn" type="button" data-c="base">Illustrative case</button>
+<button class="btn" type="button" data-c="cheap">Cheap rockets</button>
+<button class="btn" type="button" data-c="big">Costly launcher</button>
+</div>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c19-cost-fig" viewBox="0 0 680 290" role="img" aria-label="Total launch cost against number of launches for a rail launcher, high fixed cost and shallow slope, and for RATO, low fixed cost and steep slope, with the crossover marked."></svg></div>
+<p class="log" id="c19-cost-log" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Rail against RATO cost, after the book’s Figure 19.1. The book gives the shape but no figures, so the dollar values here are illustrative. Below the crossover RATO is cheaper, and above it the rail launcher pays for itself.</figcaption>
+</figure>
+
+<p>The UAV developer must weigh these options for the particular aircraft and missions. Above all, the launch system should be chosen <b>early</b> in design, so that launch problems are designed out, or at least sharply reduced, by integrating launch into every aspect of the system.</p>
+
+<h2 id="c19-recovery">Recovery methods compared</h2>
+<p class="sub">Soft or hard, hidden or visible, cheap or costly per recovery.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c19-rec-grid" viewBox="0 0 680 360" role="img" aria-label="A matrix of nine recovery methods against six qualities. Runway landing needs no extra equipment except for arrested landings and is gentle on sensors, but needs a prepared, visible site and landing control. Skid and belly landings need little site preparation and can be hidden but are hard. Vertical nets give zero-length recovery but are costly, hard and visible. Parachutes deploy easily but add volume and weight, land hard and imprecisely. Parafoils land softly and accurately but need some site preparation. Vertical landing is soft and accurate but the aircraft is expensive. Mid-air retrieval recovers the aircraft intact at high cost per sortie. Break-apart landing needs no equipment or site but is hard and needs reassembly. Suspended cables give zero-length recovery without a runway but need equipment, coordination and cost, and land hard."></svg></div>
+<figcaption><b>Figure 3.</b> The book’s recovery tables (19.8–19.16) as a matrix, marked the same way as Figure 1. No method is good everywhere. Gentle methods tend to be costly or need an expensive aircraft. Cheap ones tend to be hard on the aircraft or easy for an enemy to find.</figcaption>
+</figure>
+
+<div class="scroll"><table class="cmp">
+<thead><tr><th>Recovery</th><th>Advantages</th><th>Disadvantages</th></tr></thead>
+<tbody>
+<tr><td>Wheels, runway</td><td>No extra equipment except for arrested landings. Gentle on sensors.</td><td>Needs manual or automatic landing control and a prepared site that is hard to hide.</td></tr>
+<tr><td>Skid or belly</td><td>No extra equipment. Little or no site preparation. Sites easily hidden.</td><td>A hard landing is more likely.</td></tr>
+<tr><td>Vertical net</td><td>Zero-length.</td><td>A costly added subsystem. Fairly hard landing. Site visible to the enemy.</td></tr>
+<tr><td>Parachute</td><td>Easily deployed.</td><td>Adds volume and weight to the aircraft. Fairly hard landing. Exact landing spot hard to control.</td></tr>
+<tr><td>Parafoil</td><td>Soft landing. Accurate spot possible with a control system. Easily deployed.</td><td>Some site preparation needed.</td></tr>
+<tr><td>Vertical landing</td><td>Soft and accurate. No extra equipment.</td><td>Expensive aircraft that cruises less efficiently.</td></tr>
+<tr><td>Mid-air retrieval</td><td>Recovers the aircraft intact.</td><td>Needs significant manned-aircraft assets, a high cost per sortie, and extra communications and coordination.</td></tr>
+<tr><td>Break-apart</td><td>No extra equipment. No prepared site.</td><td>Fairly hard landing. Possible minor damage. Reassembly after every landing.</td></tr>
+<tr><td>Suspended cable</td><td>Zero-length. No runway.</td><td>Extra equipment, significant cost per recovery and extra coordination. Fairly hard landing with possible minor damage.</td></tr>
+</tbody>
+</table></div>
+<p>At sea there are special restrictions. The options are arrested landing on a carrier deck, vertical nets, parafoils and VTOL aircraft. Mid-air retrieval is possible if the ship, or another in the formation, carries manned aircraft. <b>Ditching</b> is also possible for ship-launched aircraft. It is cheap, but the aircraft or its payload will probably be damaged.</p>
+
+<h2 id="c19-together">Choosing them together</h2>
+<p class="sub">Launch and recovery are not independent of each other or of the aircraft.</p>
+<p>There are many effective, reliable ways to launch and recover UAVs, but most systems need both, and the two are <b>not independent</b>. Choose wheeled takeoff, and landing on the same wheels costs nothing extra. Choose a rail launch, and any wheeled landing gear will probably have to retract to clear the rail, adding weight and cost. The launch and recovery trade must be made together with all the other basic design trades for the whole UAS. Mission requirements and airframe design decide which methods suit a programme. Fixed-wing aircraft of <b>Predator</b> size really have only one option: conventional takeoff and landing, perhaps helped by RATO or a carrier catapult on takeoff and stopped by arresting gear sized for large aircraft.</p>
+
+<figure class="plate">
+<div class="ctl">
+<label>Launch <select id="c19-l">
+<option value="rw">Wheels, runway</option><option value="tr">Truck launch</option><option value="pn">Pneumatic rail</option><option value="hp">Hydraulic-pneumatic rail</option><option value="ra">RATO</option><option value="vt">Vertical takeoff</option>
+</select></label>
+<label>Recovery <select id="c19-r">
+<option value="rw">Wheels, runway (or arrested)</option><option value="sk">Skid or belly</option><option value="nt">Vertical net</option><option value="pc">Parachute</option><option value="pf">Parafoil</option><option value="vt">Vertical landing</option><option value="ma">Mid-air retrieval</option><option value="ba">Break-apart</option><option value="cb">Suspended cable</option>
+</select></label>
+<label>Operating from a ship <input type="checkbox" id="c19-sea"></label>
+<div class="grp-b" role="group" aria-label="Presets">
+<button class="btn" type="button" data-q="pred">Predator class</button>
+<button class="btn" type="button" data-q="pio">Pioneer at sea</button>
+<button class="btn" type="button" data-q="se">ScanEagle at sea</button>
+<button class="btn" type="button" data-q="sh">Shadow</button>
+<button class="btn" type="button" data-q="fs">Fire Scout</button>
+</div>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c19-pair" viewBox="0 0 680 250" role="img" aria-label="The chosen launch and recovery methods with their main advantages and disadvantages from the book's tables, and notes on how the pair interacts with each other, with the aircraft and with operation at sea."></svg></div>
+<p class="log" id="c19-pair-log" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> Pair a launch method with a recovery method. The notes apply the book’s tables and its coupling argument, for example retractable gear for a rail-launched aircraft that lands on wheels, and the limits from Chapters 17 and 18: no tractor propeller with nets, a wingtip hook for cables, break-apart only for aircraft of a few kilograms, and the restrictions at sea.</figcaption>
+</figure>
+
+<p>Above all, launch and recovery must be considered <b>from the very start</b> of a UAV programme. Otherwise the air-vehicle design, and even the whole mission, may have to be compromised later.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Runway takeoff needs no launch hardware and suits any size, but needs a runway and landing gear.</li>
+<li>Rails give a controlled launch with low recurring cost but high up-front cost and a large footprint. Hydraulic-pneumatic rails handle extremes and repeat well. Pneumatic rails struggle in cold and wet weather.</li>
+<li>RATO is cheap to set up, compact and always ready, but signature, handling, safety and per-launch cost count against it. Few launches favour RATO, many favour rails.</li>
+<li>Recovery trades gentleness and accuracy (runway, parafoil, VTOL, mid-air) against cost, equipment and concealment (belly, net, cable, break-apart).</li>
+<li>At sea: arrested landing, nets, parafoils, VTOL, mid-air retrieval with manned aircraft nearby, or ditching at the cost of damage.</li>
+<li>Launch and recovery are coupled. Wheels for takeoff land for free, but rail launch plus wheeled landing means retractable gear. Predator-size aircraft have only runways.</li>
+<li>Decide launch and recovery at the very beginning of a programme.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../rotary-wing-uavs-and-quadcopters/">Chapter 20: Rotary-wing UAVs and quadcopters</a>, the book’s final chapter: rotor and hybrid layouts, and how a quadcopter hovers, tilts and steers by rotor speed alone.</p>
+<footer class="chapter-source">A standalone summary of Chapter 19 of <i>Introduction to UAV Systems</i> by Paul Gerin Fahlstrom, Thomas James Gleason and Mohammad H. Sadraey (Wiley, Aerospace Series, 5th edition, 2022), printed pages 397–403, written in new words. In the printed Tables 19.1–19.16 the advantage and disadvantage columns run together. They are separated here by reading each entry. Figures 1 and 3 restate those tables. Figure 2 redraws the book’s unlabelled cost sketch with illustrative numbers of my own. Figure 4’s notes apply the book’s coupling argument and the constraints from Chapters 17 and 18.</footer>

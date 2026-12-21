@@ -1,0 +1,188 @@
+<header class="reading-title">
+<p class="kick">Part I · Introduction · Chapter 1 of 20</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 1</span>History and overview</h1>
+<p class="lead">An unmanned aerial vehicle is never just an aircraft. It is one element of an <b>unmanned aircraft system</b> (UAS): air vehicle, payload, data link, ground station, launch and recovery gear, and the people and trucks that support them. The history of UAVs is largely a history of learning that lesson, sometimes at great cost. The Aquila program of 1975–1987 is the book’s running cautionary tale: every subsystem met its specification, yet the system as a whole failed.</p>
+<p class="meta">About 20 minutes to read · 4 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Subsystem">
+<button class="btn" type="button" data-v="av" aria-pressed="true">Air vehicle</button>
+<button class="btn" type="button" data-v="payload" aria-pressed="false">Payload</button>
+<button class="btn" type="button" data-v="link" aria-pressed="false">Data link</button>
+<button class="btn" type="button" data-v="mpcs" aria-pressed="false">Ground station</button>
+<button class="btn" type="button" data-v="lr" aria-pressed="false">Launch and recovery</button>
+<button class="btn" type="button" data-v="gse" aria-pressed="false">Support equipment</button>
+</div></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-system" viewBox="0 0 680 320" role="img" aria-label="The elements of an unmanned aircraft system. The air vehicle carries its airframe, propulsion and flight controls, a payload and an air data terminal. A two-way data link connects the air data terminal to a ground data terminal, which is wired to the mission planning and control station. Launch and recovery equipment and ground support equipment complete the system."></svg></div>
+<p class="log" id="c1-system-log" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> A UAS is a system of systems. Pick a subsystem to see its job and how the Aquila system of the early 1980s implemented it. Highlighted boxes and links show the selected part. Notice how much of the system sits on the ground.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c1-early">Early history</a>
+<a href="#c1-vietnam">Vietnam to Aquila</a>
+<a href="#c1-gulf">Desert Storm to Iraq</a>
+<a href="#c1-long">Long endurance</a>
+<a href="#c1-names">What to call it</a>
+<a href="#c1-parts">The parts of a UAS</a>
+<a href="#c1-aquila">Aquila</a>
+<a href="#c1-hawk">Global Hawk</a>
+<a href="#c1-predator">The Predator family</a>
+<a href="#c1-ethics">Industry and ethics</a>
+</nav>
+
+<p>The book is organised around a single idea: a UAV only works if all of its parts work <em>together</em>. This first chapter gives three things. A short history shows how military needs drove the technology, with civilian uses following. A tour of the subsystems sets up the rest of the book. Three case studies (Aquila, Global Hawk and the Predator family) show what happens when the whole system is, and is not, engineered as a unit.</p>
+
+<h2 id="c1-early">Early history</h2>
+<p class="sub">Kites, aerial torpedoes and radio-controlled targets.</p>
+<p>As with many technologies, UAVs have been driven mostly by military needs. You could stretch the definition to include a thrown stone or a thirteenth-century Chinese rocket, but neither generated lift or had any control. If a UAV must produce aerodynamic lift and have at least some control, the <b>kite</b> is the first one.</p>
+<ul>
+<li><b>1883–1887.</b> Douglas Archibald, in England, hung an anemometer from a kite line to measure wind up to about 1,200 ft, then attached cameras to kites. That made one of the first reconnaissance UAVs. William Eddy took hundreds of kite photographs during the Spanish–American War, possibly the first combat use.</li>
+<li><b>World War I.</b> Charles Kettering built a biplane for the US Army Signal Corps, the Kettering Aerial Torpedo, better known as the “Bug.” It flew nearly 40 miles at 55 mph with 180 lb of explosive. Preset controls guided it, and over the target its wings detached so the fuselage fell as a bomb. Lawrence Sperry built a similar Sperry–Curtis Aerial Torpedo for the Navy in 1917. It flew, but not in the war.</li>
+<li><b>1924.</b> Archibald Montgomery Low, called the father of radio guidance, built the first data link and solved the interference caused by the engine. His first aircraft crashed, but on 3 September 1924 he made the first successful radio-controlled flight. Data links, as Part V shows, remain central.</li>
+<li><b>1933.</b> Britain flew three refurbished Fairey Queen biplanes by radio from a ship. Two crashed. The third flew so well that, used as a gunnery target, it could not be shot down.</li>
+<li><b>1937–1945.</b> Reginald Denny, Walter Righter and Kenneth Case developed the RP-1 to RP-4 and founded the Radioplane Company in 1939. It built thousands of target drones in World War II and later became part of Northrop. Germany’s V-1 and V-2 were lethal unmanned weapons, but reconnaissance UAVs had to wait for Vietnam.</li>
+</ul>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-timeline" viewBox="0 0 680 300" role="img" aria-label="Timeline of unmanned flight on a broken axis. From 1880 to 1960: kite cameras in 1887, the Kettering Bug in 1918, the first radio-controlled flight in 1924, Fairey Queen targets in 1933 and Radioplane target drones from 1939. From 1960 to 2022: Firefly reconnaissance drones from 1962, Vietnam operations to 1972, the Bekaa Valley in 1982, Aquila development from 1979 to 1987, Pioneer in 1985, Desert Storm in 1991, Predator over Bosnia in 1995, Global Hawk's first flight in 1998, Reaper deployed in 2007, Predator retired in 2018 and the Swift HALE solar UAV in 2020."></svg></div>
+<figcaption><b>Figure 2.</b> A century of unmanned flight on a broken time axis. The left segment covers 80 years and the right 62. Reconnaissance (support colour) dominates until about 2000. After that, armed and long-endurance systems (accent) take over.</figcaption>
+</figure>
+
+<h2 id="c1-vietnam">From Vietnam to Aquila</h2>
+<p class="sub">Reconnaissance drones prove themselves, fade, then return.</p>
+<p>Planning for the Cuban Missile Crisis produced reconnaissance UAVs that arrived too late to be used. One of the first contracts, Ryan’s 147A of 1962, stretched the Firebee target drone into the <b>Firefly</b>. In Vietnam, Teledyne Ryan’s AQM-34 Firebee family flew intelligence, decoy and leaflet missions. These jet-powered “deep penetrators” were usually launched from C-130 aircraft and recovered by parachute. Of 3,435 sorties, 2,873 (nearly 84%) were recovered. One vehicle, TOMCAT, flew 68 missions before it was lost. By 1972, success rates had reached 90%.</p>
+<p>Interest faded after Vietnam until 1982, when Israel used UAVs for reconnaissance, jamming and decoys to neutralise Syria’s air defences in the Bekaa Valley. The authors point out that the Israeli vehicles were not especially sophisticated. They were unreliable and could not fly at night, and their data links interfered with fighter radios. Surprise did much of the work. Still, they proved that UAVs could provide real-time combat service. US observers persuaded the Navy to buy the <b>RQ-2 Pioneer</b>, built by AAI and Israel Aircraft Industries.</p>
+<p>The US Army had started earlier. In 1971 the Defense Science Board recommended mini-RPVs for artillery spotting and laser designation. A 1974 Lockheed technology demonstration flew more than 300 hours with Army crews. In 1979 Lockheed received a 43-month full-scale engineering development contract for the system that became <b>Aquila</b>. It was never fielded, for reasons this chapter examines below. In 1984 the Army also ran Gray Wolf, which logged hundreds of hours of night operations in near-combat conditions before funding ran out.</p>
+<p>In 1985 the Navy and Marine Corps bought Pioneer. It had considerable growing pains but stayed in service. Congress then required a <b>joint project office</b> under the Navy, so the services would share designs and interoperate. Its master plan of missions and features reappears in Chapter 2. The Air Force was slow to embrace UAVs despite long experience with target drones. Through the 1990s it became the most active service and sought control of all US military UAVs.</p>
+
+<h2 id="c1-gulf">From Desert Storm to Iraq</h2>
+<p class="sub">From a promise of “what could have been” to a central role.</p>
+<p>Five UAV systems flew in the 1990–1991 Gulf War: the US Pioneer, Ex-Drone and Pointer, France’s MART, and the British CL-89 helicopter UAV. The book is blunt that their role was not decisive. According to a 1991 <i>Naval Proceedings</i> article, the Marines did not fire on a single UAV-acquired target during the ground offensive. What the war did produce was a realisation of what UAVs could become, and that secured their future.</p>
+<p>Over Bosnia, NATO used UAVs for surveillance and bomb-damage assessment after the 1995 air strikes. Night reconnaissance mattered most, because clandestine movements happened in darkness. The Predator, flying from Hungary, was the main platform.</p>
+<p>The Iraq war of 2003–2011 changed the status of UAVs from promising to essential for all four services. Developmental systems were rushed in. Global Hawk flew 15 missions and collected more than 4,800 images between 18 March and 23 April 2003. Pioneer, Shadow, Hunter and Pointer were used heavily. Marines flew hundreds of Pioneer missions at Fallujah in 2004 to find and mark targets at night, and the authors count them among the decisive weapons of that battle. The armed Predator and hand-launched minis such as Dragon Eye proved themselves in both Iraq and Afghanistan. Predators logged more than 500,000 flight hours on over 50,000 flights.</p>
+
+<h2 id="c1-long">Long range, long endurance</h2>
+<p class="sub">HALE aircraft and solar “pseudo-satellites.”</p>
+<p>After 11 September 2001, the wars in Afghanistan and Iraq and the later campaign against ISIS were long-range, long-endurance operations. Three aircraft dominated them: the <b>RQ-4 Global Hawk</b>, the <b>RQ-1 Predator</b> and the <b>MQ-9 Reaper</b>. In Operation Enduring Freedom, Global Hawk delivered more than 17,000 near-real-time images in over 60 combat missions and 1,200 combat hours. By 2015 the fleet had passed 140,000 flight hours.</p>
+<p>The newest frontier is the <b>high-altitude, long-endurance</b> (HALE) solar aircraft that acts as a cheap, temporary satellite:</p>
+<ul>
+<li><b>Swift HALE</b> (Swift Engineering with NASA, 2020): a 72 ft span and under 180 lb, carrying 10–15 lb payloads at 70,000 ft for 30 days or more.</li>
+<li><b>BAE Phasa-35</b>: a 115 ft span, up to 70,000 ft, intended to stay aloft for up to a year as a backup to damaged communication satellites.</li>
+<li><b>Airbus Zephyr</b>: an ultralight pseudo-satellite. In 2020 one broke up after meeting unstable air, which caused uncommanded rolls and a spiral descent. Very light structures (Chapter 7) are fragile in turbulence.</li>
+</ul>
+
+<h2 id="c1-names">What to call it</h2>
+<p class="sub">UAV, RPV, drone: the words mean slightly different things.</p>
+<p>The flying element goes by many names: unmanned aerial vehicle, <b>remotely piloted vehicle</b> (RPV), radio-controlled plane, model airplane, remotely piloted aircraft (RPA), and <b>drone</b>. Hobbyists say “RC plane”; the media say “drone.” <b>UAV</b> is the generic term. An RPV is steered from somewhere else, so every RPV is a UAV. But a UAV can fly autonomous or preprogrammed missions, so not every UAV is an RPV.</p>
+<p>The dictionary defines a drone as a pilotless aircraft controlled by radio. Professionals reserve the word for vehicles with little mission flexibility that fly dull, repetitive patterns, such as gunnery targets. The press uses it for everything anyway.</p>
+<p>A UAV does not necessarily have to be “flown” by someone with pilot skills. Military UAVs normally have an <b>autopilot</b> that holds attitude, altitude and ground track. “Manual” control usually means adjusting heading, altitude and speed with switches, a joystick, a mouse or a trackball, while the autopilot stabilises the aircraft. GPS, radio or inertial navigation lets the vehicle fly a preprogrammed route, which an operator may or may not be able to override. Chapter 9 develops these levels of control.</p>
+
+<h2 id="c1-parts">The parts of a UAS</h2>
+<p class="sub">At minimum: air vehicles, a control station, a payload and a data link.</p>
+<p>Figure 1 shows the generic system. Most systems also need launch and recovery equipment, vehicle carriers, and handling and maintenance gear.</p>
+<div class="trio">
+<div><b>Air vehicle (AV)</b>The airborne part: airframe, propulsion, flight controls and electrical power. It also carries the <b>air data terminal</b> (the airborne end of the data link) and the payload. It may be fixed-wing, rotary-wing, a ducted fan or even lighter than air. Part II covers its design.</div>
+<div><b>Mission planning and control station</b>The MPCS, or ground control station (GCS), is the operational centre. It plans missions, displays video and telemetry, and has positions for the air-vehicle operator, the payload operator and often a mission commander. It ranges from a backpack case with a ruggedised laptop to a room on another continent linked by satellite. Part III covers it.</div>
+<div><b>Payload</b>The reason the system exists, and sometimes its most expensive part. It is usually a day or night (image-intensified or thermal) video camera. It may add a laser designator, radar (moving-target indication or synthetic aperture), electronic warfare, weapons or a communications relay. Part IV covers payloads.</div>
+<div><b>Data link</b>Two-way: an <b>uplink</b> of a few kbps carries flight and payload commands. The <b>downlink</b> has a low-rate status channel and a high-rate channel of 1–10 Mbps for sensor data. It can also locate the aircraft by measuring azimuth and range from the ground antenna, and in combat it needs anti-jam protection. Part V covers it.</div>
+<div><b>Launch and recovery</b>Options run from runways to vertical take-off, pneumatic or rocket catapults, and hand launch. Recovery options include nets, arresting gear, parachutes and parafoils. Rotary wings avoid most of this gear, except on a pitching ship deck. Part VI covers it.</div>
+<div><b>Ground support equipment</b>Test and maintenance gear, spares, fuel, handling equipment and generators. A mobile system also needs trucks for all of this, plus spare aircraft, crews, shelters and supplies. It adds up quickly, even when four people can carry the aircraft itself.</div>
+</div>
+<p>Two details matter later. First, the payload is treated as a separate subsystem because it is often interchangeable between air vehicles. Second, the <b>ground data terminal</b> (antenna, transmitter and receiver) may stand next to the MPCS or be placed remotely, often on a hill, and connected by fibre-optic cable. Either way it needs line of sight to the aircraft unless satellites or relays are used.</p>
+
+<h2 id="c1-aquila">Aquila: a cautionary tale</h2>
+<p class="sub">Every subsystem met its requirements; the system did not.</p>
+<p>Aquila was perhaps the most ambitious attempt ever made to build a <em>complete</em> UAS. It was designed from scratch to need nothing beyond an open field for its catapult and net. Development took about a decade and cost nearly a billion dollars. It met most of its operational requirements by the end, yet it was never produced. The book returns to its lessons repeatedly, especially in Parts IV and V.</p>
+<h3>Requirements and schedule</h3>
+<p>Aquila had to find targets beyond the line of sight of friendly ground troops and report them in real time. On a single mission it had to locate targets, laser-designate them for <b>precision-guided munitions</b> (PGM), assess damage and conduct reconnaissance, by day or night. The 43-month development grew to 52 months when its advanced anti-jam data link, MICNS (Modular Integrated Communication and Navigation System), ran into trouble. The Army then cancelled the program. Congress restarted it around 1982 as a 70-month effort. In 1985 a review “Red Team” concluded that the system was immature, and that the integration of data link, control system and payload had not been engineered properly. After two more years of fixes, it still failed parts of operational testing.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-aquila-ops" viewBox="0 0 680 300" role="img" aria-label="Aquila's concept of operations. The central launch and recovery section, with a catapult, a truck-mounted net and maintenance, launches the air vehicle. The air vehicle flies forward and is handed off to the forward control section, whose ground control station is linked by 750 metres of fibre-optic cable to a remote ground terminal. The terminal tracks the air vehicle over the target area beyond the forward line of own troops, where it designates targets for guided munitions."></svg></div>
+<figcaption><b>Figure 3.</b> How an Aquila battery operated, redrawn from the book’s description. The central launch and recovery section stayed in the rear. The aircraft was handed off to a forward control section near the front line. The remote ground terminal tracked the aircraft and measured its range and bearing, so its mount had to be very stable.</figcaption>
+</figure>
+
+<h3>The system</h3>
+<ul>
+<li><b>Air vehicle.</b> A tailless flying wing of Kevlar-epoxy, about 2 m long with a 3.9 m span. It had a 26 hp two-stroke engine and a pusher propeller, weighed about 265 lb, and flew at 90–180 km/h up to about 12,000 ft. The skin was metallised so radar could not reach the boxy, reflective electronics inside (Chapter 11 explains why).</li>
+<li><b>Ground control station.</b> Consoles for the air-vehicle operator, payload operator and mission commander, powered by a 30 kW generator with a second as backup. It was linked by 750 m of fibre to the trailer-mounted <b>remote ground terminal</b> (RGT). The RGT’s tracking dish sent commands, received video and telemetry, and measured the aircraft’s range and azimuth for navigation.</li>
+<li><b>Launch and recovery.</b> A pneumatic-hydraulic catapult, sequenced by an initialiser that also aligned the inertial platform, and a net on a five-ton truck. The net’s fold-out arms carried the guidance that steered the aircraft into it automatically.</li>
+<li><b>Payload.</b> A day TV camera with a boresighted laser rangefinder and designator, with scene- and feature-tracking modes. Once locked on a target it rarely missed. An infrared night payload was in development.</li>
+<li><b>Support.</b> A handling truck with a crane, needed because the shipping box was lined with lead against nuclear radiation, not because the aircraft was heavy. There was also a maintenance shelter on another five-ton truck.</li>
+</ul>
+<p>The total was striking: a battery of <b>95 people, 25 five-ton trucks, 9 smaller trucks</b> and several trailers, needing several C-5 sorties to deploy, all to operate <b>13 aircraft</b>. Nuclear blast and radiation survivability added much of the weight of the shelters and the RGT mount.</p>
+<h3>Why it failed</h3>
+<p>By the time engineers found that much of the equipment could fit on light HMMWV vehicles, Aquila had a reputation it could not shake. It had been in development for over ten years, was expensive and manpower-hungry, and was seen as unreliable because of its complex data link, air-vehicle subsystems and net recovery. The most damaging failure was an <b>expectation</b>: it could not search large areas for small groups of vehicles, let alone people on foot. The causes were narrow sensor fields of view, limited resolution, a weak system-level search design, and a failure to see that image search needs specially trained operators. Chapters 10 and 15 return to each of these.</p>
+<div class="note"><b>The lesson.</b> The Army Red Team found a “pervasive lack of systems engineering.” Subsystems met their own specifications, but nobody had made sure they worked together: sensor field of view against data-link bandwidth, control-loop delay against operator tasks. The first two authors met on that Red Team, and the book grew out of their lessons.</div>
+<p>Cheaper systems followed from a “cottage industry” of suppliers. They looked like oversized model airplanes or undersized light aircraft, took off from runways, had no signature reduction and rarely carried designators. Their support often came from contractor staff deployed with them. Later requirements deliberately relaxed self-sufficiency. Small UAVs are hand-launched and crash-landed softly. Large ones use runways, GPS navigation and satellite links that move the ground station far away. Satellite relays, however, make Aquila’s core problems worse: limited sensor fields of view, downlink data-rate limits, and delays in the ground-to-air control loop.</p>
+
+<h2 id="c1-hawk">Global Hawk</h2>
+<p class="sub">A HALE reconnaissance system to replace the U-2.</p>
+<p>Global Hawk grew out of Desert Storm requirements as a complement or replacement for the aging U-2. It is an intelligence, surveillance and reconnaissance (<b>ISR</b>) system. It first flew at Edwards Air Force Base on 28 February 1998. In April 2001 it became the first UAV to cross the Pacific, flying autonomously from the US to Australia, take-off and landing included. Flight test took 21 sorties and 158 hours over 16 months with two aircraft. It entered service in 2001 and series production in 2003. Crews in California monitor 24-hour missions at lower cost than a U-2.</p>
+<p>A single Rolls-Royce AE 3007H turbofan sits atop the rear fuselage, exhausting between the tails of a <b>V-tail</b> that also reduces radar and infrared signatures. The wing and tail are graphite composite. The fuselage is aluminium, with pressurised payload and avionics bays. Navigation combines inertial navigation with GPS (INS/GPS), and the aircraft flies programmed waypoints. The ground segment is split in two. A <b>Launch and Recovery Element</b> at the base handles take-off, landing and health checks, and a <b>Mission Control Element</b> runs everything in between. The RQ-4B carries 50% more payload than the RQ-4A, with a longer span and fuselage and 150% more electrical power. Because it is heavier, it has slightly less range and endurance despite carrying more fuel.</p>
+<div class="scroll"><table class="cmp">
+<caption>Two long-endurance systems compared (book’s Tables 1.1 and 1.2)</caption>
+<thead><tr><th>Parameter</th><th>RQ-4B Global Hawk</th><th>MQ-9 Reaper</th></tr></thead>
+<tbody>
+<tr><td>Wingspan</td><td>39.9 m</td><td>65 ft 7 in (20.0 m)</td></tr>
+<tr><td>Length</td><td>14.5 m</td><td>36 ft 1 in (11.0 m)</td></tr>
+<tr><td>Maximum take-off</td><td>14,628 kg</td><td>10,494 lb (4,760 kg)</td></tr>
+<tr><td>Payload, external / internal</td><td>3,000 lb / 750 lb</td><td>3,000 lb / 800 lb</td></tr>
+<tr><td>Engine</td><td>Turbofan, 34 kN thrust</td><td>Turboprop, 900 hp</td></tr>
+<tr><td>Maximum speed</td><td>340 knots</td><td>260 knots</td></tr>
+<tr><td>Range</td><td>22,779 km</td><td>1,200 mi</td></tr>
+<tr><td>Endurance</td><td>32+ hours</td><td>14 hours, fully loaded</td></tr>
+<tr><td>Service ceiling</td><td>60,000 ft</td><td>50,000 ft</td></tr>
+</tbody></table></div>
+<p>Its sensors are an electro-optical/infrared camera and synthetic aperture radar in a belly sensor suite. The RQ-4B upgrades extended both ranges by about 50%. Communications use Ku-band satellite links, X-band line-of-sight links, and UHF for both. NASA’s Global Hawks split control into a line-of-sight region (UHF/VHF) and a beyond-line-of-sight region using two Iridium links, with Inmarsat as backup. Separate Iridium channels carry payload traffic, giving global coverage including the poles.</p>
+<h3>Setbacks</h3>
+<p>The losses are as instructive as the successes, and most were system-level failures:</p>
+<ul>
+<li><b>March 1999:</b> shortly after take-off, the aircraft flipped over, shut down its engine and executed its termination command. The cause was poor frequency coordination between the Nellis and Edwards test ranges.</li>
+<li><b>December 1999:</b> after a normal landing, a mismatch between the mission-planning software and the aircraft commanded a taxi speed of 155 knots. The nose gear collapsed, and the EO/IR sensors suffered $5.3 million in damage.</li>
+<li><b>December 2001:</b> during a descent from 54,000 ft, spoilers raised to 45° caused turbulence-induced flutter. A V-tail spar delaminated, a ruddervator control rod failed, and the aircraft spun in.</li>
+<li><b>July 2002:</b> a fuel nozzle stuck in the high-flow position destroyed the engine. The aircraft glided for about half an hour but crashed during the attempted emergency landing.</li>
+<li><b>June 2019:</b> Iran shot one down with a surface-to-air missile over the Strait of Hormuz. Iran and the US disputed whether it was in Iranian or international airspace.</li>
+</ul>
+
+<h2 id="c1-predator">The Predator family</h2>
+<p class="sub">From a garage-scale prototype to the armed MQ-9 Reaper.</p>
+<p>The Predator began with Abraham Karem, one of the founders of UAV technology. His Albatross (1983, for DARPA) led to Amber (1988) and then GNAT 750. General Atomics bought his company. The CIA flew GNAT 750s over Bosnia in 1993–94. The Department of Defense asked for a larger version for medium-altitude reconnaissance, the <b>RQ-1 Predator</b>, operational over Bosnia by 1995 with a live satellite link. Late in the 1990s it gained a laser designator to guide other aircraft’s weapons. It was tested in Kosovo in 1999 and armed with Hellfire missiles after 2000. Following 11 September 2001 the armed Predator flew 164 missions over Afghanistan by January 2003. A 2002 attempt at air-to-air combat with Stinger missiles against an Iraqi MiG-25 ended with the Predator shot down. US production ended in 2011 after 268 aircraft, and the type retired in 2018.</p>
+<p>About ten years of operations exposed the need for more speed, altitude and payload. The <b>MQ-9 Reaper</b> (Predator B) kept the basic configuration, except for a V-tail in place of an inverted V. It also replaced the piston engine with a much more powerful turboprop. It deployed to Afghanistan in 2007 and flew in Iraq from 2008. The Army developed its own derivative, the MQ-1C Gray Eagle, operational in 2012. Reaper has ailerons for roll and <b>ruddervators</b> (combined rudder–elevator surfaces) for pitch and yaw. It has a fixed tricycle undercarriage and a high-aspect-ratio wing. It has UHF/VHF relays, a C-band line-of-sight link of about 150 nautical miles, and UHF and Ku-band satellite links. Sensors include synthetic aperture radar, EO video and forward-looking infrared, with up to four Hellfire missiles, two GBU-12 laser-guided bombs or a 500 lb JDAM. Its ground station fits in a 30 ft trailer with pilot, payload, exploitation and radar consoles. The authors note two persistent weaknesses: it cannot survive in contested airspace with effective air defences, and its data links and GPS can be jammed.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-scale" viewBox="0 0 680 290" role="img" aria-label="Bar charts comparing Aquila, MQ-9 Reaper and RQ-4B Global Hawk. Wingspan: 3.9, 20.0 and 39.9 metres. Maximum take-off mass on a logarithmic scale: about 120, 4,760 and 14,628 kilograms. Ceiling: about 12,000, 50,000 and 60,000 feet."></svg></div>
+<figcaption><b>Figure 4.</b> The scale of three systems from this chapter. Mass uses a logarithmic axis: Global Hawk weighs over a hundred times as much as Aquila. Small tactical aircraft and large strategic aircraft face very different design problems, which is why Chapter 2 classifies them.</figcaption>
+</figure>
+
+<h2 id="c1-ethics">Industry and ethics</h2>
+<p class="sub">A global market, and questions that regulation has not settled.</p>
+<p>By January 2019, at least 60 countries were using or developing more than 1,300 UAV types, and the market was forecast to reach $21.8 billion by 2027. Major makers include Northrop Grumman, General Atomics, AeroVironment, Lockheed Martin, Boeing, Textron and Raytheon in the US. Elsewhere there are Elbit and IAI in Israel, BAE Systems in the UK, Saab in Sweden, Parrot in France, Microdrones in Germany, and DJI, EHang and Yuneec in China. DJI held about 70% of the consumer market in 2020. Several European nations are jointly developing combat UAVs such as nEUROn and a MALE aircraft.</p>
+<p>The authors single out two ethical issues: <b>invasion of privacy</b> and <b>lethal use</b>, including civilian deaths such as those caused by US strikes in Pakistan between 2004 and 2010. An operator who feels no accountability may intrude on privacy or endanger lives. The US Government Accountability Office lists four airspace concerns:</p>
+<ol>
+<li>UAVs cannot reliably detect and avoid other aircraft.</li>
+<li>Operational standards are lacking.</li>
+<li>Command and control links are vulnerable.</li>
+<li>Regulations for integrating UAVs into national airspace are incomplete.</li>
+</ol>
+<p>Reports describe Predators and Reapers crashing near civilian airports abroad, from pilot error, mechanical failure, software bugs and poor coordination with air traffic control. The authors recommend teaching ethics throughout UAV engineering curricula and following the AIAA code of ethics. They note that the FAA’s 2021 rules require <b>Remote ID</b> and allow small drones to fly over people and at night under conditions, a step toward integration.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>A UAV is one part of a UAS: air vehicle, payload, data link, control station, launch and recovery, and ground support. Most of the system is on the ground.</li>
+<li>Military needs drove the technology: kites and aerial torpedoes, then target drones, Vietnam reconnaissance, Bekaa Valley, Desert Storm, and decisive roles in Iraq and Afghanistan.</li>
+<li>Every RPV is a UAV, but not every UAV is an RPV. Autopilots mean most military UAVs are supervised rather than flown.</li>
+<li>Aquila met its subsystem specifications but failed as a system: 95 people and 34 trucks for 13 aircraft, plus unrealistic expectations of area search.</li>
+<li>Field of view, resolution, downlink data rate and control-loop delay, Aquila’s core problems, still apply, and satellite links can make them worse.</li>
+<li>Global Hawk (HALE ISR) and the Predator–Reaper family (MALE ISR and strike) show mature systems. Their losses came largely from integration failures.</li>
+<li>Privacy, lethal use and safe airspace integration remain open problems.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../classes-and-missions-of-uavs/">Chapter 2: Classes and missions of UAVs</a>: how UAVs are grouped by size, range, endurance and mission, with examples from 1-gram micro-UAVs to 15-tonne HALE aircraft.</p>
+<footer class="chapter-source">A standalone summary of Chapter 1 of <i>Introduction to UAV Systems</i> by Paul Gerin Fahlstrom, Thomas James Gleason and Mohammad H. Sadraey (Wiley, Aerospace Series, 5th edition, 2022), printed pages 3–26, written in new words with redrawn diagrams. Figure 1 is interactive. Figures 1 and 3 are simplified schematics, and the Aquila mass in Figure 4 is converted from the book’s 265 lb.</footer>

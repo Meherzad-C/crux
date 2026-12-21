@@ -1,0 +1,142 @@
+<header class="reading-title">
+<p class="kick">Part VI · Launch and Recovery · Chapter 18 of 20</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 18</span>Recovery systems</h1>
+<p class="lead">Recovery brings a flying UAV back to a stop on the ground, and it is often harder than launch. Large UAVs land on runways like any aircraft. Small ones are caught in nets, snagged on hanging cables, lowered by parachute or parafoil, plucked from the air by helicopters, slid in on skids, or simply allowed to break apart on landing. At sea all of this happens on a deck that pitches, rolls and heaves, in the turbulent wake of the ship. This chapter surveys the methods, the hardware that absorbs the energy, and what makes recovery at sea so demanding.</p>
+<p class="meta">About 16 minutes to read · 7 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c18-map" viewBox="0 0 680 290" role="img" aria-label="Nine recovery techniques in three groups. On the surface: conventional runway landing, skid and belly landing, and break-apart landing. Captured: vertical nets, suspended cables and mid-air retrieval. Lowered: parachutes and parafoils, and vertical landing. Shipboard recovery adds ship motion and air wake to any of them."></svg></div>
+<figcaption><b>Figure 1.</b> The nine recovery techniques the book lists, grouped by how the energy is removed. On the surface it goes into brakes, skids or breakaway joints. In capture (accent) it goes into nets, cables and winches. When lowered, a canopy or rotors bleed it off in the air. Shipboard recovery is not a separate method but a harsher setting for all of them.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c18-conv">Conventional landing and arresting gear</a>
+<a href="#c18-net">Vertical nets</a>
+<a href="#c18-chute">Parachutes and parafoils</a>
+<a href="#c18-vtol">Vertical landing at sea</a>
+<a href="#c18-mars">Mid-air retrieval</a>
+<a href="#c18-ship">Shipboard recovery</a>
+<a href="#c18-small">Break-apart, belly and skid landings</a>
+<a href="#c18-cable">Suspended cables</a>
+</nav>
+
+<h2 id="c18-conv">Conventional landing and arresting gear</h2>
+<p class="sub">Wheels, a flare and brakes, or a hook and a pendant.</p>
+<p><b>Recovery</b> takes the UAV from flying to not flying, so the job of a recovery system is to bring a flying UAV to rest on the ground. The simplest way is to land as a manned aircraft does, on a road, runway, smooth field or carrier deck. For medium-to-large UAVs there is little alternative, since nets and parachutes become impractical. Many small-to-medium UAVs also land on wheels because it is often cheapest. Predator, Reaper and Global Hawk all land on their landing gear. Where <b>zero-length</b> recovery is required, small UAVs have many options. The book lists nine: conventional landing, vertical nets, mid-air retrieval, parachutes, vertical landing, shipboard recovery, break-apart landing, skid and belly landing, and suspended cables. Other schemes exist for particular aircraft and missions.</p>
+<p>For all but the smallest aircraft, a runway landing needs landing gear and a control system able to <b>flare</b>. Experience shows that directional control on the rollout is extremely important, and so are brakes. A common adaptation borrows from carriers. A <b>tail hook</b> catches a <b>deck pendant</b> (the cross-runway cable keeps its naval name even on land) connected to <b>arresting gear</b>, which minimises the need for rollout steering and onboard brakes. Two kinds of energy absorber are used, and they behave very differently:</p>
+<div class="trio">
+<div><b>Friction brake</b>A drum wound with cable or tape attached to the pendant. Its retarding force is preset and fixed, so the <b>run-out</b> (stopping distance) varies with the UAV’s weight and landing speed.</div>
+<div><b>Rotary hydraulic brake</b>A simple water turbine whose rotor turns a drum of nylon tape. It is a <b>constant run-out</b> device: the UAV stops at about the same point whatever its weight and speed, within about 10–20% of a design point.</div>
+<div><b>Net on the absorbers</b>Instead of a pendant, a net attached to the absorbers’ purchase lines envelops the UAV and spreads the load over the airframe. Very small UAVs may just be flown into the ground at a shallow angle and skid to a stop.</div>
+</div>
+
+<figure class="plate">
+<div class="ctl">
+<label>UAV mass (% of design) <input type="range" id="c18-m" min="60" max="140" step="5" value="100"> <output id="c18-m-o">100%</output></label>
+<label>Landing speed (% of design) <input type="range" id="c18-v" min="70" max="130" step="5" value="100"> <output id="c18-v-o">100%</output></label>
+<div class="grp-b" role="group" aria-label="Presets">
+<button class="btn" type="button" data-a="d">Design point</button>
+<button class="btn" type="button" data-a="h">20% heavier</button>
+<button class="btn" type="button" data-a="f">10% faster</button>
+<button class="btn" type="button" data-a="l">Light and slow</button>
+<button class="btn" type="button" data-a="x">Heavy and fast</button>
+</div>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c18-arrest" viewBox="0 0 680 300" role="img" aria-label="Run-out and deceleration for a friction brake and a rotary hydraulic brake as the UAV's mass and landing speed depart from a design point of 450 kilograms at 30 metres per second stopping in 23 metres at 2 g. The friction brake keeps 2 g and its run-out grows with mass and with speed squared. The hydraulic brake keeps the run-out at 23 metres and its deceleration changes instead, which is accepted within about 10 to 20 percent of the design point."></svg></div>
+<div class="stats"><div><b id="c18-ke">–</b>energy to absorb</div><div><b id="c18-fr">–</b>friction brake run-out</div><div><b id="c18-hy">–</b>hydraulic brake deceleration</div></div>
+<p class="log" id="c18-arrest-log" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Two arresting brakes compared, using Chapter 17’s KE = <i>FS</i>. The design point is illustrative: 450 kg at 30 m/s, stopped in 23 m at 2 g. The friction brake’s fixed force means run-out grows with mass and with the square of speed. The idealised hydraulic brake holds the run-out, so the deceleration changes instead. The book quotes no figures for this comparison.</figcaption>
+</figure>
+
+<h2 id="c18-net">Vertical nets</h2>
+<p class="sub">Big enough to hit, light enough for the wind, strong enough to hold.</p>
+<p>The <b>vertical net</b> grew out of runway arresting systems. A net hangs between at least two poles. Its edges attach to purchase lines running to energy absorbers, and a structure or lines hold it off the ground so the UAV ends up suspended in it at the end of the run-out. Nets generally rule out <b>tractor propellers</b>. A front propeller would damage the net or be damaged by it, or the loads would travel through the shaft into the engine bearings. Depending on the layout, even a pusher may need a shroud.</p>
+<p>The three-pole net used for <b>Pioneer</b> (452 kg, 5.14 m span) aboard the battleship <i>Iowa</i>, and for Lockheed’s <b>Altair</b>, predates most others. Teledyne Ryan’s STARS RPV used a three-pole net in the mid-1970s, with a “purse-string” reeving that formed a pocket around the aircraft as it ran out. Some versions use a bungee to snap the bottom edge up and trap the aircraft. Early Israeli RPVs used four poles.</p>
+<p>The <b>net itself</b> is the key. It must be strong and flexible enough to absorb the energy without damage. It must keep the UAV suspended, without bouncing out or dropping, and distribute the retarding force over the airframe. Early systems used cargo nets, and one small UAV used a tennis net. On <i>Iowa</i>, a multi-element net from full-scale aircraft work proved too heavy and was blown about by the wind over the deck. The final design put a small conventional net, 15 × 25 ft, at the aiming point, with triangular members to the corners of the large net, giving low drag and a target big enough for manual recovery.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c18-nets" viewBox="0 0 680 300" role="img" aria-label="Two recovery nets drawn to the same scale. Aquila and Altair, with accurate automatic final-approach guidance holding the aircraft within about a foot of centre, used a net about 15 feet high by 26 feet wide. Pioneer aboard Iowa, flown in manually by radio control, needed a net about 25 feet high by 47 feet wide, with a 15 by 25 foot conventional net at the aiming point and triangular members to the corners. Pioneer's 5.14 metre, 17 foot, wingspan is drawn for comparison."></svg></div>
+<figcaption><b>Figure 3.</b> Net size follows guidance accuracy, drawn to scale. Automatic final-approach guidance put Aquila and Altair within about a foot of centre, so a net about 15 × 26 ft was enough. Pioneer was flown in manually and has a bigger span, so <i>Iowa</i> needed about 25 × 47 ft. Its 15 × 25 ft centre net (accent) is the aiming point.</figcaption>
+</figure>
+
+<p>How accurately the UAV can be flown into the net matters enormously. Aquila and Altair used very accurate <b>automatic final-approach guidance</b>, normally arriving within about a foot of centre, so their net was only about 15 ft high by 26 ft wide. The net on <i>Iowa</i> was about 25 × 47 ft, because Pioneer has a larger span and was guided in manually by a human operator using radio control.</p>
+
+<h2 id="c18-chute">Parachutes and parafoils</h2>
+<p class="sub">Simple and long-proven, but at the mercy of the wind unless they can glide.</p>
+<p>Parachutes have a long history with target drones and other UAVs. The aircraft must have the weight and volume to carry the packed canopy, and a low descent rate is the usual aim, to limit damage on hitting ground or water. Some aircraft add <b>inflatable impact bags</b> (Teledyne Ryan’s Model 124) or <b>crushable structure</b> (BAE Systems’ Phoenix turns upside down and lands on a crushable top). The <b>cross parachute</b> has been particularly successful. It packs fairly small, is very stable in descent and has low opening forces.</p>
+<p>A standard parachute cannot be steered once it opens. The descent is at the mercy of the wind, so in strong surface winds a <b>ground release</b> is essential to stop the aircraft being dragged along. Deployment is often programmed at very low height to reduce drift. Landing in water, especially salt water, requires the internal systems to be sealed against immersion or decontamination facilities to be ready afterwards.</p>
+<p><b>Gliding parachutes</b> overcome many of these problems. The ram-air <b>parafoil</b> can be steered by pulling the risers differentially and trades forward speed for a low sink rate. Near-pinpoint landings have been shown under manual control or with a homing beacon and onboard sensor and control. A parafoil flies at nearly constant speed, so engine thrust makes the UAV climb, hold level or, with less thrust, descend, and directional control under power is generally excellent. At sea, a parafoil-borne UAV can drop a line to the deck to be <b>hauled down</b> by a winch. The winch must control the tension so ship motion does not overstress the canopy or line, and the landed aircraft must be secured, particularly in sea states up to 4.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c18-chute-fig" viewBox="0 0 680 290" role="img" aria-label="Left: a standard round or cross parachute descends almost vertically but drifts downwind; it needs a ground release so the aircraft is not dragged, and low deployment reduces drift. Right: a parafoil glides forward, can be steered, and with engine thrust can hold level flight; over a ship the UAV lowers a line that a tension-controlled winch hauls down to the deck."></svg></div>
+<figcaption><b>Figure 4.</b> A standard canopy drifts with the wind. Deploying low shortens the drift, and a ground release stops the aircraft being dragged. A parafoil (accent) glides and can be steered, and with power it can even hold level flight. At sea it can drop a line to a tension-controlled winch.</figcaption>
+</figure>
+
+<h2 id="c18-vtol">Vertical landing at sea</h2>
+<p class="sub">Low relative speed, but a moving deck.</p>
+<p>Many VTOL UAVs have been fielded, from pure helicopters and multicopters to vectored-thrust and tilt-wing aircraft. Helicopters such as Fire Scout (MQ-8B and MQ-8C) and Yamaha’s RMAX, and multicopters such as the DJI Phantom 4, land with rotor thrust balancing their weight, under a remote pilot or a preprogrammed autopilot. All share one great advantage: <b>low speed relative to the deck</b>, and so little energy to absorb. At sea they still need final-approach guidance, an airframe suited to shipboard life, and capture equipment that secures them on deck without hampering other ship operations.</p>
+<p>The book sketches two generic shipboard schemes. In both, a launch and recovery platform runs on a <b>track</b> into the hangar, so it never slides about on a heaving deck. Sidings could store several aircraft.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c18-vtol-fig" viewBox="0 0 680 290" role="img" aria-label="Two ways to land a VTOL UAV on a ship. With a tether, the hovering aircraft drops a line and hook that catches a snag line; the snag line is reeled in to connect the tether to a winch, which pulls the aircraft down while the aircraft keeps the line taut; clamps then lock it to the platform. Without a tether, sensors on the deck measure the aircraft's position relative to the platform and close a tight loop with its autopilot for a precision landing. In both, the platform runs on a track into the hangar, and hook-shaped clamps slide over the landing skids to secure the aircraft."></svg></div>
+<figcaption><b>Figure 5.</b> Tethered and tetherless VTOL recovery. A tether lets a winch pull the hovering aircraft down onto the platform. Deck sensors (accent) let the autopilot land precisely on a platform moving in three dimensions. Either way, clamps slide over the skids and the platform runs on a track into the hangar.</figcaption>
+</figure>
+
+<p>In the <b>tethered</b> scheme, the UAV lowers a tether and hook that catches a snag line. Blocks and lines reel the snag line in and connect the tether to a winch, much as in parafoil haul-down. The winch pulls the aircraft down while the aircraft keeps the line taut. On contact, automatic devices lock it down and the engine stops. In the <b>tetherless</b> scheme, sensors on the deck measure the aircraft’s position relative to the platform precisely. That information closes a tight loop with the autopilot, allowing a precision landing on a platform moving in three dimensions. A simple securing method uses hook-shaped clamps on tracks either side of the platform’s centre that slide in over the skids and clamp down.</p>
+
+<h2 id="c18-mars">Mid-air retrieval</h2>
+<p class="sub">Catch the parachute with a helicopter, then fly the UAV home as cargo.</p>
+<p>A <b>mid-air recovery system (MARS)</b> lets the catch happen away from the ship. The UAV is then flown to the deck as an underslung load, like any helicopter cargo. Shipboard helicopters could carry a kit consisting of an energy-absorbing winch and a pod with poles to snag a parachute-borne UAV. A <b>parafoil</b> would help. With thrust still on after deployment, the UAV continues in slow powered flight and descends more gently, so the pilot need not judge a canopy’s sink rate and has more time. For heavy UAVs, around 2,500 lb, the main parachute is jettisoned after engagement.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c18-mars-fig" viewBox="0 0 680 260" role="img" aria-label="The mid-air retrieval sequence in four steps: the UAV deploys its parachute; a helicopter flies over the canopy and snags it with hooks on poles; an energy-absorbing winch takes up the shock and reels the UAV in, with the main parachute jettisoned for heavy UAVs; the helicopter carries the UAV to the ship as an underslung load."></svg></div>
+<figcaption><b>Figure 6.</b> Mid-air retrieval in four steps. It needs no final-approach guidance, but it does need a dedicated, specially configured aircraft and a well-trained crew, and normally daylight and good visibility.</figcaption>
+</figure>
+
+<p>The US Air Force has a wealth of experience here, with many thousands of target drones, cruise missiles and others recovered. The Vietnam-era reconnaissance-drone programme recorded over 96% mission success. MARS needs no final-approach guidance. It does need much aircrew training and a dedicated, specially configured aircraft. Recoveries are normally made in daylight and good visibility, though some experimental night recoveries lit the canopy from below. In 2020 the US Army, for the first time, caught Area-I <b>Altius</b> UAVs in mid-air with a <b>quadcopter</b>. They had been launched from a truck-mounted rail, from UH-60 and MH-60 helicopters, and from an MQ-1C Gray Eagle. Previously Altius had been recovered by belly landing.</p>
+
+<h2 id="c18-ship">Shipboard recovery</h2>
+<p class="sub">Safety first, then reliability, then a ship that need not change course.</p>
+<p><b>Safety</b> comes first at sea. Neither the UAV nor its recovery may endanger the ship or crew, and that covers the recovery itself, the installed equipment, handling, stowage and everything else. Next come <b>reliability</b>, since space for spares is scarce, and <b>mission effectiveness</b>. Mission effectiveness means a system that few people can erect and operate, that does minimal damage to the UAV, and that does not make the ship depart significantly from its normal operations.</p>
+<p>At sea the UAV must cope with ship motion in a harsh environment. How sea state translates into motion is complex and varies by class. A battleship’s pitch and roll may be imperceptible in a sea that throws a frigate about. A benchmark is <b>MIL-R-8511A</b>, the specification for the recovery-assist, securing and traversing system of the LAMPS Mk III helicopter. It requires full function from −38 °C to +65 °C, at 95% humidity with condensation as both water and frost, and under the ship motions below.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c18-motion" viewBox="0 0 680 270" role="img" aria-label="Ship-motion conditions from the MIL-R-8511A specification as bars in degrees: permanent trim up to 5 degrees by bow or stern, permanent list up to 15 degrees, pitching up to 10 degrees up or down, and rolling up to 45 degrees either side, with full performance required only up to 30 degrees of roll and no lasting loss of capability after rolls up to 45 degrees. A second panel shows the air wake, or burble, behind a ship's superstructure, which an approaching UAV must fly through or avoid."></svg></div>
+<figcaption><b>Figure 7.</b> The ship-motion envelope in the LAMPS Mk III recovery specification, a benchmark for UAV recovery at sea. Full performance is required to 30° of roll (accent), and the equipment must survive 45° without lasting loss. Behind the superstructure the air wake, or burble, disturbs the final approach.</figcaption>
+</figure>
+
+<p>Ship motion is compounded by the <b>air wake</b>, or burble, shed aft by the superstructure. On some ships it seriously affects UAV control on the approach. Data gathered for helicopter safety should be used to give UAVs enough control authority to fly through it, or approaches that avoid it.</p>
+<p>When the Navy retired its battleships after the 1991 Gulf War, it lost shipboard Pioneer and its <b>Ship Pioneer Arresting System (SPARS)</b> net. To keep the capability, SPARS was modified for smaller amphibious ships. In <b>SPARS III</b>, the aft net poles stood along the gunwales of the aft flight deck and the single forward pole slightly off centre on the superstructure. The geometry matched the battleship installation, but with the poles further apart. It took up the entire flight deck, ruling out helicopter operations, and after early rigging problems it worked well. The <b>Common Automatic Recovery System (CARS)</b> then brought extremely accurate final-approach guidance, allowing smaller nets and smaller net systems. That matters because a large net’s drag on the UAV can affect how it wraps around and holds the aircraft. A proposed four-pole arrangement with simpler raising and lowering would free the deck for helicopters between UAV recoveries. A barrier net below the main net guards against undershoots. Vertical nets with CARS or similar automation can serve almost any fixed-wing UAV without a tractor propeller. Finally, ship captains are reluctant to have anything resembling a missile aimed at their ship, so the method must have a demonstrated record of recovering the UAV without harming the ship.</p>
+
+<h2 id="c18-small">Break-apart, belly and skid landings</h2>
+<p class="sub">No landing gear at all, by design.</p>
+<p>Very small UAVs, up to a few kilograms, can land with no gear or equipment by <b>breaking apart</b> at built-in break points. They must glide in very shallow and slow, with a stiff, tough structure so the impact does not disturb the autopilot, radio or camera. The aircraft is designed as a kit, with impact-absorbing material on the underside of the fuselage. It should descend into the wind and guide itself all the way to the ground. Part of the shock goes into the fuselage underside and the rest breaks the joints. For a −2 g impact, for example, the airframe (mainly the lower skin) absorbs 1 g and the connections give way under the other 1 g. The undamaged parts snap back together for the next mission. The RQ-11B <b>Raven</b> glides in slowly and breaks into nine pieces on impact, taking the place of wheels.</p>
+<p>In manned aviation, a <b>belly landing</b> is an emergency. For small UAVs without landing gear it is a design choice, used mainly by model aircraft and very small fixed-wing UAVs. It is unsuitable for medium and large ones. Any reasonably flat surface without large obstacles will do. The aircraft lands into the wind, preferably straight into it, and friction quickly brings it to a stop, under a pilot or an automatic belly-landing program. The belly or skid wears and needs repair or replacement every few landings, and impact-absorbing material on the underside helps. Without landing gear the aircraft is lighter, structurally simpler and often cheaper to make, though pilot skill matters a great deal. Lockheed Martin’s <b>Stalker</b> (3 m span, 17.5 lb maximum takeoff weight, electric tractor propeller, 43 knots, 2 hours, 15,000 ft ceiling) belly-lands. <b>Skid landing</b> was used successfully by Skyeye. It needs no paved surface. A single skid with a shock absorber and tracks keeps it running straight. The engine is cut at touchdown and friction stops it. The shock absorber makes a flare unnecessary: the aircraft simply flies onto the surface at a low sink rate.</p>
+
+<h2 id="c18-cable">Suspended cables</h2>
+<p class="sub">A hook on the wingtip and a rope from a boom.</p>
+<p>A <b>suspended cable</b> (arresting line) is widely used for small fixed-wing UAVs on ships and carriers. A cable and braking system hang from a stanchion and boom, on deck or over the ship’s side. A hook on the UAV’s wingtip latches onto the cable. The advantages are <b>quick</b> recovery and <b>zero length</b>. The drawbacks are long setup time, sensitivity to ship motion, a rough arrival, and the need for a hook. Insitu and Boeing’s <b>ScanEagle</b> has made hundreds of shipboard recoveries this way with <b>SkyHook</b>, a cable hanging from a 15.2 m boom. The aircraft flies straight at the cable and its wingtip hook catches it. The RQ-21 Integrator, or Blackjack, shares ScanEagle’s catapult and hook recovery and reached full operational capability in 2019.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Recovery brings a flying UAV to rest and is often harder than launch. Medium and large UAVs land on runways. Small ones have many zero-length options.</li>
+<li>Arresting gear: a friction brake has fixed force, so run-out varies with weight and speed. A rotary hydraulic brake holds run-out nearly constant within 10–20% of its design point.</li>
+<li>Vertical nets need no tractor propeller, a net that holds and spreads the load, and accurate guidance. Automatic guidance allowed a 15 × 26 ft net, and manual guidance needed 25 × 47 ft.</li>
+<li>Standard parachutes drift and need ground release. Parafoils glide, steer, can fly level under power, and can be winched down onto a ship.</li>
+<li>VTOL means low relative speed. At sea, tethers and winches or deck sensors closing the loop with the autopilot land the aircraft on a tracked platform with clamps.</li>
+<li>Mid-air retrieval has a long, successful record but needs a dedicated aircraft and trained crew. A quadcopter caught a UAV in mid-air in 2020.</li>
+<li>At sea, safety comes first. Ship motion (to 30° roll at full performance in MIL-R-8511A) and air-wake burble shape every method. CARS guidance shrank SPARS nets.</li>
+<li>Small UAVs can skip landing gear by breaking apart (Raven), belly or skid landing (Stalker, Skyeye), or catching a suspended cable (ScanEagle SkyHook).</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../launch-and-recovery-tradeoffs/">Chapter 19: Launch and recovery tradeoffs</a>, comparing the methods for UAV classes, land and sea.</p>
+<footer class="chapter-source">A standalone summary of Chapter 18 of <i>Introduction to UAV Systems</i> by Paul Gerin Fahlstrom, Thomas James Gleason and Mohammad H. Sadraey (Wiley, Aerospace Series, 5th edition, 2022), printed pages 383–395, written in new words with redrawn diagrams in place of the book’s photographs. Figure 2 is interactive. Its design point is illustrative, and its hydraulic brake is idealised as exactly constant run-out, as the book describes it. Figure 3 draws the net sizes the book states, to scale. Figure 7 charts the motion limits of MIL-R-8511A as the book quotes them.</footer>
