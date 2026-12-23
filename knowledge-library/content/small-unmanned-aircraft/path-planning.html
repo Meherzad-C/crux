@@ -1,0 +1,125 @@
+<header class="reading-title">
+<p class="kick">Chapter 12 of 13</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 12</span>Path planning</h1>
+<p class="lead">The path planner supplies the waypoints and configurations that Chapter 11’s manager flies. The book chooses methods that are simple and fast enough to re-run in flight. A Voronoi graph threads paths between point obstacles. A rapidly exploring random tree (RRT) explores open space at random until it reaches the goal, and then smooths its zigzags away. For search missions, a coverage planner steers toward whatever region has been looked at least.</p>
+<p class="meta">About 9 minutes to read · 4 figures, 3 interactive</p>
+</header>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c12-approach">Deliberative planning in a feedback loop</a>
+<a href="#c12-voronoi">Voronoi graphs</a>
+<a href="#c12-cost">Edge costs and Dijkstra’s search</a>
+<a href="#c12-rrt">Rapidly exploring random trees</a>
+<a href="#c12-rrt-ext">RRT in 3-D and with Dubins paths</a>
+<a href="#c12-coverage">Coverage planning</a>
+</nav>
+
+<h2 id="c12-approach">Deliberative planning in a feedback loop</h2>
+<p class="sub">Plan explicitly, but plan often, because the models are imperfect.</p>
+<p>Robotics distinguishes two broad approaches. <b>Deliberative</b> planning computes explicit paths from global knowledge of the world. It works well when the environment is known but becomes costly when the environment changes fast. <b>Reactive</b> planning responds to local sensor data. It suits dynamic environments and collision avoidance, but cannot direct a mission. The book takes the deliberative route, with one safeguard. Because neither the atmosphere nor the vehicle can be modelled precisely, the planner runs repeatedly, as an outer feedback loop. That makes speed essential, so the planners use simple navigation models, a constant-wind atmosphere, and a terrain elevation map in which known obstacles are recorded.</p>
+<p>Two problems are covered. <b>Point-to-point</b> planning finds a waypoint path from a start to a goal through obstacles. <b>Coverage</b> planning finds a path that sweeps a region. The authors say plainly that these methods are neither exhaustive nor necessarily the best. They are an accessible starting point that plugs directly into the path manager.</p>
+
+<h2 id="c12-voronoi">Voronoi graphs</h2>
+<p class="sub">Edges that stay as far as possible from every obstacle.</p>
+<p>When obstacles are small compared with the turning radius, they can be treated as points. For a finite point set Q in the plane, the <b>Voronoi diagram</b> divides the plane into |Q| convex cells, each containing the locations closer to its own point than to any other. The cell boundaries, the graph’s edges, are perpendicular bisectors between neighbouring points. Following them keeps the aircraft as far from the obstacles as the geometry allows. The method is essentially 2.5-D: the altitude at each node is fixed.</p>
+<p>The raw graph has pitfalls. Some edges run off to infinity, some cells force long detours, and an edge squeezed between two close points is technically clear but uncomfortably near both. The planner fixes these in three steps:</p>
+<ol>
+<li>Build the Voronoi graph G = (V, E) of Q with standard code (Matlab has a function, and C++ implementations are widely available). Add random points if |Q| &lt; 10, so the graph is not too sparse.</li>
+<li>Add the start and end points as nodes, <math><msup><mi>V</mi><mo>+</mo></msup><mo>=</mo><mi>V</mi><mo>∪</mo><mo>{</mo><msub><mi mathvariant="bold">p</mi><mi>s</mi></msub><mo>,</mo><msub><mi mathvariant="bold">p</mi><mi>e</mi></msub><mo>}</mo></math>, each connected to its three nearest graph nodes.</li>
+<li>Give every edge a cost that penalises both length and closeness to obstacles. Then find the cheapest route with Dijkstra’s algorithm.</li>
+</ol>
+
+<figure class="plate">
+<div class="ctl cols">
+<label>Clearance weight k₂ <input type="range" id="c12-k2" min="0" max="1" step="0.05" value="0.9"> <output id="c12-k2-out" for="c12-k2"></output></label>
+</div>
+<div class="ctl">
+<button class="btn" type="button" id="c12-vseed">New obstacle field</button>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c12-vor" viewBox="0 0 680 320" role="img" aria-label="Twenty point obstacles scattered across a field, with their Voronoi graph drawn as thin lines between them. The start on the left and the end on the right are each joined to their three nearest graph nodes. The lowest-cost path found by Dijkstra's algorithm is highlighted, threading between obstacles."></svg></div>
+<p class="log" id="c12-vor-log" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> Voronoi path planning on a randomly generated field of 20 point obstacles. The Voronoi edges (grey) are computed here from a Delaunay triangulation. The start and end are joined to their three nearest nodes, and Dijkstra’s algorithm minimises <math><mi>J</mi><mo>=</mo><msub><mi>k</mi><mn>1</mn></msub><mo>‖</mo><msub><mi mathvariant="bold">v</mi><mn>1</mn></msub><mo>−</mo><msub><mi mathvariant="bold">v</mi><mn>2</mn></msub><mo>‖</mo><mo>+</mo><msub><mi>k</mi><mn>2</mn></msub><mo>/</mo><mi>D</mi></math>, with k<sub>1</sub> = 1 − k<sub>2</sub>. The book’s example uses k<sub>1</sub> = 0.1, k<sub>2</sub> = 0.9. Lower k<sub>2</sub> and the path shortens by passing closer to obstacles. Distances are in an arbitrary 0–100 unit square.</figcaption>
+</figure>
+
+<p>Obstacles that are not points need one adjustment. Scatter points around the perimeter of each large obstacle and build the Voronoi graph of all of them. Edges inside obstacles, or ending on them, are infeasible, so delete them before searching. What remains threads the gaps.</p>
+
+<h2 id="c12-cost">Edge costs and Dijkstra’s search</h2>
+<p class="sub">Length plus a penalty for passing close to an obstacle.</p>
+<p>For an edge from <math><msub><mi mathvariant="bold">v</mi><mn>1</mn></msub></math> to <math><msub><mi mathvariant="bold">v</mi><mn>2</mn></msub></math>, points along it are <math><mi mathvariant="bold">w</mi><mo>(</mo><mi>σ</mi><mo>)</mo><mo>=</mo><mo>(</mo><mn>1</mn><mo>−</mo><mi>σ</mi><mo>)</mo><msub><mi mathvariant="bold">v</mi><mn>1</mn></msub><mo>+</mo><mi>σ</mi><msub><mi mathvariant="bold">v</mi><mn>2</mn></msub></math> for σ ∈ [0, 1]. The squared distance from an obstacle <b>p</b> is a quadratic in σ, minimised without constraint at</p>
+<div class="eq"><math display="block"><msup><mi>σ</mi><mo>∗</mo></msup><mo>=</mo><mfrac><mrow><mo>(</mo><msub><mi mathvariant="bold">v</mi><mn>1</mn></msub><mo>−</mo><mi mathvariant="bold">p</mi><msup><mo>)</mo><mo>⊤</mo></msup><mo>(</mo><msub><mi mathvariant="bold">v</mi><mn>1</mn></msub><mo>−</mo><msub><mi mathvariant="bold">v</mi><mn>2</mn></msub><mo>)</mo></mrow><mrow><mo>‖</mo><msub><mi mathvariant="bold">v</mi><mn>1</mn></msub><mo>−</mo><msub><mi mathvariant="bold">v</mi><mn>2</mn></msub><msup><mo>‖</mo><mn>2</mn></msup></mrow></mfrac><mo>,</mo><mspace width="2em"/><mo>‖</mo><mi mathvariant="bold">p</mi><mo>−</mo><mi mathvariant="bold">w</mi><mo>(</mo><msup><mi>σ</mi><mo>∗</mo></msup><mo>)</mo><mo>‖</mo><mo>=</mo><msqrt><mrow><mo>‖</mo><mi mathvariant="bold">p</mi><mo>−</mo><msub><mi mathvariant="bold">v</mi><mn>1</mn></msub><msup><mo>‖</mo><mn>2</mn></msup><mo>−</mo><mfrac><mrow><mo>(</mo><mo>(</mo><msub><mi mathvariant="bold">v</mi><mn>1</mn></msub><mo>−</mo><mi mathvariant="bold">p</mi><msup><mo>)</mo><mo>⊤</mo></msup><mo>(</mo><msub><mi mathvariant="bold">v</mi><mn>1</mn></msub><mo>−</mo><msub><mi mathvariant="bold">v</mi><mn>2</mn></msub><mo>)</mo><msup><mo>)</mo><mn>2</mn></msup></mrow><mrow><mo>‖</mo><msub><mi mathvariant="bold">v</mi><mn>1</mn></msub><mo>−</mo><msub><mi mathvariant="bold">v</mi><mn>2</mn></msub><msup><mo>‖</mo><mn>2</mn></msup></mrow></mfrac></mrow></msqrt><mo>.</mo></math></div>
+<p>If σ* falls outside [0, 1], the nearest point is an endpoint instead, at distance <math><mo>‖</mo><mi mathvariant="bold">p</mi><mo>−</mo><msub><mi mathvariant="bold">v</mi><mn>1</mn></msub><mo>‖</mo></math> or <math><mo>‖</mo><mi mathvariant="bold">p</mi><mo>−</mo><msub><mi mathvariant="bold">v</mi><mn>2</mn></msub><mo>‖</mo></math>. Call the result D′(v<sub>1</sub>, v<sub>2</sub>, p). Taking the minimum over all obstacles gives the edge’s clearance D(v<sub>1</sub>, v<sub>2</sub>, Q), and the cost is</p>
+<div class="eq"><math display="block"><mi>J</mi><mo>(</mo><msub><mi mathvariant="bold">v</mi><mn>1</mn></msub><mo>,</mo><msub><mi mathvariant="bold">v</mi><mn>2</mn></msub><mo>)</mo><mo>=</mo><msub><mi>k</mi><mn>1</mn></msub><mo>‖</mo><msub><mi mathvariant="bold">v</mi><mn>1</mn></msub><mo>−</mo><msub><mi mathvariant="bold">v</mi><mn>2</mn></msub><mo>‖</mo><mo>+</mo><mfrac><msub><mi>k</mi><mn>2</mn></msub><mrow><mi>D</mi><mo>(</mo><msub><mi mathvariant="bold">v</mi><mn>1</mn></msub><mo>,</mo><msub><mi mathvariant="bold">v</mi><mn>2</mn></msub><mo>,</mo><mi mathvariant="script">Q</mi><mo>)</mo></mrow></mfrac><mo>.</mo></math></div>
+<p>The first term is length, and the second grows as the edge passes close to an obstacle. With positive weights on both, Dijkstra’s algorithm returns the cheapest route, with complexity of order |V| for this graph. The book’s Algorithm 9 is exactly these steps.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c12-dist" viewBox="0 0 680 220" role="img" aria-label="An edge from v 1 to v 2 and an obstacle point p. A perpendicular from p meets the edge at w of sigma star, whose length is the clearance D. A second obstacle beyond the end of the edge projects outside the segment, so its clearance is measured to the nearer endpoint instead."></svg></div>
+<figcaption><b>Figure 2.</b> Clearance from an edge to an obstacle. If the perpendicular foot <math><mi mathvariant="bold">w</mi><mo>(</mo><msup><mi>σ</mi><mo>∗</mo></msup><mo>)</mo></math> lies on the segment, the clearance is the perpendicular distance. If not (σ* &lt; 0 or &gt; 1), it is the distance to the nearer endpoint. The edge’s clearance D is the minimum over all obstacles, and k<sub>2</sub>/D is its penalty.</figcaption>
+</figure>
+
+<h2 id="c12-rrt">Rapidly exploring random trees</h2>
+<p class="sub">Grow a tree toward random points until it touches the goal.</p>
+<p>The <b>RRT</b> explores the search space randomly but uniformly, and it extends naturally to vehicles with complicated nonlinear dynamics. Its data structure is a <b>tree</b>: a directed graph in which every node except the root has exactly one parent. Nodes are configurations, and edges are feasible paths between them with a cost c<sub>ij</sub>, here the straight-line length. The terrain map is queried to check each candidate edge for collisions. The book’s Algorithm 10 runs as follows:</p>
+<ol>
+<li>Start the tree with only the start node <math><msub><mi mathvariant="bold">p</mi><mi>s</mi></msub></math>.</li>
+<li>Draw a random configuration <b>p</b> uniformly over the map.</li>
+<li>Find the tree node <math><msup><mi mathvariant="bold">v</mi><mo>∗</mo></msup></math> closest to <b>p</b>, and plan a path of fixed length D from <math><msup><mi mathvariant="bold">v</mi><mo>∗</mo></msup></math> toward <b>p</b>, ending at <math><msup><mi mathvariant="bold">v</mi><mo>+</mo></msup></math>.</li>
+<li>If that segment is collision-free, add <math><msup><mi mathvariant="bold">v</mi><mo>+</mo></msup></math> to the tree with edge cost equal to the segment length. Otherwise discard it and draw again.</li>
+<li>If <math><msup><mi mathvariant="bold">v</mi><mo>+</mo></msup></math> can see the goal <math><msub><mi mathvariant="bold">p</mi><mi>e</mi></msub></math> along a feasible segment, connect the goal and stop. Return the path from the root to the goal.</li>
+</ol>
+<p>Because the random points are spread evenly, big unexplored regions attract the tree, which is why it explores rapidly. The raw path wanders, though. Algorithm 11 <b>smooths</b> it greedily. Starting from the first node, it skips ahead to the furthest later node it can reach in a straight, collision-free line, keeps that node, and repeats until it reaches the goal.</p>
+
+<figure class="plate">
+<div class="ctl cols">
+<label>Step length D <input type="range" id="c12-d" min="4" max="20" step="1" value="10"> <output id="c12-d-out" for="c12-d"></output></label>
+</div>
+<div class="ctl">
+<button class="btn" type="button" id="c12-rseed">Grow a new tree</button>
+<button class="btn" type="button" id="c12-rmap">New obstacle map</button>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c12-rrtfig" viewBox="0 0 680 320" role="img" aria-label="Rectangular building obstacles in a square map. A random tree grows from the start in the lower left, branching in all directions until a branch reaches the goal in the upper right. The raw tree path is dashed and wanders; the smoothed path is solid and cuts straight between buildings."></svg></div>
+<p class="log" id="c12-rrtfig-log" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> The basic RRT (Algorithm 10) and greedy smoothing (Algorithm 11) on an illustrative city-block map, with a fixed random seed. Grey lines are the tree. The dashed path is the raw RRT route, and the solid accent path is the smoothed one. Short steps give a denser tree and need more samples. Long steps often hit buildings, so many samples are discarded. Smoothing removes most of the wandering in either case.</figcaption>
+</figure>
+
+<p>A common extension grows trees from both start and goal and tries to join them after each step. The notes also point to a later variant that converges, with probability one, to the optimal path.</p>
+
+<h2 id="c12-rrt-ext">RRT in 3-D and with Dubins paths</h2>
+<p class="sub">Two small changes make the basic tree useful for aircraft.</p>
+<p><b>Over 3-D terrain</b>, the terrain map is queried for ground height at any north-east point. The question is how to choose the altitude of each random node. One option is a random height above ground up to a limit. Another is a choice among a few preset levels. The book places every node at a fixed height above ground, <math><msub><mi>h</mi><mrow><mi>A</mi><mi>G</mi><mi>L</mi></mrow></msub></math>. The raw tree then hugs the terrain contour, and smoothing removes most of the altitude variation. The feasibility test can also enforce the aircraft’s climb and descent limits.</p>
+<p><b>With turning constraints</b>, nodes become configurations (north, east, course) and edges become Dubins paths from Chapter 11. A random configuration is generated in four steps. Pick a random point, find the nearest tree node, place the new configuration a distance L from that node toward the point, and set its course to the direction of the connecting line. Then run Algorithm 10 with path length measured along the Dubins path. The tree and its smoothed path are then flyable as planned, which is the version the design project builds.</p>
+
+<h2 id="c12-coverage">Coverage planning</h2>
+<p class="sub">Steer toward the region you have looked at least.</p>
+<p>For a search mission, the goal is not to reach a point but to cover a region as evenly as possible. Prior information about where the target is likely to be can be folded in too. The planner keeps two maps: the terrain map, for collisions, and a <b>return map</b> that holds a value <math><msub><mi>Υ</mi><mi>i</mi></msub></math> for every cell i, representing the benefit of visiting it. For uniform coverage all cells start equal, plus a little noise to break early ties. Each visit lowers the value:</p>
+<div class="eq"><math display="block"><msub><mi>Υ</mi><mi>i</mi></msub><mo>[</mo><mi>k</mi><mo>]</mo><mo>=</mo><msub><mi>Υ</mi><mi>i</mi></msub><mo>[</mo><mi>k</mi><mo>−</mo><mn>1</mn><mo>]</mo><mo>−</mo><mi>c</mi><mo>,</mo><mspace width="2em"/><mi>c</mi><mo>&gt;</mo><mn>0</mn><mo>.</mo></math></div>
+<p>At each planning cycle, the book’s Algorithm 12 grows a short <b>look-ahead tree</b> from the current configuration, avoiding obstacles. It picks the branch with the highest total return, moves along its first segment, decrements the return map where it has been, and starts again. The simplest tree takes steps of length L and, at the end of each, branches straight ahead or ±ϑ. Three levels deep, that gives 27 candidate paths. The alternative is a few steps of a Dubins RRT.</p>
+
+<figure class="plate">
+<div class="ctl cols">
+<label>Heading change ϑ <input type="range" id="c12-th" min="15" max="60" step="15" value="30"> <output id="c12-th-out" for="c12-th"></output></label>
+<label>Planning cycles <input type="range" id="c12-steps" min="20" max="600" step="20" value="200"> <output id="c12-steps-out" for="c12-steps"></output></label>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c12-cover" viewBox="0 0 680 320" role="img" aria-label="Left: the path of a search aircraft through a rectangular area with obstacles after the chosen number of planning cycles, with the current three-step look-ahead tree drawn at its position. Right: the return map, where more strongly coloured cells have been visited more, showing how evenly the area has been covered."></svg></div>
+<p class="log" id="c12-cover-log" aria-live="polite"></p>
+<figcaption><b>Figure 4.</b> The return-map coverage planner (Algorithm 12) with a three-angle look-ahead tree of depth three, step L = 5, on an illustrative 100 × 60 area with obstacles. Left: the flight path, with the current look-ahead tree. Right: the return map, where a stronger accent colour marks cells visited more often. As in the book’s results, coverage is fairly uniform but not efficient. Narrow passages are crossed again and again, and a wider ϑ turns more freely but repeats more.</figcaption>
+</figure>
+
+<p>The authors’ verdict is candid. Their RRT-based coverage results in a simulated city cover the area fairly uniformly, but the algorithm is not particularly efficient. The notes point to stronger coverage methods, including ones with moving obstacles, multiple vehicles and sensor networks.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Planning is deliberative but repeated, an outer feedback loop, so it must be fast. Simple models and a terrain map keep it fast.</li>
+<li>Voronoi edges are perpendicular bisectors between point obstacles. Add start and end nodes, weight edges by <math><msub><mi>k</mi><mn>1</mn></msub><mo>⋅</mo></math>length <math><mo>+</mo><msub><mi>k</mi><mn>2</mn></msub><mo>/</mo></math>clearance, and run Dijkstra.</li>
+<li>Edge clearance is the distance from the segment to the nearest obstacle: perpendicular if the foot lies on the segment, otherwise to an endpoint.</li>
+<li>RRT: sample uniformly, extend the nearest node by D toward the sample if collision-free, and stop when the goal is visible. Then smooth greedily.</li>
+<li>Variants: a fixed height above ground over 3-D terrain, and Dubins configurations for turn-feasible paths.</li>
+<li>Coverage: a return map decremented on each visit, and a short look-ahead tree that picks the highest-return branch each cycle.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../vision-guided-navigation/">Chapter 13: Vision-guided navigation</a>: gimbal pointing, geolocation, time to collision and precision landing with a camera.</p>
+<footer class="chapter-source">A standalone study guide to Chapter 12 of <i>Small Unmanned Aircraft: Theory and Practice</i> by Randal W. Beard and Timothy W. McLain (Princeton University Press, 2012), printed pages 206–225, written in new words with redrawn diagrams. Figures 1, 3 and 4 are interactive. They run independent implementations of the book’s Algorithms 9–12 on randomly generated or illustrative maps, not the book’s own worlds.</footer>

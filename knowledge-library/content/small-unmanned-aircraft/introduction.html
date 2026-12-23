@@ -1,0 +1,127 @@
+<header class="reading-title">
+<p class="kick">Chapter 1 of 13</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 1</span>Introduction</h1>
+<p class="lead">Autonomous flight for a small aircraft is a stack of software blocks. At the bottom are the airframe and its sensors. Above them sit an autopilot, a state estimator, path following, a path manager and a path planner. Each block is designed against a simplified model of the blocks beneath it. The book builds that stack from the bottom up, one chapter per block.</p>
+<p class="meta">About 9 minutes to read · 3 figures, 1 interactive</p>
+</header>
+
+<figure class="plate">
+<div class="ctl">
+<div class="grp-b" role="group" aria-label="Highlight a block">
+<button class="btn" type="button" data-b="plan">Path planner</button>
+<button class="btn" type="button" data-b="manage">Path manager</button>
+<button class="btn" type="button" data-b="follow">Path following</button>
+<button class="btn" type="button" data-b="auto">Autopilot</button>
+<button class="btn" type="button" data-b="aircraft">Aircraft</button>
+<button class="btn" type="button" data-b="est">State estimation</button>
+</div>
+<div class="grp-b" role="group" aria-label="Guidance source">
+<button class="btn" type="button" data-m="map">Map-based planning</button>
+<button class="btn" type="button" data-m="vision">Vision-based guidance</button>
+</div>
+</div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-arch" viewBox="0 0 680 400" role="img" aria-label="The guidance, navigation and control architecture used throughout the book. A path planner, fed by a map, sends waypoints to a path manager. The path manager sends straight-line or orbit commands to path following. Path following sends airspeed, altitude and course commands to the autopilot. The autopilot sends servo commands to the unmanned aircraft, which is disturbed by wind. On-board sensors feed state estimation, whose position and attitude estimates flow back to every block above the aircraft. In the vision-based variant, a camera joins the sensors and vision-based guidance replaces the path planner."></svg></div>
+<p class="log" id="c1-arch-log" aria-live="polite"></p>
+<figcaption><b>Figure 1.</b> The architecture assumed throughout the book. Choose a block to see what it does, what it receives and which chapters build it. The highlighted arrows are its inputs and outputs. Switch to vision-based guidance to see the Chapter 13 variant: a camera joins the sensors and replaces the map-based planner, while the rest of the stack stays the same.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c1-what">What the book covers</a>
+<a href="#c1-architecture">The system architecture</a>
+<a href="#c1-wind">Why wind shapes the design</a>
+<a href="#c1-vision">A camera as a sensor</a>
+<a href="#c1-models">Design models</a>
+<a href="#c1-project">The design project</a>
+</nav>
+
+<h2 id="c1-what">What the book covers</h2>
+<p class="sub">Software for autonomous fixed-wing flight, for aircraft small enough to carry very little.</p>
+<p>Beard and McLain wrote the book to prepare graduate students for research in the guidance, navigation and control of unmanned aircraft. Their focus is the software that makes a small fixed-wing aircraft fly itself. To do that work, an engineer needs coordinate transformations, aerodynamics, autopilot design, state estimation, path planning and computer vision. Most students arrive knowing some of these well and others not at all. Electrical, computer and software engineers usually know feedback control but not flight mechanics, while aeronautical engineers know the reverse.</p>
+<p>The authors use two size classes throughout.</p>
+<div class="trio">
+<div><b>Small unmanned aircraft</b>Fixed-wing aircraft with a wingspan of roughly 5–10 ft (1.5–3 m). They are usually petrol-powered, fly for 10–12 hours, carry 10–50 lb (5–23 kg) of payload and normally need a runway. The catapult-launched ScanEagle is the well-known exception.</div>
+<div><b>Miniature air vehicles (MAVs)</b>Fixed-wing aircraft with a wingspan under 5 ft. They are battery-powered, hand-launched and belly-landed. They fly for 20 minutes to a few hours and carry ounces to a few pounds.</div>
+<div><b>Why size matters</b>A small payload limits both the sensors and the computer on board. Estimation and guidance must work with cheap, noisy sensors and modest processing. That constraint shapes nearly every algorithm in the book.</div>
+</div>
+<p>The authors admit that MAV more often abbreviates <i>micro</i> air vehicle, a class with wingspans under about 10 inches. They kept the acronym anyway because it is short and reads the same in the singular and plural. Rotorcraft are left out. Fixed-wing and rotary-wing aircraft each pose different autonomy problems, and the book treats only the first.</p>
+
+<h2 id="c1-architecture">The system architecture</h2>
+<p class="sub">Six blocks, each simple enough to design on its own.</p>
+<p>Figure 1 is the map of the whole book. Reading from the bottom up:</p>
+<ul>
+<li><b>The unmanned aircraft</b> is a six-degree-of-freedom (6-DOF) rigid body, free to translate along and rotate about three axes. Its inputs are four servo commands: elevator, aileron, rudder and throttle. Wind and other disturbances act on it too. Modelling it takes Chapters 2–5, which cover coordinate frames, rigid-body kinematics and dynamics, aerodynamic forces and moments, and finally linear design models. Chapter 9 adds a simpler model for guidance.</li>
+<li><b>The autopilot</b> is the low-level controller. It holds roll and pitch angles, airspeed, altitude and course. Chapter 6 designs it by <b>successive loop closure</b>. Fast inner loops that hold roll and pitch are closed first, and slower outer loops for course, altitude and airspeed are wrapped around them.</li>
+<li><b>State estimation</b> turns raw readings from accelerometers, rate gyros, pressure sensors, magnetometers and GPS into the estimates every other block needs. Chapter 7 models the sensors and Chapter 8 builds the filters. This block matters because standard small-aircraft sensors cannot measure every state directly.</li>
+<li><b>Path following</b> keeps the aircraft on a straight line or a circular orbit by issuing commands to the autopilot (Chapter 10).</li>
+<li><b>The path manager</b> is a finite-state machine. It turns a list of waypoints into a sequence of lines and arcs that the aircraft can actually fly (Chapter 11).</li>
+<li><b>The path planner</b> chooses the waypoints. It either finds a route from a start to a goal through obstacles or covers an area with a sensor footprint (Chapter 12).</li>
+</ul>
+<p>The design does not need to handle the full aircraft at every level. A complete model of the dynamics, autopilot and estimator together is high-dimensional and strongly nonlinear, far too complex for designing guidance laws. Chapter 9 therefore replaces everything below path following with a <b>low-order model of the closed-loop behaviour</b>: command an airspeed, altitude and course, and they converge with simple first- or second-order dynamics. Guidance is then designed against that model.</p>
+
+<h2 id="c1-wind">Why wind shapes the design</h2>
+<p class="sub">At these speeds, wind is a large fraction of airspeed.</p>
+<p>Small aircraft typically fly at 20–40 mph (9–18 m/s). A few hundred feet above the ground, the wind almost always exceeds 10 mph. That makes the wind a quarter to a half of the aircraft’s own speed, so ground speed can swing widely around a single circuit.</p>
+<p>This rules out a standard robotics method. <b>Trajectory tracking</b> asks the vehicle to be at a given place at a given time. In unknown, changing wind the ground speed varies, so a timed reference point would demand impossible speeds on the upwind leg and leave the aircraft waiting on the downwind leg. <b>Path following</b> drops the timing and asks only that the aircraft converge to, and stay on, a geometric path. Path following has proved reliable in flight tests, and the book uses it throughout. The authors restrict the paths to straight lines and circular orbits or arcs, from which other useful paths can be built.</p>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-orbit" viewBox="0 0 680 300" role="img" aria-label="A circular orbit flown at 13 metres per second airspeed in a 5 metre per second wind from the left. Ground-speed labels around the circle range from 8 metres per second flying into the wind to 18 metres per second flying with it. On the right, a bar chart compares the ground-speed range with a fixed timed reference speed."></svg></div>
+<figcaption><b>Figure 2.</b> An illustrative orbit at 13 m/s airspeed in a 5 m/s wind. Ground speed ranges from 8 m/s into the wind to 18 m/s with it, a factor of more than two around one circle. A timed trajectory would need the aircraft at a fixed ground speed. A path-following controller only needs it to stay on the circle. The numbers are an example chosen to fall within the speed ranges in the text.</figcaption>
+</figure>
+
+<h2 id="c1-vision">A camera as a sensor</h2>
+<p class="sub">The camera is carried for the user, so use it to navigate as well.</p>
+<p>Nearly every small-aircraft mission carries an electro-optical or infrared (EO/IR) video camera, usually to show the operator what the aircraft sees. Payload is scarce, so it makes sense to use the same camera for navigation, guidance and control. Chapter 13 takes up two such uses. <b>Geolocation</b> combines a sequence of images with the on-board sensors to estimate the world coordinates of an object on the ground. <b>Vision-based landing</b> steers the aircraft to a target it sees in the image. In that variant of the architecture, the camera joins the sensors and a vision-based guidance block takes the planner’s place. Everything else is unchanged, which shows how modular the architecture is. Use the toggle in Figure 1 to compare the two.</p>
+
+<h2 id="c1-models">Design models</h2>
+<p class="sub">Model the physics, then simplify on purpose, then test against the full model.</p>
+<p>The authors follow one design philosophy throughout, shown in Figure 3. The <b>physical system</b> is the real aircraft in its real environment, including its actuators (control surfaces and propeller) and sensors (inertial measurement unit, GPS, camera).</p>
+<ol>
+<li>Physics gives a set of nonlinear differential equations, the <b>simulation model</b>. In this book it includes the rigid-body kinematics and dynamics (Chapter 3), aerodynamic forces and moments (Chapter 4) and sensor models (Chapter 7). It is the high-fidelity simulator.</li>
+<li>The simulation model is too high-order and nonlinear to design with. It is simplified, and usually linearised, into lower-order <b>design models</b>. There can be several for one system. Chapter 5 splits the motion into <b>longitudinal</b> motion (pitching and climbing) and <b>lateral</b> motion (rolling and turning) and gives each its own model. Chapter 9 adds guidance models whose inputs are commanded airspeed, altitude and course, and whose outputs are position and orientation.</li>
+<li>Controllers and guidance laws are designed against the design models.</li>
+<li>The designs are tested against the simulation model. If they fail, the design model may be missing something essential and must be improved.</li>
+<li>Designs that survive simulation are flown on the physical system. Flight tests may show that the simulation model itself needs correcting.</li>
+</ol>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c1-process" viewBox="0 0 680 270" role="img" aria-label="The design process. Physics turns the physical system into a simulation model. Simplification and linearisation turn the simulation model into design models. Design models are used to create the control design. The control design is tested in simulation, then implemented on the physical system. Dashed feedback arrows show that simulation results can force a richer design model and flight tests can force a better simulation model."></svg></div>
+<figcaption><b>Figure 3.</b> The design process. The forward path, in accent, goes from physics to simulation model to design models to controller. The controller is then tested in simulation and in flight. The dashed arrows are the two corrections: a design that fails in simulation means the design model lacked something, and a design that fails in flight means the simulation model did. A good result in simulation is never proof that the aircraft will fly well.</figcaption>
+</figure>
+
+<div class="note"><b>The core caution.</b> Each model is an approximation of the one above it. A controller that works on the simulation model has passed a necessary test, not a sufficient one.</div>
+
+<h2 id="c1-project">The design project</h2>
+<p class="sub">A flight simulator built from scratch, one chapter at a time.</p>
+<p>Instead of pencil-and-paper homework, the book sets one long project. The reader builds a complete MAV flight simulator in Matlab/Simulink, starting from skeleton files on the book’s website that pass data between blocks. The reader writes what happens inside each block. The authors also mention Aviones, an open-source simulator, for readers working in C or C++. Each chapter’s assignment depends on the previous one, so the project mirrors the architecture.</p>
+<div class="scroll"><table class="cmp">
+<thead><tr><th>Chapter</th><th>Project step</th></tr></thead>
+<tbody>
+<tr><td>2</td><td>Animate an aircraft and rotate its body correctly on screen.</td></tr>
+<tr><td>3</td><td>Drive the animation with the rigid-body equations of motion.</td></tr>
+<tr><td>4</td><td>Add the forces and moments on a fixed-wing aircraft.</td></tr>
+<tr><td>5</td><td>Find trim conditions and derive linear transfer-function and state-space models.</td></tr>
+<tr><td>6</td><td>Add an autopilot that uses the true states.</td></tr>
+<tr><td>7–8</td><td>Add sensor models, then estimators. The result controls airspeed, altitude and course from sensor data alone.</td></tr>
+<tr><td>9</td><td>Fit simple guidance models to the closed-loop simulator.</td></tr>
+<tr><td>10–11</td><td>Follow lines and orbits in wind, then chain them into Dubins paths.</td></tr>
+<tr><td>12</td><td>Plan Dubins paths through obstacles with a rapidly exploring random tree (RRT).</td></tr>
+<tr><td>13</td><td>Point a camera at a moving ground target and geolocate it.</td></tr>
+</tbody></table></div>
+<p>By the end, students have built each piece of a fairly sophisticated flight simulator and understand how the pieces fit together. This guide follows the same order. Each chapter introduces one block and the model it is designed against.</p>
+
+<div class="remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>The book is about the software for autonomous fixed-wing flight on small aircraft (5–10 ft span) and MAVs (under 5 ft), whose small payload limits both sensors and computing.</li>
+<li>The architecture runs from aircraft to autopilot to path following, path manager and path planner, with state estimation feeding every layer.</li>
+<li>The autopilot holds roll, pitch, airspeed, altitude and course using nested loops closed one at a time.</li>
+<li>Wind is often a quarter to a half of airspeed, so the book uses path following rather than timed trajectory tracking.</li>
+<li>Designs are made against deliberately simplified design models and tested against a high-fidelity simulation model before they fly.</li>
+<li>Chapter 9’s closed-loop guidance model is what makes path following, path management and planning tractable.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../coordinate-frames/">Chapter 2: Coordinate frames</a>: the frames an aircraft lives in, the rotations between them, and the wind triangle.</p>
+<footer class="chapter-source">A standalone study guide to Chapter 1 of <i>Small Unmanned Aircraft: Theory and Practice</i> by Randal W. Beard and Timothy W. McLain (Princeton University Press, 2012), printed pages 1–7, written in new words with redrawn diagrams. Figure 1 is interactive and redraws the book’s architecture diagrams. Figure 2 uses illustrative speeds chosen within the ranges the chapter quotes.</footer>

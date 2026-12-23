@@ -1,0 +1,31 @@
+{
+  "title": "Small Unmanned Aircraft: Theory and Practice",
+  "libraryOrder": 10,
+  "author": "Randal W. Beard and Timothy W. McLain",
+  "publisher": "Princeton University Press",
+  "year": 2012,
+  "subject": "Guidance and control",
+  "description": "How a small fixed-wing aircraft flies itself: coordinate frames, flight dynamics and aerodynamics, autopilot design, sensors and state estimation, and path following, path management, path planning and vision-based guidance.",
+  "theme": {
+    "cover": ["#2a4f49", "#1d3531"],
+    "accent": ["#b4441a", "#f2915f"],
+    "support": ["#2c6496", "#86b8e6"],
+    "tint": ["#e4efec", "#17302c"],
+    "heading": ["#2a5a52", "#93d2c5"]
+  },
+  "chapters": [
+    { "number": 1, "slug": "introduction", "title": "Introduction", "interactive": true },
+    { "number": 2, "slug": "coordinate-frames", "title": "Coordinate frames", "interactive": true },
+    { "number": 3, "slug": "kinematics-and-dynamics", "title": "Kinematics and dynamics", "interactive": true },
+    { "number": 4, "slug": "forces-and-moments", "title": "Forces and moments", "interactive": true },
+    { "number": 5, "slug": "linear-design-models", "title": "Linear design models", "interactive": true },
+    { "number": 6, "slug": "autopilot-design-using-successive-loop-closure", "title": "Autopilot design using successive loop closure", "interactive": true },
+    { "number": 7, "slug": "sensors-for-mavs", "title": "Sensors for MAVs", "interactive": true },
+    { "number": 8, "slug": "state-estimation", "title": "State estimation", "interactive": true },
+    { "number": 9, "slug": "design-models-for-guidance", "title": "Design models for guidance", "interactive": true },
+    { "number": 10, "slug": "straight-line-and-orbit-following", "title": "Straight-line and orbit following", "interactive": true },
+    { "number": 11, "slug": "path-manager", "title": "Path manager", "interactive": true },
+    { "number": 12, "slug": "path-planning", "title": "Path planning", "interactive": true },
+    { "number": 13, "slug": "vision-guided-navigation", "title": "Vision-guided navigation", "interactive": true }
+  ]
+}
