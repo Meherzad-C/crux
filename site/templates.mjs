@@ -13,8 +13,8 @@ export function page({ title, root, main, script, view = 'library', book, chapte
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
   <title>${escapeHtml(title)}</title>
   <link rel="icon" href="data:,">
-  <script src="${root}assets/theme.js?v=2"></script>
-  <link rel="stylesheet" href="${root}assets/reader.css?v=4">
+  <script src="${root}assets/theme.js?v=4"></script>
+  <link rel="stylesheet" href="${root}assets/reader.css?v=8">
   <link rel="stylesheet" href="${root}assets/books.css">
   ${view === 'reader' ? `<link rel="stylesheet" href="${chapterStyles}">` : ''}
   ${view === 'reader' ? `<script type="module" src="${root}assets/diagram-viewer.js?v=2"></script>` : ''}
@@ -128,13 +128,18 @@ export function reader(book, chapter) {
   }).join('');
 
   return `<main id="main" class="book-layout">
-    <details class="chapter-rail" id="chapter-rail" open>
-      <summary>Chapters</summary>
-      <nav aria-label="Chapters">
+    <div class="chapter-menu">
+      <div class="menu-header">
+        <button type="button" class="menu-toggle" id="menu-toggle" aria-label="Chapter menu" aria-expanded="true" aria-controls="chapter-rail" hidden></button>
         <p class="rail-title">Chapters</p>
-        <ol class="chapter-index">${chapters}</ol>
-      </nav>
-    </details>
+      </div>
+      <details class="chapter-rail" id="chapter-rail" open>
+        <summary>Chapters</summary>
+        <nav aria-label="Chapters">
+          <ol class="chapter-index">${chapters}</ol>
+        </nav>
+      </details>
+    </div>
     <article class="reading chapter" aria-labelledby="chapter-heading">
       <p class="book-label">${escapeHtml(book.title)}</p>
       ${chapter.header}

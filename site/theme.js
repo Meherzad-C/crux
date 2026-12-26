@@ -4,6 +4,7 @@
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const storageKey = 'crux-reader-theme';
   const openingKey = 'crux-opening-book';
+  const menuKey = 'crux-menu-state';
   let preference;
   let incoming;
   let departing = false;
@@ -27,6 +28,25 @@
   } catch {
     // Direct reading still works when session storage is unavailable.
   }
+
+  function readMenu() {
+    try {
+      root.toggleAttribute('data-menu-collapsed', localStorage.getItem(menuKey) === 'collapsed');
+    } catch {
+      // The menu stays as it is when browser storage is unavailable.
+    }
+  }
+
+  function saveMenu(collapsed) {
+    try {
+      localStorage.setItem(menuKey, collapsed ? 'collapsed' : 'open');
+    } catch {
+      // The menu can still be toggled on this page.
+    }
+  }
+
+  // Apply the saved state before the first paint so the menu does not flash open.
+  readMenu();
 
   function setOrigin(x, y) {
     root.style.setProperty('--wave-x', x * 100 + '%');
@@ -124,6 +144,24 @@
         const chapter = active.getBoundingClientRect();
         if (chapter.top < top || chapter.bottom > bottom) rail.scrollTop += chapter.top - top - 6;
       };
+      const menuToggle = document.getElementById('menu-toggle');
+      const refreshMenuToggle = () => {
+        const collapsed = root.hasAttribute('data-menu-collapsed');
+        menuToggle.setAttribute('aria-expanded', String(!collapsed));
+        menuToggle.title = collapsed ? 'Show chapters' : 'Hide chapters';
+      };
+      menuToggle.hidden = false;
+      refreshMenuToggle();
+      menuToggle.addEventListener('click', () => {
+        saveMenu(root.toggleAttribute('data-menu-collapsed'));
+        refreshMenuToggle();
+        showCurrentChapter();
+      });
+      window.addEventListener('pageshow', (event) => {
+        if (!event.persisted) return;
+        readMenu();
+        refreshMenuToggle();
+      });
       refreshRail();
       showCurrentChapter();
       document.fonts.ready.then(showCurrentChapter);
