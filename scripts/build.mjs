@@ -11,6 +11,22 @@ const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const files = new Map();
 const themeRules = [];
 
+const previewDir = resolve(root, 'site', 'previews');
+const previews = (await readdir(previewDir)).filter((name) => name.endsWith('.png'));
+for (const name of previews) files.set(`assets/previews/${name}`, { source: resolve(previewDir, name) });
+const libraryPreview = { preview: 'assets/previews/library.png', previewAlt: 'Crux. Understand more. Read less.' };
+
+// A chapter's opening paragraph describes it, trimmed at a word to suit search results and link previews.
+function summarize(header, fallback) {
+  const lead = header.match(/<p class="lead">([\s\S]*?)<\/p>/)?.[1];
+  if (!lead) return fallback;
+  const text = lead.replace(/<[^>]*>/g, '')
+    .replace(/&(lt|gt|quot|#39|nbsp);/g, (_, name) => ({ lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' })[name])
+    .replaceAll('&amp;', '&').replace(/\s+/g, ' ').trim();
+  if (text.length <= 200) return text;
+  return text.slice(0, 200).replace(/\s+\S*$/, '').replace(/[\s,;:.–—-]+$/, '') + '…';
+}
+
 const bookDirs = (await readdir(contentDir, { withFileTypes: true }))
   .filter((entry) => entry.isDirectory() && slugPattern.test(entry.name))
   .map((entry) => entry.name).sort();
@@ -86,20 +102,32 @@ for (const slug of bookDirs) {
     }
   }
 
+  // A book without its own image shares the library's.
+  const sharing = previews.includes(`${slug}.png`)
+    ? { preview: `assets/previews/${slug}.png`, previewAlt: `${book.title}, a Crux study guide to the book by ${book.author}` }
+    : libraryPreview;
+
   for (const chapter of book.chapters) {
     files.set(`${bookPath}/${chapter.slug}/index.html`, { text: page({
-      title: `${chapter.title} · Crux`, root: '../../../', view: 'reader', book: slug,
+      title: `${chapter.title} · Crux`, shareTitle: `${chapter.title} · ${book.title}`,
+      description: summarize(chapter.header, book.description), path: `${bookPath}/${chapter.slug}/`, ...sharing,
+      root: '../../../', view: 'reader', book: slug,
       main: reader(book, chapter), script: chapter.interactive ? './chapter.js' : undefined, chapterStyles,
     }) });
   }
   files.set(`${bookPath}/index.html`, { text: page({
-    title: `${book.title} · Crux`, root: '../../', main: overview(book), view: 'overview', book: slug,
+    title: `${book.title} · Crux`, shareTitle: book.title, description: book.description, path: `${bookPath}/`, ...sharing,
+    root: '../../', main: overview(book), view: 'overview', book: slug,
   }) });
   books.push(book);
 }
 
 books.sort((first, second) => first.libraryOrder - second.libraryOrder);
-files.set('index.html', { text: page({ title: 'Crux — Understand more. Read less.', root: './', main: catalogue(books) }) });
+files.set('index.html', { text: page({
+  title: 'Crux — Understand more. Read less.',
+  description: 'Condensed, standalone versions of books on a wide range of subjects, with clear explanations, examples, diagrams and interactive visualisations.',
+  ...libraryPreview, root: './', main: catalogue(books),
+}) });
 files.set('assets/reader.css', { source: resolve(root, 'site', 'reader.css') });
 files.set('assets/books.css', { text: themeRules.join('\n\n') + '\n' });
 files.set('assets/figures.css', { source: resolve(root, 'site', 'figures.css') });

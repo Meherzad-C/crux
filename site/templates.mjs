@@ -4,7 +4,10 @@ export function escapeHtml(value) {
   })[character]);
 }
 
-export function page({ title, root, main, script, view = 'library', book, chapterStyles = `${root}assets/figures.css` }) {
+// Link previews need absolute addresses.
+const siteUrl = 'https://meherzad-c.github.io/crux/';
+
+export function page({ title, shareTitle = title, description, path = '', preview, previewAlt, root, main, script, view = 'library', book, chapterStyles = `${root}assets/figures.css` }) {
   return `<!doctype html>
 <html lang="en" data-view="${view}"${book ? ` data-book="${escapeHtml(book)}"` : ''}>
 <head>
@@ -12,9 +15,21 @@ export function page({ title, root, main, script, view = 'library', book, chapte
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
   <title>${escapeHtml(title)}</title>
+  <meta name="description" content="${escapeHtml(description)}">
+  <link rel="canonical" href="${siteUrl}${path}">
+  <meta property="og:site_name" content="Crux">
+  <meta property="og:type" content="${view === 'reader' ? 'article' : 'website'}">
+  <meta property="og:title" content="${escapeHtml(shareTitle)}">
+  <meta property="og:description" content="${escapeHtml(description)}">
+  <meta property="og:url" content="${siteUrl}${path}">
+  <meta property="og:image" content="${siteUrl}${preview}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="${escapeHtml(previewAlt)}">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:,">
   <script src="${root}assets/theme.js?v=4"></script>
-  <link rel="stylesheet" href="${root}assets/reader.css?v=8">
+  <link rel="stylesheet" href="${root}assets/reader.css?v=10">
   <link rel="stylesheet" href="${root}assets/books.css">
   ${view === 'reader' ? `<link rel="stylesheet" href="${chapterStyles}">` : ''}
   ${view === 'reader' ? `<script type="module" src="${root}assets/diagram-viewer.js?v=2"></script>` : ''}
@@ -109,6 +124,18 @@ export function overview(book) {
   </main>`;
 }
 
+function chapterPager(book, chapter) {
+  const index = book.chapters.findIndex(({ slug }) => slug === chapter.slug);
+  const link = (entry, rel, label) => (entry ? `
+        <a class="pager-${rel}" rel="${rel}" href="../${entry.slug}/">
+          <small>${label}</small><span>${entry.number}. ${escapeHtml(entry.title)}</span>
+        </a>` : '');
+  const links = link(book.chapters[index - 1], 'prev', '<span aria-hidden="true">←</span> Previous chapter')
+    + link(book.chapters[index + 1], 'next', 'Next chapter <span aria-hidden="true">→</span>');
+  return links && `<nav class="chapter-pager" aria-label="Previous and next chapters">${links}
+      </nav>`;
+}
+
 export function reader(book, chapter) {
   const sections = chapter.headings.map(({ id, label }) => `<li><a href="#${id}">${label}</a></li>`).join('');
   const chapters = book.chapters.map((entry, index) => {
@@ -145,6 +172,7 @@ export function reader(book, chapter) {
       ${chapter.header}
       <hr>
       <div class="chapter-text">${chapter.markup}</div>
+      ${chapterPager(book, chapter)}
       ${chapter.credit}
       <a class="chapter-back" href="../">Book overview</a>
     </article>
