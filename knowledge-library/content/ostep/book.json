@@ -4,6 +4,7 @@
   "author": "Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau",
   "publisher": "Arpaci-Dusseau Books",
   "edition": "Version 0.90",
+  "field": "Computing",
   "subject": "Operating systems",
   "description": "A guide to the three ideas behind operating systems: virtualization, concurrency, and persistence.",
   "theme": {

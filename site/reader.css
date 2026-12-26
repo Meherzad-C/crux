@@ -131,6 +131,8 @@ a { color: inherit; }
 .shelf h1 { margin: 0; font-size: clamp(34px, 4.4vw, 54px); font-weight: 620; letter-spacing: -.052em; line-height: 1.06; }
 .shelf > p { margin: 9px 0 0; color: var(--secondary); font-size: .94rem; }
 .shelf-display { position: relative; isolation: isolate; margin-top: clamp(32px, 6vh, 57px); }
+.field-shelf + .field-shelf { margin-top: clamp(48px, 8vh, 76px); }
+.field-shelf h2 { margin: 0 0 22px; padding-bottom: 12px; border-bottom: 1px solid var(--line); font-size: 1.35rem; font-weight: 630; letter-spacing: -.02em; }
 .bookshelf { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 270px)); gap: 38px; margin: 0; padding: 0; }
 .library-geometry { position: absolute; z-index: -1; pointer-events: none; }
 .library-geometry {
@@ -507,7 +509,7 @@ html:has(.diagram-viewer[open]) { overflow: hidden; }
   .placard, .theme-track::before, .book-layout, .chapter-rail, .menu-header .rail-title { transition: none; }
   .placard:is(:hover, :active) { transform: none; }
 }
-#library, #about, #main { scroll-margin-top: 78px; }
+#library, #about, #main, .field-shelf { scroll-margin-top: 78px; }
 .skip { position: fixed; z-index: 4; top: .6rem; left: .6rem; padding: .6rem; background: var(--raised); transform: translateY(-150%); }
 .skip:focus { transform: translateY(0); }
 .topbar-end { display: flex; align-items: center; gap: clamp(9px, 2.6vw, 26px); }
@@ -555,6 +557,21 @@ html:has(.diagram-viewer[open]) { overflow: hidden; }
 .overview .eyebrow, .book-credit, .part, .chapter-list-item small { color: var(--secondary); }
 .overview .eyebrow, .chapter-number { color: var(--accent); }
 .book-credit, .part { font-size: .88rem; }
+.start-reading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 10px 20px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: .95rem;
+  font-weight: 630;
+  text-decoration: none;
+}
+.start-reading:hover { background: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
 .contents { margin-top: 42px; }
 .contents h2 { font-size: 1.35rem; font-weight: 630; }
 .chapter-list, .chapter-index { list-style: none; margin: 0; padding: 0; }

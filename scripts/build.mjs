@@ -1,7 +1,7 @@
 import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { relative, resolve, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { catalogue, overview, page, reader } from '../site/templates.mjs';
+import { catalogue, fields, overview, page, reader } from '../site/templates.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const libraryDir = resolve(root, 'knowledge-library');
@@ -41,6 +41,9 @@ for (const slug of bookDirs) {
     throw new Error(`Invalid libraryOrder for ${slug}. Use a unique positive integer, continuing the sequence for each new book.`);
   }
   libraryPositions.add(libraryOrder);
+  if (!fields.includes(metadata.field)) {
+    throw new Error(`Invalid field for ${slug}. Add "field" to its book.json, using the closest of: ${fields.join(', ')}.`);
+  }
   const book = { ...metadata, slug, chapters: [] };
   const bookPath = `books/${slug}`;
   const sources = await readdir(bookDir);

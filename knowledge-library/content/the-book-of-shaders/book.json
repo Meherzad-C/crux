@@ -3,6 +3,7 @@
   "libraryOrder": 7,
   "author": "Patricio Gonzalez Vivo and Jen Lowe",
   "edition": "PDF edition",
+  "field": "Computing",
   "subject": "Computer graphics",
   "description": "A hands-on guide to fragment shaders, from GLSL uniforms and shaping functions through procedural textures and image processing.",
   "theme": {

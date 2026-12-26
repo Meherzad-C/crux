@@ -1,0 +1,92 @@
+<header class="reading-title">
+<p class="kick">I. Getting your basics right · Chapter 5 of 15</p>
+<h1 id="chapter-heading" tabindex="-1"><span>Chapter 5</span>A closer look at the Balance Sheet</h1>
+<p class="lead">A Balance Sheet balances because it describes the same money twice: once by where it came from and once by where it went. Read the left side as sources and the right side as uses, and it becomes a story you can follow.</p>
+<p class="meta">About 5 minutes to read · 4 figures, 2 interactive</p>
+</header>
+
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-f1-svg" viewBox="0 0 680 290" role="img" aria-label="Two columns of 100. Sources are capital 30, reserves 20, long-term loans 40 and current liabilities 10. Uses are fixed assets 75 and current assets 25."></svg></div>
+<figcaption><b>Figure 1.</b> The same 100, seen twice. Owners supplied 50 (capital and reserves) and outsiders the other 50. Three-quarters went into fixed assets.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Sections in this chapter">
+<a href="#c5-balance">Why it always balances</a>
+<a href="#c5-sources">Four sources of funds</a>
+<a href="#c5-how-much">How much money should you raise?</a>
+<a href="#c5-uses">Two uses of funds</a>
+</nav>
+
+<h2 id="c5-balance">Why it always balances</h2>
+<p class="sub">Spend less, spend more, and the two sides still agree.</p>
+<p>The technical reason is double entry: each transaction is recorded once as a debit and once as a credit, so the totals match. A more useful reason is that liabilities are <b>sources</b> of funds and assets are <b>uses</b>. If you raise 100 and spend 100, the sides agree.</p>
+<p>Spend only 90 and the unspent 10 is cash in the bank, which is itself a current asset. Spend 110 and the additional 10 must have come from somewhere. It is owed to suppliers, so it appears as creditors, a current liability. There is no way of making the sides differ.</p>
+<figure class="panel" id="c5-f2">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Presets"><button type="button" class="btn" data-set="spend=90">Spend 90</button><button type="button" class="btn" data-set="spend=100">Spend 100</button><button type="button" class="btn" data-set="spend=110">Spend 110</button></div></div>
+<div class="ctl cols"><label for="c5-f2-spend">Assets bought <input type="range" id="c5-f2-spend" data-k="spend" min="50" max="150" step="5" value="90" data-u=""> <output for="c5-f2-spend">90</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-f2-svg" viewBox="0 0 680 280" role="img" aria-label="Two columns that stay equal in height as the amount spent on assets changes. Unspent money appears as bank balance and overspending appears as creditors."></svg></div>
+<p class="log" id="c5-f2-log" aria-live="polite"></p>
+<figcaption><b>Figure 2.</b> Raise 100, then choose how much to spend. Cash or creditors fills the gap, and the two columns remain level.</figcaption>
+</figure>
+
+<h2 id="c5-sources">Four sources of funds</h2>
+<p class="sub">Two kinds of lender, each lending in two ways.</p>
+<p>When an organization needs money it borrows, from owners or from outsiders. The difference lies in the terms. <b>Outsiders</b>, such as banks, expect a fixed return, called interest, whether or not there is a profit, and they want the loan repaid on schedule. <b>Owners</b> get no promised return and do not expect their capital back while the business lives. If it earns nothing, they get nothing. In exchange for that risk, everything left after the others are paid belongs to them.</p>
+<p>The organization owes just as much to its owners as to its lenders. Managers who remember that tend to treat owners' money with the care usually reserved for a bank loan.</p>
+<h3>Who gets paid, and in what order</h3>
+<p>Suppose a new business raises 400 from its owners and borrows 600 at 10 percent. Its assets generate sales of 3,000. Four groups want a share, and they are paid in a strict order.</p>
+<ul>
+<li><b>Operating expenses</b> come first: employees, suppliers, rent, utilities. These take 1,600 and leave an operating profit of 1,400. It is also called <b>PBIT</b>, profit before interest and tax, or EBIT, with "earnings" in place of "profit".</li>
+<li><b>Lenders</b> come next. Interest on 600 at 10 percent is 60, leaving 1,340, the profit before tax or <b>PBT</b>.</li>
+<li><b>The government</b> takes tax, assumed here to be 340, leaving 1,000, the profit after tax or <b>PAT</b>.</li>
+<li><b>Owners</b> come last, and the entire PAT is theirs.</li>
+</ul>
+<p>Yet the owners will not receive 1,000 in cash. The usual explanation is that the business needs money to expand. Lamba puts another reason first: profit is not money. A company with a profit of 1,000 will almost never have 1,000 in the bank as well. Even if it did, it would usually reinvest a large part.</p>
+<p>Say it pays a <b>dividend</b> of 50 percent on the 400 of capital, which is 200. The other 800 still belongs to the owners. They have not given it up. Yesterday the organization owed them 400, and today it owes them 1,200. The undistributed 800 goes to the Balance Sheet as <b>reserves and surplus</b>, and capital plus reserves is the owners' <b>net worth</b>.</p>
+<figure class="panel" id="c5-f3">
+<div class="ctl"><div class="grp-b" role="group" aria-label="Presets"><button type="button" class="btn" data-set="sales=3000,opex=1600,tax=340,div=50">The book's example</button><button type="button" class="btn" data-set="sales=1800,opex=1600,tax=40,div=0">Thin year</button></div></div>
+<div class="ctl cols"><label for="c5-f3-sales">Sales <input type="range" id="c5-f3-sales" data-k="sales" min="1000" max="4000" step="100" value="3000" data-u=""> <output for="c5-f3-sales">3,000</output></label><label for="c5-f3-opex">Operating expenses <input type="range" id="c5-f3-opex" data-k="opex" min="500" max="3000" step="100" value="1600" data-u=""> <output for="c5-f3-opex">1,600</output></label><label for="c5-f3-tax">Tax <input type="range" id="c5-f3-tax" data-k="tax" min="0" max="600" step="10" value="340" data-u=""> <output for="c5-f3-tax">340</output></label><label for="c5-f3-div">Dividend on capital of 400 <input type="range" id="c5-f3-div" data-k="div" min="0" max="100" step="5" value="50" data-u="%"> <output for="c5-f3-div">50%</output></label></div>
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-f3-svg" viewBox="0 0 680 330" role="img" aria-label="A waterfall from sales down through operating expenses, interest, tax and dividend to the amount retained in reserves."></svg></div>
+<p class="log" id="c5-f3-log" aria-live="polite"></p>
+<figcaption><b>Figure 3.</b> From the top line to reserves. Interest stays at 60 in good years and bad, so a fall in sales lands entirely on the owners. Tax and dividend are limited to the profit available.</figcaption>
+</figure>
+<h3>The fourth source</h3>
+<p>Sometimes an organization borrows goods rather than money. Buying from suppliers on credit is a loan in kind, and appears as <b>creditors</b>. That completes the set.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Comparison table"><table class="cmp"><thead><tr><th scope="col"></th><th scope="col">Direct</th><th scope="col">Indirect or in kind</th></tr></thead><tbody><tr><td>Owners</td><td>Capital they put in</td><td>Reserves: profits they left in</td></tr><tr><td>Outsiders</td><td>Loans, in money</td><td>Creditors, in goods</td></tr></tbody></table></div>
+
+<h2 id="c5-how-much">How much money should you raise?</h2>
+<p class="sub">Too little is a problem. Too much is a bigger one.</p>
+<p>Funds should be collected to a plan. Without one, a business discovers as it invests that it has raised too little and cannot finish, or too much and has money left over. Everyone sees why a shortage hurts. Lamba insists that an excess hurts more, and makes it his mantra: "Less is bad; more is worse!" The reason, developed in <a href="../improving-profitability/">Chapter 7</a>, is that every unit of money raised has a cost, whether or not it earns anything.</p>
+<p>The same answer applies to inventory, to debtors and to cash in the bank. Should there be more or less? Neither. Each has an optimum level.</p>
+
+<h2 id="c5-uses">Two uses of funds</h2>
+<p class="sub">Infrastructure, and the money to run it.</p>
+<p>The first use is infrastructure, or <b>fixed assets</b>: land, buildings and equipment for a manufacturer, showrooms and warehouses for a trader, computers and licences for a software company.</p>
+<p>The second is easy to forget. Picture a manufacturer that spends everything on an excellent factory and then wins a large order. It probably cannot fulfil it, because a factory needs <b>working capital</b> to operate. Three needs appear in turn:</p>
+<ul>
+<li><b>Inventory.</b> Few customers pay in advance, so the company must buy raw material itself. A prudent business already holds enough to start at once.</li>
+<li><b>Cash.</b> The order takes three months, but salaries and rent are due on the first of the month. Income is sporadic, while expenses are continuous.</li>
+<li><b>Debtors.</b> The goods are delivered on 60 days' credit. For two more months the company carries on without being paid. Selling on credit makes it a banker to its customer, lending goods instead of money.</li>
+</ul>
+<figure class="plate">
+<p class="diagram-hint" hidden>Scroll sideways to see the full diagram.</p>
+<div class="scroll diagram-surface" tabindex="0" role="region" aria-label="Scrollable diagram"><svg class="dg" id="c5-f4-svg" viewBox="0 0 680 290" role="img" aria-label="The completed Balance Sheet of 2,000. Sources are capital 400, reserves 800, loan 600 and creditors 200. Uses are fixed assets 1,500 and working capital 500."></svg></div>
+<figcaption><b>Figure 4.</b> The example completed. Capital of 400 and reserves of 800 make a net worth of 1,200. The 2,000 raised has gone into fixed assets and working capital.</figcaption>
+</figure>
+
+<div class="note remember">
+<h2>If you remember nothing else</h2>
+<ul>
+<li>Liabilities are sources of funds and assets are uses, so the two sides always match.</li>
+<li>There are four sources: capital, reserves, loans and creditors.</li>
+<li>Money from sales goes to operating expenses, then lenders, then tax, and finally owners.</li>
+<li>Profit left in the business still belongs to the owners. It adds to their net worth as reserves.</li>
+<li>Never put everything into fixed assets. Inventory, cash and debtors need funding too.</li>
+<li>Raise and hold the optimum amount. A shortage is bad and an excess is worse.</li>
+</ul>
+</div>
+<p class="next">Next, <a href="../good-financial-management/">Chapter 6</a>: two short rules that, followed faithfully, prevent most financial trouble.</p>
+<footer class="chapter-source">A standalone study guide to Chapter 5 of <i>Romancing the Balance Sheet</i> by Anil Lamba (Revised Edition, Drawbridge, 2013), pages 73–87, written in new words with redrawn diagrams. Figure 2 and Figure 3 let you vary the book's numbers. The thin year is an added example.</footer>

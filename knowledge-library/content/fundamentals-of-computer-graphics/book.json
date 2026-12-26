@@ -3,6 +3,7 @@
   "libraryOrder": 8,
   "author": "Steve Marschner and Peter Shirley",
   "edition": "4th edition",
+  "field": "Computing",
   "subject": "Computer graphics",
   "description": "A study guide to the mathematics and algorithms behind computer graphics, from rasterization and ray tracing to animation, perception, and visualization.",
   "theme": {

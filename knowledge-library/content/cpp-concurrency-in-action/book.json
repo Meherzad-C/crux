@@ -5,6 +5,7 @@
   "publisher": "Manning",
   "edition": "2nd edition",
   "year": 2019,
+  "field": "Computing",
   "subject": "C++ programming",
   "description": "A guide to threads, synchronization, the memory model, and the design and testing of concurrent C++ programs.",
   "theme": {

@@ -4,6 +4,7 @@
   "author": "Randal W. Beard and Timothy W. McLain",
   "publisher": "Princeton University Press",
   "year": 2012,
+  "field": "Engineering",
   "subject": "Guidance and control",
   "description": "How a small fixed-wing aircraft flies itself: coordinate frames, flight dynamics and aerodynamics, autopilot design, sensors and state estimation, and path following, path management, path planning and vision-based guidance.",
   "theme": {

@@ -5,6 +5,7 @@
   "edition": "5th edition",
   "publisher": "Wiley",
   "year": 2022,
+  "field": "Engineering",
   "subject": "Aerospace engineering",
   "description": "A systems-level guide to unmanned aircraft: the air vehicle, control stations, payloads, data links, and launch and recovery, and how their tradeoffs shape a working UAV system.",
   "theme": {

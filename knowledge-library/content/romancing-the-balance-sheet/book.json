@@ -1,0 +1,35 @@
+{
+  "title": "Romancing the Balance Sheet",
+  "libraryOrder": 11,
+  "author": "Anil Lamba",
+  "edition": "Revised edition",
+  "publisher": "Drawbridge",
+  "year": 2013,
+  "field": "Business and finance",
+  "subject": "Financial management",
+  "description": "Finance for people who own, run or manage a business: how to read a Profit & Loss account and a Balance Sheet, two rules that keep a company solvent, and how break-even, leverage and funds flow guide everyday decisions.",
+  "theme": {
+    "cover": ["#b04d18", "#7a3510"],
+    "accent": ["#b1440c", "#ff9a5a"],
+    "support": ["#1f6491", "#7fb8e6"],
+    "tint": ["#fbe9de", "#3a2417"],
+    "heading": ["#9c4312", "#f3b48a"]
+  },
+  "chapters": [
+    {"number": 1, "slug": "so-you-think-you-are-a-non-finance-person", "title": "So you think you are a non-Finance person!", "part": "I. Getting your basics right", "interactive": true},
+    {"number": 2, "slug": "the-two-basic-financial-statements", "title": "The two basic financial statements", "part": "I. Getting your basics right", "interactive": true},
+    {"number": 3, "slug": "do-you-really-know-what-profit-is", "title": "Do you really know what profit is?", "part": "I. Getting your basics right", "interactive": true},
+    {"number": 4, "slug": "how-inventory-impacts-profit", "title": "How inventory impacts profit", "part": "I. Getting your basics right", "interactive": true},
+    {"number": 5, "slug": "a-closer-look-at-the-balance-sheet", "title": "A closer look at the Balance Sheet", "part": "I. Getting your basics right", "interactive": true},
+    {"number": 6, "slug": "good-financial-management", "title": "Good financial management: the two golden rules", "part": "II. Managing your finances better", "interactive": true},
+    {"number": 7, "slug": "improving-profitability", "title": "Improving profitability: applying Rule I", "part": "II. Managing your finances better", "interactive": true},
+    {"number": 8, "slug": "how-to-read-a-balance-sheet", "title": "How to read a Balance Sheet using Rule II", "part": "II. Managing your finances better", "interactive": true},
+    {"number": 9, "slug": "net-working-capital-and-the-credibility-trap", "title": "Net working capital and the credibility trap", "part": "II. Managing your finances better", "interactive": true},
+    {"number": 10, "slug": "trading-on-equity", "title": "Trading on equity", "part": "III. Maximizing your profits", "interactive": true},
+    {"number": 11, "slug": "marginal-costing-and-break-even-analysis", "title": "Marginal costing and break-even analysis", "part": "III. Maximizing your profits", "interactive": true},
+    {"number": 12, "slug": "leverage-analysis", "title": "Leverage analysis", "part": "III. Maximizing your profits", "interactive": true},
+    {"number": 13, "slug": "funds-flow-analysis", "title": "Funds-flow analysis", "part": "IV. Romancing the numbers", "interactive": true},
+    {"number": 14, "slug": "creating-financially-intelligent-organizations", "title": "Creating financially intelligent organizations", "part": "V. Financially intelligent organizations", "interactive": true},
+    {"number": 15, "slug": "financial-literacy-for-all", "title": "Financial literacy for all", "part": "VI. Financial literacy for all", "interactive": true}
+  ]
+}

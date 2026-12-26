@@ -28,8 +28,8 @@ export function page({ title, shareTitle = title, description, path = '', previe
   <meta property="og:image:alt" content="${escapeHtml(previewAlt)}">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:,">
-  <script src="${root}assets/theme.js?v=4"></script>
-  <link rel="stylesheet" href="${root}assets/reader.css?v=12">
+  <script src="${root}assets/theme.js?v=5"></script>
+  <link rel="stylesheet" href="${root}assets/reader.css?v=14">
   <link rel="stylesheet" href="${root}assets/books.css">
   ${view === 'reader' ? `<link rel="stylesheet" href="${chapterStyles}">` : ''}
   ${view === 'reader' ? `<script type="module" src="${root}assets/diagram-viewer.js?v=2"></script>` : ''}
@@ -53,8 +53,11 @@ export function page({ title, shareTitle = title, description, path = '', previe
 `;
 }
 
+// The library shows one shelf per field, in this order. A field without books is left out.
+export const fields = ['Computing', 'Engineering', 'Science', 'Business and finance', 'Skills and hobbies'];
+
 export function catalogue(books) {
-  const cards = books.map((book) => {
+  const card = (book) => {
     const firstChapter = book.chapters[0];
     const chapterPath = firstChapter ? `${firstChapter.slug}/` : '';
     return `
@@ -65,6 +68,16 @@ export function catalogue(books) {
             <span class="cover-byline">${escapeHtml(book.author)}</span>
           </a>
         </li>`;
+  };
+  const shelves = fields.map((field) => {
+    const cards = books.filter((book) => book.field === field).map(card).join('');
+    const id = field.toLowerCase().replaceAll(' ', '-');
+    return cards && `
+        <section class="field-shelf" id="${id}" aria-labelledby="${id}-heading">
+          <h2 id="${id}-heading">${escapeHtml(field)}</h2>
+          <ul class="bookshelf">${cards}
+          </ul>
+        </section>`;
   }).join('');
 
   return `<main id="main">
@@ -73,8 +86,7 @@ export function catalogue(books) {
       <p>Understand more. Read less.</p>
       <div class="shelf-display">
         <div class="library-geometry" aria-hidden="true"></div>
-        <ul class="bookshelf">${cards}
-        </ul>
+${shelves}
       </div>
     </section>
     <section id="about" class="about" aria-labelledby="about-heading">
@@ -112,6 +124,7 @@ export function overview(book) {
       <h1>${escapeHtml(book.title)}</h1>
       <p class="book-credit">${credit}</p>
       <p class="book-description">${escapeHtml(book.description)}</p>
+      ${book.chapters.length ? `<a class="start-reading" id="start-reading" href="${book.chapters[0].slug}/" data-open-book><span>Start reading</span> <span aria-hidden="true">→</span></a>` : ''}
     </header>
     <section class="contents" aria-labelledby="contents-heading">
       <h2 id="contents-heading">Available chapters</h2>

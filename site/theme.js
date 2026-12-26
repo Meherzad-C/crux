@@ -124,6 +124,17 @@
       location.assign(target.href);
     });
 
+    const startReading = document.getElementById('start-reading');
+    if (startReading && document.referrer) {
+      // A reader who came from a chapter returns to it instead of starting over.
+      const previous = [...document.querySelectorAll('.chapter-list a')]
+        .find((link) => link.href === document.referrer.split(/[?#]/)[0]);
+      if (previous) {
+        startReading.href = previous.href;
+        startReading.firstElementChild.textContent = 'Continue Chapter ' + previous.querySelector('.chapter-number').textContent;
+      }
+    }
+
     const rail = document.getElementById('chapter-rail');
     if (rail) {
       const sectionToggle = document.getElementById('section-toggle');
