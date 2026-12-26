@@ -144,7 +144,7 @@ drawDiagram('c15-chain', {
     });
     if (fov < 1) s += svgTxt(20, 284, `field of view cropped to ${fov === 0.5 ? 'half' : 'a quarter'} each way: ${fmt(fov * fov * 100)}% of the ground area per frame`, 'el m', 'start');
     $('c15-calc').innerHTML = s;
-    $('c15-calc-log').textContent = `640 × 480 × ${fov === 1 ? '' : `${fov}² × `}${bpp} bits × ${fps} fps = ${rate >= 1e6 ? `${fmt(rate / 1e6, 2)} Mbps` : `${fmt(rate / 1e3)} kbps`}, against a ${fmt(cap / 1e6, 1)} Mbps link: ${fits ? 'it fits' : 'too much — compress harder, lower the frame rate or crop'}.`;
+    $('c15-calc-log').textContent = `640 × 480 × ${fov === 1 ? '' : `${fov}² × `}${bpp} bits × ${fps} fps = ${rate >= 1e6 ? `${fmt(rate / 1e6, 2)} Mbps` : `${fmt(rate / 1e3)} kbps`}, against a ${fmt(cap / 1e6, 1)} Mbps link: ${fits ? 'it fits' : 'too much - compress harder, lower the frame rate or crop'}.`;
   };
   for (const k of ['bpp', 'fps', 'fov', 'link']) el[k].addEventListener('change', draw);
   el.imc.addEventListener('change', draw);

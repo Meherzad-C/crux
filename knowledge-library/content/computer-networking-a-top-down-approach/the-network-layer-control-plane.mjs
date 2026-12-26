@@ -70,7 +70,7 @@ const draw=()=>{
   [10,20,30,40,50,60].forEach(v=>o+=svgTxt(X0-6,Y(v)+4,v,'ix','end'));
   const pl=j=>seq.map((s,i)=>(i?'L':'M')+X(i).toFixed(1)+','+Y(s[j]).toFixed(1)).join('');
   o+=`<path class="e r" d="${pl(0)}"/><path class="e" data-appearance="blue-series" stroke-dasharray="5 3" d="${pl(1)}"/>`;
-  o+=svgTxt(X0+8,18,'— y’s cost to x','el r','start')+svgTxt(X0+140,18,'- - z’s cost to x','el b','start');
+  o+=svgTxt(X0+8,18,'- y’s cost to x','el r','start')+svgTxt(X0+140,18,'- - z’s cost to x','el b','start');
   o+=svgTxt(X0+W,Y0+18,`${n} update${n===1?'':'s'} →`,'ix','end');
   const sv=document.getElementById('c5-dv');sv.setAttribute('viewBox','0 0 680 252');sv.innerHTML=o;
   const f=seq[n];
@@ -90,7 +90,7 @@ const draw=()=>{
   [[A,x0],[B,x0+cw+14]].forEach(([r,x])=>{o+=`<rect class="nd ce b" x="${x}" y="14" width="${cw}" height="48" rx="4"/>`+svgTxt(x+cw/2,34,`route ${r.n}`,'nl')+svgTxt(x+cw/2,52,`${r.path} · ${r.cost} hops to exit · pref ${r.pref}`,'ix');});
   let decided=null;
   rules.forEach(([name,f,dir],i)=>{const y=80+i*44;o+=svgTxt(14,y+20,name,'el','start');
-    if(decided){[[A,x0],[B,x0+cw+14]].forEach(([r,x])=>o+=svgTxt(x+cw/2,y+20,'—','ix'));return;}
+    if(decided){[[A,x0],[B,x0+cw+14]].forEach(([r,x])=>o+=svgTxt(x+cw/2,y+20,'-','ix'));return;}
     const vals=live.map(f),best=dir==='max'?Math.max(...vals):Math.min(...vals),keep=live.filter(r=>f(r)===best);
     [[A,x0],[B,x0+cw+14]].forEach(([r,x])=>{const was=live.includes(r),k=keep.includes(r);
       o+=`<rect class="nd ce ${!was?'x':k?'':'h'}" x="${x}" y="${y}" width="${cw}" height="30" rx="4"/>`+svgTxt(x+cw/2,y+20,!was?'already out':k?(keep.length===1?'kept: wins':'kept (tie)'):'eliminated',k&&keep.length===1?'nl r':'el');});

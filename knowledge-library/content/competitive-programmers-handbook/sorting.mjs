@@ -98,7 +98,7 @@ const draw=()=>{const x0=40,w=40,y=62;let s=arrowDefs('c3-bs');
     if(st.last){const [p,q]=st.last,px=x0+p*w+w/2,qx=x0+q*w+w/2;s+=`<path d="M${px},${y-20}Q${(px+qx)/2},${y-52} ${qx-2},${y-21}" fill="none" stroke="var(--red)" stroke-width="1.8" marker-end="url(#c3-bs-r)"/>`;}}
   s+=cellRow(x0,y,A,{w,cls});
   Object.entries(marks).forEach(([i,l])=>s+=`<text class="el ${meth===1&&l.includes('mid')||meth===2&&l.includes('k')?'r':'b'}" x="${x0+i*w+w/2}" y="${y+56}" text-anchor="middle">${l.join(' = ')}</text>`);
-  s+=`<text class="nl" x="${x0}" y="${y+92}">probes: ${st.probes}</text><text class="el m" x="${x0+110}" y="${y+92}">${meth===1?'region a…b shown in blue':'jump length now '+(st.b>=1?st.b:'—')}</text>`;
+  s+=`<text class="nl" x="${x0}" y="${y+92}">probes: ${st.probes}</text><text class="el m" x="${x0+110}" y="${y+92}">${meth===1?'region a…b shown in blue':'jump length now '+(st.b>=1?st.b:'-')}</text>`;
   const sv=document.getElementById('c3-bs');sv.setAttribute('viewBox','0 0 720 168');sv.innerHTML=s;
   document.getElementById('c3-slog').innerHTML=st.msg?st.msg.replace(/(Found\.|found\.|not in the array\.)/,'<b>$1</b>'):(meth===1?`Searching for ${x}. The active region is the whole array, 0…15.`:`Searching for ${x}. Start at position 0 with jump length 8.`);
   document.getElementById('c3-sstep').disabled=st.done;};

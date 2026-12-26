@@ -124,7 +124,7 @@ for (const slug of bookDirs) {
 
 books.sort((first, second) => first.libraryOrder - second.libraryOrder);
 files.set('index.html', { text: page({
-  title: 'Crux — Understand more. Read less.',
+  title: 'Crux - Understand more. Read less.',
   description: 'Condensed, standalone versions of books on a wide range of subjects, with clear explanations, examples, diagrams and interactive visualisations.',
   ...libraryPreview, root: './', main: catalogue(books),
 }) });

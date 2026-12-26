@@ -23,7 +23,7 @@ const draw=()=>{const s=S[k];let edges,nodes,extra='';
     edges=E.map(([a,b,w])=>({a:String(a),b:String(b),label:String(w),cls:stOf[key(a,b)]==='add'?'r':stOf[key(a,b)]==='skip'?'g':'',lo:a===1&&b===2||a===2&&b===5?-14:14}));
     nodes=Object.entries(P).map(([id,[x,y]])=>({id,x,y,label:id,r:19}));
     extra+=`<text class="el m" x="640" y="26">sorted edges</text>`;
-    s.L.forEach(([a,b,w],i)=>{const y=50+i*28,st=s.st[i];extra+=`<text class="el ${st==='add'?'r':st==='skip'?'m':''}" x="640" y="${y}" ${i===s.cur?'style="font-weight:700"':''}>${i===s.cur?'▸ ':''}${a}–${b}  ·  ${w}${st==='add'?'  ✓':st==='skip'?'  skip':''}</text>`;});
+    s.L.forEach(([a,b,w],i)=>{const y=50+i*28,st=s.st[i];extra+=`<text class="el ${st==='add'?'r':st==='skip'?'m':''}" x="640" y="${y}" ${i===s.cur?'data-appearance="bold"':''}>${i===s.cur?'▸ ':''}${a}–${b}  ·  ${w}${st==='add'?'  ✓':st==='skip'?'  skip':''}</text>`;});
     extra+=`<text class="nl" x="640" y="${60+8*28}">total ${s.tot}</text>`;}
   else{edges=E.map(([a,b,w])=>({a:String(a),b:String(b),label:String(w),cls:s.used.includes(key(a,b))?'r':'',lo:a===1&&b===2||a===2&&b===5?-14:14}));
     nodes=Object.entries(P).map(([id,[x,y]])=>({id,x,y,label:id,r:19,cls:s.inT.includes(+id)?'b':''}));

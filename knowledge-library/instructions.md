@@ -1,4 +1,4 @@
-# Crux — Understand more. Read less. 
+# Crux - Understand more. Read less. 
 Project Instructions
 
 ## 1. Project vision

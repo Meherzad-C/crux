@@ -68,7 +68,7 @@ const draw=()=>{
   let a='',b='';for(let i=0;i<=120;i++){const q=i/200;a+=(i?'L':'M')+X(q).toFixed(1)+','+Y(sl(q)).toFixed(1);b+=(i?'L':'M')+X(q).toFixed(1)+','+Y(pu(q)).toFixed(1);}
   o+=`<path class="e r" d="${a}"/><path class="e" data-appearance="blue-series" stroke-dasharray="6 4" d="${b}"/>`;
   o+=`<circle class="fr" cx="${X(p)}" cy="${Y(sl(p))}" r="5"/><circle class="fb" cx="${X(p)}" cy="${Y(pu(p))}" r="5"/>`;
-  o+=svgTxt(X0+8,18,'— slotted ALOHA','el r','start')+svgTxt(X0+150,18,'- - pure ALOHA','el b','start')+svgTxt(X0+W,Y0+34,'transmit probability p →','ix','end')+svgTxt(X0+6,Y0-H-2,'efficiency','ix','start');
+  o+=svgTxt(X0+8,18,'- slotted ALOHA','el r','start')+svgTxt(X0+150,18,'- - pure ALOHA','el b','start')+svgTxt(X0+W,Y0+34,'transmit probability p →','ix','end')+svgTxt(X0+6,Y0-H-2,'efficiency','ix','start');
   const sv=document.getElementById('c6-aloha');sv.setAttribute('viewBox','0 0 680 270');sv.innerHTML=o;
   const ps=1/N,pp=1/(2*N-1);
   document.getElementById('c6-alog').textContent=`N = ${N}, p = ${p.toFixed(2)}: slotted ${(sl(p)*100).toFixed(1)}%, pure ${(pu(p)*100).toFixed(1)}% of the time doing useful work. Best possible with ${N} nodes: slotted ${(sl(ps)*100).toFixed(1)}% at p = ${ps.toFixed(3)}, pure ${(pu(pp)*100).toFixed(1)}% at p = ${pp.toFixed(3)}.`;

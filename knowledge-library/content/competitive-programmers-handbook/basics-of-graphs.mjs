@@ -54,7 +54,7 @@ const draw=()=>{
   const adj={1:[],2:[],3:[],4:[]},M=[...Array(5)].map(()=>Array(5).fill(0));
   E.forEach(([a,b,w])=>{const v=wt?w:1;adj[a].push(wt?`{${b},${w}}`:b);M[a][b]=v;if(!dir){adj[b].push(wt?`{${a},${w}}`:a);M[b][a]=v;}});
   const box=(t,h)=>`<div data-appearance="representation"><div data-appearance="representation-title">${t}</div>${h}</div>`;
-  const lists=[1,2,3,4].map(i=>`adj[${i}] = ${adj[i].join(', ')||'—'}`).join('<br>');
+  const lists=[1,2,3,4].map(i=>`adj[${i}] = ${adj[i].join(', ')||'-'}`).join('<br>');
   const mat=`<table data-appearance="matrix">`+`<tr><td></td>${[1,2,3,4].map(j=>`<td data-appearance="matrix-heading">${j}</td>`).join('')}</tr>`+[1,2,3,4].map(i=>`<tr><td data-appearance="matrix-row-label">${i}</td>${[1,2,3,4].map(j=>`<td data-appearance="matrix-entry ${M[i][j]?'matrix-selected':''}">${M[i][j]}</td>`).join('')}</tr>`).join('')+'</table>';
   const el=E.map(([a,b,w])=>wt?`(${a}, ${b}, ${w})`:`(${a}, ${b})`).join('<br>');
   document.getElementById('c11-reps').innerHTML=box('Adjacency lists',lists)+box('Adjacency matrix',mat)+box('Edge list',el);

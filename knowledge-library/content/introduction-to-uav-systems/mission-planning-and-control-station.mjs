@@ -122,7 +122,7 @@ drawDiagram('c8-bridge', {
       { on: [P], bus: true, text: 'Payload WS waits a random delay, then broadcasts the packet onto the bus.' },
       { on: [P, 3], bus: true, clash: true, text: 'The recorder started transmitting at the same moment: a collision destroys both packets. Both detect it and back off for longer random delays.' },
       { on: [P], bus: true, text: 'Payload WS retries after its back-off. This time the bus is quiet.' },
-      { on: [0, 1, 2, 3, 4, 5], bus: true, got: D, text: 'Every device sees the packet and checks the address; only the data-link interface accepts it. Delivered — but a busy bus means more collisions and slower traffic.' },
+      { on: [0, 1, 2, 3, 4, 5], bus: true, got: D, text: 'Every device sees the packet and checks the address; only the data-link interface accepts it. Delivered - but a busy bus means more collisions and slower traffic.' },
     ],
     ring: [
       { on: [], token: 4, text: 'Token ring: devices sit in sequence on a closed loop. The token is at the computer.' },
@@ -135,7 +135,7 @@ drawDiagram('c8-bridge', {
     star: [
       { on: [], text: 'Star: every device connects to a central controller, which sets up each connection.' },
       { on: [P], spoke: [P], text: 'Payload WS asks the controller for a connection to the data link.' },
-      { on: [P, D], spoke: [P, D], got: D, text: 'The controller links the two directly and the message is delivered. Other devices are undisturbed; simple and cheap when devices are close together — but everything depends on the controller.' },
+      { on: [P, D], spoke: [P, D], got: D, text: 'The controller links the two directly and the message is delivered. Other devices are undisturbed; simple and cheap when devices are close together - but everything depends on the controller.' },
     ],
   };
   const buttons = [...document.querySelectorAll('[data-t]')];

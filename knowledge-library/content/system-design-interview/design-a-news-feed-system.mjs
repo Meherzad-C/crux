@@ -16,7 +16,7 @@ const fdraw=()=>{
   o.push(`<path class="e" d="M140,155 H160 V80 H178" marker-end="url(#c11m-a)"/>`);
   if(push)o.push(`<path class="e" d="M140,177 H160 V252 H178" marker-end="url(#c11m-a)"/>`);
   for(let i=0;i<N;i++){const y=Y(i),on=i<act;
-    o.push(`<rect x="470" y="${y-10}" width="90" height="20" rx="4" class="${push||on?'fo':'fm'}" opacity="${push||on?.35:.6}"/>`,svgTxt(515,y+4,push||on?'post 9013':'—','el'));
+    o.push(`<rect x="470" y="${y-10}" width="90" height="20" rx="4" class="${push||on?'fo':'fm'}" opacity="${push||on?.35:.6}"/>`,svgTxt(515,y+4,push||on?'post 9013':'-','el'));
     o.push(`<circle cx="600" cy="${y}" r="8" class="${on?'fo':'fm'}"/>`,svgTxt(616,y+4,on?'opens app today':'inactive',on?'el':'el m','start'));
     if(push)o.push(`<path class="e${on?'':' r'}" d="M310,252 L468,${y}" marker-end="url(#c11m-${on?'a':'r'})"/>`);
     else if(on)o.push(`<path class="e" data-appearance="blue-dash" d="M310,80 L468,${y}" marker-end="url(#c11m-b)"/>`);}

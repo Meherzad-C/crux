@@ -31,7 +31,7 @@ const draw=()=>{
   M.forEach((m,i)=>{let d='';for(let v=0;v<=30;v+=0.5){d+=(v?'L':'M')+X(v).toFixed(1)+','+Y(ber(m,v)).toFixed(1);}
     const st=m[3]==='b'?'data-appearance="blue-series"':m[3]==='k'?'':'';o+=`<path class="e ${m[3]==='r'?'r':''}" ${st} d="${d}"${best===m?' stroke-width="3"':''}/>`;
     o+=`<circle class="${m[3]==='b'?'fb':m[3]==='r'?'fr':'fk'}" cx="${X(s)}" cy="${Y(ber(m,s))}" r="${best===m?6:4}"/>`;
-    o+=svgTxt(X0+8+i*190,18,'— '+m[0],m[3]==='b'?'el b':m[3]==='r'?'el r':'el','start');});
+    o+=svgTxt(X0+8+i*190,18,'- '+m[0],m[3]==='b'?'el b':m[3]==='r'?'el r':'el','start');});
   o+=svgTxt(X0+W,Y0+34,'SNR (dB) →','ix','end')+svgTxt(X0+6,40,'bit error rate (log scale)','ix','start');
   const sv=document.getElementById('c7-bers');sv.setAttribute('viewBox','0 0 680 300');sv.innerHTML=o;
   const f=b=>b<=1e-12?'below 10⁻¹²':b.toExponential(1);

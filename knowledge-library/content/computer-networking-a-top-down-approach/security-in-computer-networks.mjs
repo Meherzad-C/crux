@@ -121,7 +121,7 @@ const sv=document.getElementById('c8-ipsec');sv.setAttribute('viewBox','0 0 680 
 {
 const IN=a=>a.startsWith('222.22.');
 const R=[{a:'allow',s:'in',d:'out',p:'TCP',sp:'>1023',dp:'80',f:'any'},{a:'allow',s:'out',d:'in',p:'TCP',sp:'80',dp:'>1023',f:'ACK',ck:1},
- {a:'allow',s:'in',d:'out',p:'UDP',sp:'>1023',dp:'53',f:'—'},{a:'allow',s:'out',d:'in',p:'UDP',sp:'53',dp:'>1023',f:'—',ck:1},{a:'deny',s:'all',d:'all',p:'all',sp:'all',dp:'all',f:'all'}];
+ {a:'allow',s:'in',d:'out',p:'UDP',sp:'>1023',dp:'53',f:'-'},{a:'allow',s:'out',d:'in',p:'UDP',sp:'53',dp:'>1023',f:'-',ck:1},{a:'deny',s:'all',d:'all',p:'all',sp:'all',dp:'all',f:'all'}];
 const PK=[{s:'222.22.1.7',d:'37.96.87.123',p:'TCP',sp:12699,dp:80,ack:0,conn:0},{s:'37.96.87.123',d:'222.22.1.7',p:'TCP',sp:80,dp:12699,ack:1,conn:1},
  {s:'150.23.23.155',d:'222.22.1.7',p:'TCP',sp:80,dp:12543,ack:1,conn:0},{s:'150.23.23.155',d:'222.22.1.7',p:'TCP',sp:1035,dp:80,ack:0,conn:0},
  {s:'222.22.1.7',d:'68.87.71.226',p:'UDP',sp:5555,dp:53,ack:0,conn:0},{s:'93.184.216.34',d:'222.22.1.7',p:'UDP',sp:7070,dp:7070,ack:0,conn:0}];
@@ -140,7 +140,7 @@ const draw=()=>{
   C.forEach(([h,x])=>o+=svgTxt(x,80,h,'el b','start'));
   R.forEach((r,i)=>{const y=92+i*30;if(i===hit)o+=`<rect class="nd ce ${r.a==='allow'?'b':'h'}" x="8" y="${y}" width="664" height="26" rx="4"/>`;
     const nm=v=>v==='in'?'222.22/16':v==='out'?'outside':v;
-    [[i+1,14],[r.a,40],[nm(r.s),100],[nm(r.d),180],[r.p,260],[r.sp,320],[r.dp,400],[r.f,480],[st&&r.ck?'yes':'—',548]].forEach(([v,x])=>o+=svgTxt(x,y+18,v,i===hit?'nl':'el','start'));});
+    [[i+1,14],[r.a,40],[nm(r.s),100],[nm(r.d),180],[r.p,260],[r.sp,320],[r.dp,400],[r.f,480],[st&&r.ck?'yes':'-',548]].forEach(([v,x])=>o+=svgTxt(x,y+18,v,i===hit?'nl':'el','start'));});
   const ok=hit>=0&&R[hit].a==='allow';
   o+=svgTxt(14,262,`verdict: ${ok?'ALLOW':'DENY'} (rule ${hit+1})`,ok?'nl b':'nl r','start');
   const sv=document.getElementById('c8-fw');sv.setAttribute('viewBox','0 0 680 276');sv.innerHTML=o;

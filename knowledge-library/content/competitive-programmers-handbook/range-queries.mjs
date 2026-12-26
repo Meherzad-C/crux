@@ -39,7 +39,7 @@ s+=`<text class="nl" x="${x0+8*w+20}" y="${112}" data-appearance="fill-red">27 �
 const g0x=150,g0y=162,c=28,Q=[2,4,2,4];
 for(let r=0;r<6;r++)for(let q=0;q<6;q++){const inQ=r>=Q[0]&&r<=Q[1]&&q>=Q[2]&&q<=Q[3];s+=`<rect class="nd ce ${inQ?'b':''}" x="${g0x+q*c}" y="${g0y+r*c}" width="${c}" height="${c}"/>`;}
 const lab=[['A',4,4,'r'],['B',1,4,''],['C',4,1,''],['D',1,1,'']];
-lab.forEach(([L,r,q,k])=>s+=`<text class="cv" x="${g0x+q*c+c/2}" y="${g0y+r*c+c/2+5}" text-anchor="middle" ${k?'style="fill:var(--red)"':''}>${L}</text>`);
+lab.forEach(([L,r,q,k])=>s+=`<text class="cv" x="${g0x+q*c+c/2}" y="${g0y+r*c+c/2+5}" text-anchor="middle" ${k?'data-appearance="fill-red"':''}>${L}</text>`);
 s+=`<rect x="${g0x}" y="${g0y}" width="${5*c}" height="${5*c}" fill="none" stroke="var(--red)" stroke-width="1.6" stroke-dasharray="5 4"/>`;
 s+=svgTxt(g0x+6*c+28,g0y+30,'S(X) = sum of the rectangle from\nthe top-left corner down to cell X','el','start');
 s+=svgTxt(g0x+6*c+28,g0y+90,'shaded = S(A) − S(B) − S(C) + S(D)','el r','start');
@@ -71,7 +71,7 @@ const draw=()=>{const k=+ks.value;document.getElementById('c9-kv').textContent=k
   s+=cellRow(x0,30,A.slice(1),{w,h:36,i0:1,cls:(v,i)=>mode==='q'?(i+1<=k?'b':''):(i+1===k?'h':'')});
   for(let L=0;L<4;L++)s+=`<text class="el m" x="${x0-12}" y="${100+L*46+19}" text-anchor="end">length ${1<<L}</text>`;
   for(let t=1;t<=n;t++){const p=t&-t,L=Math.log2(p),y=100+L*46,on=vis.includes(t);
-    s+=`<rect class="nd ce ${on?(mode==='q'?'h':'b'):'g'}" x="${x0+(t-p)*w+3}" y="${y}" width="${p*w-6}" height="30" rx="5"/><text class="el" x="${x0+(t-p/2)*w}" y="${y+19}" text-anchor="middle" ${on?'style="font-weight:700"':''}>${t}: ${T[t]}</text>`;}
+    s+=`<rect class="nd ce ${on?(mode==='q'?'h':'b'):'g'}" x="${x0+(t-p)*w+3}" y="${y}" width="${p*w-6}" height="30" rx="5"/><text class="el" x="${x0+(t-p/2)*w}" y="${y+19}" text-anchor="middle" ${on?'data-appearance="bold"':''}>${t}: ${T[t]}</text>`;}
   const sv=document.getElementById('c9-fen');sv.setAttribute('viewBox','0 0 680 288');sv.innerHTML=s;
   document.getElementById('c9-flog').innerHTML=mode==='q'
    ?`sum(1, ${k}) = ${vis.map(t=>'tree['+t+']').join(' + ')} = ${vis.length>1?vis.map(t=>T[t]).join(' + ')+' = ':''}<b>${vis.reduce((a,t)=>a+T[t],0)}</b>. Indices visited: ${vis.map(t=>t+' ('+bin(t)+')').join(' → ')} → 0. Each step clears the lowest 1 bit.`

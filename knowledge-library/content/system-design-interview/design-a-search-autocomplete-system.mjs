@@ -21,7 +21,7 @@ const tdraw=()=>{
   if(tm==='cache'&&node!==null)o.push(svgTxt(16,24,`node "${node||'root'}" caches: `+(top.length?top.map(s=>`${s} ${FREQ[s]}`).join(', '):'nothing'),'el b','start'));
   const svg=document.getElementById('c13-tsvg');svg.setAttribute('viewBox','0 0 760 304');svg.innerHTML=o.join('');
   const visited=tm==='walk'?path.length+sub.length:path.length;
-  document.getElementById('c13-tstats').innerHTML=`<span><b>${visited}</b>nodes visited</span><span><b>${tm==='walk'?cands.length:0}</b>candidates sorted</span><span><b>${top.length?top.join(', '):'—'}</b>top ${K} suggestions</span>`;
+  document.getElementById('c13-tstats').innerHTML=`<span><b>${visited}</b>nodes visited</span><span><b>${tm==='walk'?cands.length:0}</b>candidates sorted</span><span><b>${top.length?top.join(', '):'-'}</b>top ${K} suggestions</span>`;
   document.getElementById('c13-tlog').innerHTML=node===null?`No node for "<b>${raw}</b>": the walk stops at "${path[path.length-1]||'root'}" and nothing is suggested.`
     :tm==='walk'?`Walk ${raw.length} step${raw.length===1?'':'s'} to "${raw||'root'}", then visit all <b>${sub.length}</b> nodes below it (shaded) to collect ${cands.length} quer${cands.length===1?'y':'ies'}, and sort them.${raw?'':' Under the root, that is the whole trie.'}`
     :`Walk ${raw.length} step${raw.length===1?'':'s'} to "${raw||'root'}" and read its <b>cached list</b>. No subtree traversal and no sorting, whatever the trie's size.`;

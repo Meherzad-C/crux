@@ -142,7 +142,7 @@ const draw=()=>{
   S.forEach((s,i)=>o+=`<circle class="fb" cx="${X(i).toFixed(1)}" cy="${Y(s).toFixed(1)}" r="3"/>`);
   const pl=A=>A.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1)).join('');
   o+=`<path class="e" d="${pl(Es)}" data-appearance="thick-series"/><path class="e r" d="${pl(Ts)}" stroke-dasharray="6 4"/>`;
-  o+=svgTxt(X0+6,18,'● SampleRTT (ms)','el b','start')+svgTxt(X0+170,18,'— EstimatedRTT','el','start')+svgTxt(X0+320,18,'- - TimeoutInterval','el r','start');
+  o+=svgTxt(X0+6,18,'● SampleRTT (ms)','el b','start')+svgTxt(X0+170,18,'- EstimatedRTT','el','start')+svgTxt(X0+320,18,'- - TimeoutInterval','el r','start');
   o+=svgTxt(X0+W,Y0+18,'segment number →','ix','end');
   const sv=document.getElementById('c3-rtt');sv.setAttribute('viewBox','0 0 680 274');sv.innerHTML=o;
   document.getElementById('c3-rlog').textContent=`α = ${al.toFixed(3)}, β = ${be.toFixed(2)}: final EstimatedRTT ${E.toFixed(0)} ms, DevRTT ${Dv.toFixed(0)} ms, TimeoutInterval ${(E+4*Dv).toFixed(0)} ms. ${miss} sample${miss===1?'':'s'} after the first few exceeded the timeout in force (each would cause a needless retransmission).`;
@@ -172,7 +172,7 @@ const draw=()=>{
   const pl=A=>A.map((v,i)=>(i?'L':'M')+X(i+1).toFixed(1)+','+Y(v).toFixed(1)).join('');
   o+=`<path class="e" data-appearance="blue-series" stroke-dasharray="6 4" d="${pl(T)}"/><path class="e r" d="${pl(Rn)}"/>`;
   T.forEach((v,i)=>o+=`<circle class="fb" cx="${X(i+1)}" cy="${Y(v)}" r="3.5"/>`);Rn.forEach((v,i)=>o+=`<circle class="fr" cx="${X(i+1)}" cy="${Y(v)}" r="3.5"/>`);
-  o+=svgTxt(X0+6,16,'— TCP Reno','el r','start')+svgTxt(X0+120,16,'- - TCP Tahoe','el b','start')+svgTxt(X0+W,16,'cwnd in segments, per round','ix','end');
+  o+=svgTxt(X0+6,16,'- TCP Reno','el r','start')+svgTxt(X0+120,16,'- - TCP Tahoe','el b','start')+svgTxt(X0+W,16,'cwnd in segments, per round','ix','end');
   const sv=document.getElementById('c3-cwnd');sv.setAttribute('viewBox','0 0 680 262');sv.innerHTML=o;
   document.getElementById('c3-cwlog').textContent=`Loss in round ${L} at cwnd = ${T[L-1]} (${lt==='dup'?'three duplicate ACKs':'timeout'}): ssthresh becomes ${ss2}. Next round, Reno ${Rn[L]} and Tahoe ${T[L]}.`+(L===8&&lt==='dup'?' This is the book’s example: Reno 9, Tahoe 1.':'');
 };

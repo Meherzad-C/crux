@@ -1,3 +1,3 @@
 # Crux
 
-Project headline: **Crux — Understand more. Read less.**
+Project headline: **Crux - Understand more. Read less.**

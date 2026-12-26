@@ -80,11 +80,8 @@ a { color: inherit; }
   background: var(--page);
 }
 :root[data-view="reader"] .topbar { background: var(--reading); }
-.topbar-start { display: flex; min-width: 0; align-items: center; gap: clamp(14px, 3vw, 38px); }
-.wordmark, .return-link, .theme-toggle { border: 0; background: transparent; min-height: 44px; }
+.wordmark, .theme-toggle { border: 0; background: transparent; min-height: 44px; }
 .wordmark { display: inline-flex; align-items: center; padding: 0; text-decoration: none; font-weight: 780; font-size: 1.48rem; letter-spacing: -.057em; }
-.return-link { display: inline-flex; align-items: center; text-decoration: none; padding: 0 .25rem; white-space: nowrap; color: var(--secondary); font-size: .84rem; }
-.return-link:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .theme-toggle { display: grid; place-items: center; min-width: 64px; padding: 0; border-radius: 24px; }
 .theme-track {
   position: relative;

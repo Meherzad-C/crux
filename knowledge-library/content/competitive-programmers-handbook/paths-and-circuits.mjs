@@ -74,7 +74,7 @@ const draw=()=>{const S=n===8?42:n===6?52:60,x0=(680-n*S)/2,y0=10;let s='';const
     if(v)s+=`<text class="cv" x="${x0+c*S+S/2}" y="${y0+r*S+S/2+5}" text-anchor="middle" data-appearance="ignore-pointer">${v}</text>`;
     else if(cd)s+=`<text class="el ${isNext?'r':'b'}" x="${x0+c*S+S/2}" y="${y0+r*S+S/2+5}" text-anchor="middle" data-appearance="ignore-pointer bold">${cd.w}</text>`;}
   sv.setAttribute('viewBox',`0 0 680 ${y0*2+n*S}`);sv.innerHTML=s;
-  document.getElementById('c19-klog').innerHTML=cnt===n*n?`<b>Tour complete</b>: all ${n*n} squares visited, each once.`:stuck?`<b>Stuck</b> after ${cnt} squares: no unvisited square is reachable. Try another start.`:`Move ${cnt}. The knight can reach ${cs.length} square${cs.length===1?'':'s'}; Warnsdorf picks the one with the fewest onward moves (${nx?nx.w:'—'}, red).`;
+  document.getElementById('c19-klog').innerHTML=cnt===n*n?`<b>Tour complete</b>: all ${n*n} squares visited, each once.`:stuck?`<b>Stuck</b> after ${cnt} squares: no unvisited square is reachable. Try another start.`:`Move ${cnt}. The knight can reach ${cs.length} square${cs.length===1?'':'s'}; Warnsdorf picks the one with the fewest onward moves (${nx?nx.w:'-'}, red).`;
   document.getElementById('c19-kstep').disabled=!nx;document.getElementById('c19-kall').disabled=!nx;};
 sv.addEventListener('click',e=>{const t=e.target.closest('[data-r]');if(t)start(+t.dataset.r,+t.dataset.c);});
 document.getElementById('c19-kstep').addEventListener('click',()=>{if(!step())stuck=cnt<n*n;draw();});

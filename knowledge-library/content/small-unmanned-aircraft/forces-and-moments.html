@@ -103,7 +103,7 @@
 <tr><td>C<sub>nβ</sub></td><td>Yaw static (weathercock) stability</td><td>&gt; 0</td><td>Yaws the nose into the relative wind, like a weathervane. It grows with tail size and tail arm.</td></tr>
 <tr><td>C<sub>mq</sub>, C<sub>lp</sub>, C<sub>nr</sub></td><td>Pitch, roll and yaw damping</td><td>usually &lt; 0</td><td>A moment that opposes the rotation, which damps the motion.</td></tr>
 <tr><td>C<sub>mδe</sub>, C<sub>lδa</sub>, C<sub>nδr</sub></td><td>Primary control derivatives</td><td>−, +, −</td><td>The intended moment per unit deflection. These act as the actuator gains.</td></tr>
-<tr><td>C<sub>lδr</sub>, C<sub>nδa</sub></td><td>Cross-control derivatives</td><td>—</td><td>Off-axis moments, such as yaw caused by aileron deflection.</td></tr>
+<tr><td>C<sub>lδr</sub>, C<sub>nδa</sub></td><td>Cross-control derivatives</td><td>-</td><td>Off-axis moments, such as yaw caused by aileron deflection.</td></tr>
 </tbody></table></div>
 <p>The signs of the primary control derivatives follow from the deflection convention. Positive elevator (trailing edge down) pitches the nose <i>down</i>, a negative moment, so C<sub>mδe</sub> &lt; 0. Positive aileron rolls right wing down, so C<sub>lδa</sub> &gt; 0. Positive rudder (trailing edge left) yaws the nose left, so C<sub>nδr</sub> &lt; 0. Chapter 5 shows that consistent signs place the linearised modes in the left half-plane.</p>
 

@@ -29,7 +29,7 @@ export function page({ title, shareTitle = title, description, path = '', previe
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:,">
   <script src="${root}assets/theme.js?v=4"></script>
-  <link rel="stylesheet" href="${root}assets/reader.css?v=11">
+  <link rel="stylesheet" href="${root}assets/reader.css?v=12">
   <link rel="stylesheet" href="${root}assets/books.css">
   ${view === 'reader' ? `<link rel="stylesheet" href="${chapterStyles}">` : ''}
   ${view === 'reader' ? `<script type="module" src="${root}assets/diagram-viewer.js?v=2"></script>` : ''}
@@ -38,12 +38,9 @@ export function page({ title, shareTitle = title, description, path = '', previe
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="topbar">
-    <div class="topbar-start">
-      <a class="wordmark" href="${root}" aria-label="Crux library">Crux</a>
-      ${view !== 'library' ? `<a href="${root}#library" class="return-link">← Library</a>` : ''}
-    </div>
+    <a class="wordmark" href="${root}" aria-label="Crux library">Crux</a>
     <div class="topbar-end">
-      ${view === 'library' ? '<a href="#about">About</a>' : ''}
+      ${view === 'library' ? '<a href="#about">About</a>' : `<a href="${root}#library">Library</a>`}
       <button type="button" class="theme-toggle" id="theme-toggle" role="switch" aria-label="Dark mode" aria-checked="false" hidden>
         <span class="theme-track" aria-hidden="true"><span class="theme-icon">☀︎</span><span class="theme-icon">☾</span></span>
       </button>
