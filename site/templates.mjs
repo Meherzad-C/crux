@@ -54,7 +54,7 @@ export function page({ title, shareTitle = title, description, path = '', previe
 }
 
 // The library shows one shelf per field, in this order. A field without books is left out.
-export const fields = ['Computing', 'Engineering', 'Science', 'Business and finance', 'Skills and hobbies'];
+export const fields = ['Computer Science', 'Engineering', 'Science', 'Business and Finance', 'Skills and Hobbies'];
 
 export function catalogue(books) {
   const card = (book) => {

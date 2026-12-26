@@ -3,7 +3,7 @@
   "libraryOrder": 5,
   "author": "Alex Xu",
   "year": 2020,
-  "field": "Computing",
+  "field": "Computer Science",
   "subject": "System design",
   "description": "A guide to system design interviews, with worked examples covering scaling, storage, messaging, and distributed systems.",
   "theme": {

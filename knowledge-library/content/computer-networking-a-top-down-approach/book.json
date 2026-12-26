@@ -5,7 +5,7 @@
   "edition": "8th edition",
   "publisher": "Pearson",
   "year": 2021,
-  "field": "Computing",
+  "field": "Computer Science",
   "subject": "Computer networking",
   "description": "A top-down guide to the Internet, from web applications and transport protocols through routing, local networks, wireless, and network security.",
   "theme": {
