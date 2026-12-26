@@ -27,7 +27,8 @@ export function page({ title, shareTitle = title, description, path = '', previe
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="${escapeHtml(previewAlt)}">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" href="data:,">
+  <link rel="icon" type="image/png" sizes="96x96" href="${root}assets/icons/favicon.png">
+  <link rel="apple-touch-icon" href="${root}assets/icons/apple-touch-icon.png">
   <script src="${root}assets/theme.js?v=5"></script>
   <link rel="stylesheet" href="${root}assets/reader.css?v=14">
   <link rel="stylesheet" href="${root}assets/books.css">
