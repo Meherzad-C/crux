@@ -29,7 +29,7 @@ export function page({ title, shareTitle = title, description, path = '', previe
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:,">
   <script src="${root}assets/theme.js?v=4"></script>
-  <link rel="stylesheet" href="${root}assets/reader.css?v=10">
+  <link rel="stylesheet" href="${root}assets/reader.css?v=11">
   <link rel="stylesheet" href="${root}assets/books.css">
   ${view === 'reader' ? `<link rel="stylesheet" href="${chapterStyles}">` : ''}
   ${view === 'reader' ? `<script type="module" src="${root}assets/diagram-viewer.js?v=2"></script>` : ''}
@@ -168,13 +168,12 @@ export function reader(book, chapter) {
       </details>
     </div>
     <article class="reading chapter" aria-labelledby="chapter-heading">
-      <p class="book-label">${escapeHtml(book.title)}</p>
+      <p class="book-label"><a href="../" title="Book overview">${escapeHtml(book.title)}</a></p>
       ${chapter.header}
       <hr>
       <div class="chapter-text">${chapter.markup}</div>
       ${chapterPager(book, chapter)}
       ${chapter.credit}
-      <a class="chapter-back" href="../">Book overview</a>
     </article>
   </main>`;
 }

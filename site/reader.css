@@ -285,6 +285,15 @@ a { color: inherit; }
 }
 .reading { width: 100%; min-width: 0; max-width: 1005px; margin-inline: auto; }
 .book-label { margin: 0 0 18px; color: var(--secondary); font-size: .82rem; line-height: 1.45; }
+.book-label a {
+  display: inline-block;
+  margin-block: -10px;
+  padding-block: 10px;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 4px;
+}
+.book-label a:hover { color: var(--accent); text-decoration-color: currentColor; }
 .reading-title .kick, .reading-title .meta { color: var(--secondary); font: 500 .82rem/1.4 var(--sans); }
 .reading-title .kick { margin: 0 0 16px; color: var(--book-heading, var(--accent)); }
 .reading h1 { margin: 0 0 17px; font: 560 clamp(33px, 5.15vw, 66px)/1.04 var(--serif); letter-spacing: -.06em; }
@@ -573,4 +582,3 @@ html:has(.diagram-viewer[open]) { overflow: hidden; }
 .chapter-pager small { color: var(--secondary); font-size: .78rem; }
 .chapter-pager a > span { font-size: .88rem; font-weight: 630; overflow-wrap: anywhere; }
 .pager-next { margin-inline-start: auto; text-align: end; }
-.chapter-back { display: inline-block; margin-top: 14px; color: var(--accent); font-size: .9rem; text-underline-offset: 3px; }
