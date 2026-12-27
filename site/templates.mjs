@@ -7,6 +7,27 @@ export function escapeHtml(value) {
 // Link previews need absolute addresses.
 const siteUrl = 'https://meherzad-c.github.io/crux/';
 
+const searchIcon = '<svg class="search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m12.7 12.7 4.3 4.3"/></svg>';
+
+function searchPanel(view) {
+  return `<dialog class="book-search" id="book-search" aria-label="Search this book" data-base="${view === 'reader' ? '../' : './'}">
+    <div class="search-field">
+      ${searchIcon}
+      <input type="search" id="search-input" placeholder="Search this book" aria-label="Search this book" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+      <button type="button" class="panel-button close-button" id="search-clear" aria-label="Clear search text" title="Clear"></button>
+    </div>
+    <p class="search-status" id="search-status" aria-live="polite"></p>
+    <div class="search-results" id="search-results"></div>
+  </dialog>${view === 'reader' ? `
+  <div class="match-bar" id="match-bar" role="group" aria-label="Search matches" hidden>
+    <button type="button" class="match-query" id="match-query" title="Back to results"></button>
+    <span class="match-count" id="match-count" aria-live="polite"></span>
+    <button type="button" class="panel-button previous-button" id="match-previous" aria-label="Previous match"></button>
+    <button type="button" class="panel-button next-button" id="match-next" aria-label="Next match"></button>
+    <button type="button" class="panel-button close-button" id="match-close" aria-label="Clear search"></button>
+  </div>` : ''}`;
+}
+
 export function page({ title, shareTitle = title, description, path = '', preview, previewAlt, root, main, script, view = 'library', book, chapterStyles = `${root}assets/figures.css` }) {
   return `<!doctype html>
 <html lang="en" data-view="${view}"${book ? ` data-book="${escapeHtml(book)}"` : ''}>
@@ -29,10 +50,11 @@ export function page({ title, shareTitle = title, description, path = '', previe
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" sizes="96x96" href="${root}assets/icons/favicon.png">
   <link rel="apple-touch-icon" href="${root}assets/icons/apple-touch-icon.png">
-  <script src="${root}assets/theme.js?v=5"></script>
-  <link rel="stylesheet" href="${root}assets/reader.css?v=14">
+  <script src="${root}assets/theme.js?v=6"></script>
+  <link rel="stylesheet" href="${root}assets/reader.css?v=17">
   <link rel="stylesheet" href="${root}assets/books.css">
   ${view === 'reader' ? `<link rel="stylesheet" href="${chapterStyles}">` : ''}
+  ${view !== 'library' ? `<script type="module" src="${root}assets/search.js?v=2"></script>` : ''}
   ${view === 'reader' ? `<script type="module" src="${root}assets/diagram-viewer.js?v=2"></script>` : ''}
   ${script ? `<script type="module" src="${script}"></script>` : ''}
 </head>
@@ -48,6 +70,7 @@ export function page({ title, shareTitle = title, description, path = '', previe
     </div>
   </header>
   ${main}
+  ${view !== 'library' ? searchPanel(view) : ''}
   <div class="opening-wash" id="opening-wash" aria-hidden="true"></div>
 </body>
 </html>
@@ -125,7 +148,8 @@ export function overview(book) {
       <h1>${escapeHtml(book.title)}</h1>
       <p class="book-credit">${credit}</p>
       <p class="book-description">${escapeHtml(book.description)}</p>
-      ${book.chapters.length ? `<a class="start-reading" id="start-reading" href="${book.chapters[0].slug}/" data-open-book><span>Start reading</span> <span aria-hidden="true">→</span></a>` : ''}
+      ${book.chapters.length ? `<div class="book-actions"><a class="start-reading" id="start-reading" href="${book.chapters[0].slug}/" data-open-book><span>Start reading</span> <span aria-hidden="true">→</span></a>
+        <button type="button" class="search-book" data-search-open hidden>${searchIcon} Search this book</button></div>` : ''}
     </header>
     <section class="contents" aria-labelledby="contents-heading">
       <h2 id="contents-heading">Available chapters</h2>
@@ -170,6 +194,7 @@ export function reader(book, chapter) {
       <div class="menu-header">
         <button type="button" class="menu-toggle" id="menu-toggle" aria-label="Chapter menu" aria-expanded="true" aria-controls="chapter-rail" hidden></button>
         <p class="rail-title">Chapters</p>
+        <button type="button" class="search-open" data-search-open aria-label="Search this book" title="Search this book" hidden>${searchIcon}</button>
       </div>
       <details class="chapter-rail" id="chapter-rail" open>
         <summary>Chapters</summary>

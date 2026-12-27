@@ -191,6 +191,10 @@
       rail.addEventListener('click', (event) => {
         if (narrow.matches && event.target.closest('a')) rail.open = false;
       });
+      // On phones the open list covers the text, so a tap outside puts it away.
+      document.addEventListener('click', (event) => {
+        if (narrow.matches && !rail.contains(event.target)) rail.open = false;
+      });
     }
 
     const surfaces = document.querySelectorAll('.diagram-surface');

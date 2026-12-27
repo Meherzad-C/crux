@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { relative, resolve, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readSections } from '../site/search-core.mjs';
 import { catalogue, fields, overview, page, reader } from '../site/templates.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -105,6 +106,15 @@ for (const slug of bookDirs) {
     }
   }
 
+  // The page's policy blocks data requests, so search loads its text as a script module.
+  const searchData = book.chapters.map((chapter) => ({
+    number: chapter.number, slug: chapter.slug, title: chapter.title,
+    sections: readSections(chapter.header + chapter.markup, chapter.headings.map(({ id }) => id))
+      .map(({ id, blocks }) => [chapter.headings.find((heading) => heading.id === id)?.label
+        .replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&') ?? '', blocks]),
+  }));
+  files.set(`${bookPath}/search-data.js`, { text: `export default ${JSON.stringify(searchData)};\n` });
+
   // A book without its own image shares the library's.
   const sharing = previews.includes(`${slug}.png`)
     ? { preview: `assets/previews/${slug}.png`, previewAlt: `${book.title}, a Crux study guide to the book by ${book.author}` }
@@ -139,6 +149,8 @@ for (const name of ['favicon.png', 'apple-touch-icon.png']) {
   files.set(`assets/icons/${name}`, { source: resolve(root, 'site', 'icons', name) });
 }
 files.set('assets/theme.js', { source: resolve(root, 'site', 'theme.js') });
+files.set('assets/search.js', { source: resolve(root, 'site', 'search.mjs') });
+files.set('assets/search-core.js', { source: resolve(root, 'site', 'search-core.mjs') });
 files.set('assets/diagram-viewer.js', { source: resolve(root, 'site', 'diagram-viewer.mjs') });
 for (const name of ['book-and-clock-light.webp', 'book-and-clock-dark.webp']) {
   files.set(`assets/about/${name}`, { source: resolve(libraryDir, 'assets', 'about', name) });
